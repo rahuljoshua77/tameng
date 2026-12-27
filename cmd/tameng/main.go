@@ -392,6 +392,7 @@ func checkConfig(path string) error {
 		}
 	}
 	note(cfg.Mode == "observe", "nothing is refused in observe mode.")
+	note(cfg.Capture.Enabled, "capture is on: addresses, device ids and requests of suspicious visitors are kept, encrypted, for "+fmt.Sprint(cfg.RetentionDays)+" days (0 is for ever). Have legal or compliance agree.")
 	note(through && len(cfg.TrustedProxies) == 0, "trusted_proxies is empty. Behind a load balancer or CDN, all visitors would seem to share one address.")
 	note(len(cfg.App.OwnHosts) == 0, "app.own_hosts is empty. Redirects to other hosts cannot be judged.")
 	note(cfg.AI.Enabled && cfg.AI.APIKey == "", "OPENROUTER_API_KEY is not set, so the AI panel is off.")

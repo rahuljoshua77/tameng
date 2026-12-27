@@ -36,6 +36,19 @@ type Allow struct {
 	Reason string `json:"reason"`
 }
 
+// Capture keeps what is needed to follow up a suspicious request: the address,
+// the device and the request itself. It is off by default, because an address is
+// personal data. What it stores is encrypted, and only for requests that were
+// judged suspicious.
+type Capture struct {
+	Enabled       bool     `json:"enabled"`
+	DeviceHeaders []string `json:"device_headers"` // headers in which the application sends a device id
+	BodyBytes     int      `json:"body_bytes"`     // how much of the body is kept
+}
+
+// MaxCaptureBody is the most of a body that capture can keep.
+const MaxCaptureBody = 64 << 10
+
 // Config is the whole file. Secrets come from the environment, never from here.
 type Config struct {
 	Listen          string           `json:"listen"`
@@ -70,6 +83,7 @@ type Config struct {
 	TLSKey          string           `json:"tls_key"`
 	ShutdownDelay   int              `json:"shutdown_delay_seconds"` // keep serving this long after a stop signal
 	Brain           brain.Config     `json:"brain"`
+	Capture         Capture          `json:"capture"`
 }
 
 // Default is a safe start: it only observes.
@@ -83,7 +97,8 @@ func Default() Config {
 		Notify:         notify.Config{MinLevel: "P2", Format: "json"},
 		Brain:          brain.Config{Assets: []brain.Asset{}},
 		SuspectLists:   []string{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
-		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true}
+		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true,
+		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048}}
 	c.AI.Defaults()
 	return c
 }
@@ -314,6 +329,14 @@ func (c *Config) Validate() error {
 			bad("trusted_proxies %q: %v", p, err)
 		} else if x.Bits() == 0 {
 			bad("trusted_proxies %q lets every visitor choose an address", p)
+		}
+	}
+	if c.Capture.BodyBytes < 0 || c.Capture.BodyBytes > MaxCaptureBody {
+		bad("capture.body_bytes %d: use 0 to %d", c.Capture.BodyBytes, MaxCaptureBody)
+	}
+	for _, h := range c.Capture.DeviceHeaders {
+		if h == "" || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) }) {
+			bad("capture.device_headers %q is not a header name", h)
 		}
 	}
 	for _, a := range c.AllowNetworks {

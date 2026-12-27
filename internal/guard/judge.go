@@ -39,6 +39,9 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 			j = judgement{failed: true, visit: v, decision: decide.Decision{Action: decide.Allow}}
 		}
 	}()
+	if st.set.capture.on {
+		st.req, st.prefix, st.partial = r, body, truncated
+	}
 	opt := st.set.app
 	opt.TrustedPeer = st.peerTrusted
 	q := inspect.Read(r, body, truncated, opt)
@@ -259,7 +262,7 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 		ev = append(ev, s.Rule+" @ "+s.Where+": "+s.Evidence)
 	}
 	g.log.Add(journal.Entry{Ref: st.ref, Event: "request", Client: st.who.Client, Session: st.who.Session, Route: j.pre.Route, Status: st.status,
-		Action: string(d.Action), Enforced: refused || st.withheld, Observed: !st.set.enforce && d.Action != decide.Observe, Score: d.Score, Method: d.Method, Rules: ruleNames(sigs), Incident: id, Evidence: g.priv.Seal(strings.Join(ev, "\n"))})
+		Action: string(d.Action), Enforced: refused || st.withheld, Observed: !st.set.enforce && d.Action != decide.Observe, Score: d.Score, Method: d.Method, Rules: ruleNames(sigs), Incident: id, Evidence: g.priv.Seal(strings.Join(ev, "\n")), Capture: g.priv.Seal(g.captured(st))})
 }
 
 // limits tells the operator about rules that hit many established visitors.
