@@ -261,8 +261,14 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	for _, s := range sigs {
 		ev = append(ev, s.Rule+" @ "+s.Where+": "+s.Evidence)
 	}
-	g.log.Add(journal.Entry{Ref: st.ref, Event: "request", Client: st.who.Client, Session: st.who.Session, Route: j.pre.Route, Status: st.status,
-		Action: string(d.Action), Enforced: refused || st.withheld, Observed: !st.set.enforce && d.Action != decide.Observe, Score: d.Score, Method: d.Method, Rules: ruleNames(sigs), Incident: id, Evidence: g.priv.Seal(strings.Join(ev, "\n")), Capture: g.priv.Seal(g.captured(st))})
+	entry := journal.Entry{Ref: st.ref, Event: "request", Client: st.who.Client, Session: st.who.Session, Route: j.pre.Route, Status: st.status,
+		Action: string(d.Action), Enforced: refused || st.withheld, Observed: !st.set.enforce && d.Action != decide.Observe, Score: d.Score, Method: d.Method, Rules: ruleNames(sigs), Incident: id, Evidence: g.priv.Seal(strings.Join(ev, "\n"))}
+	if text := g.captured(st); st.set.capture.plain {
+		entry.Readable = text
+	} else {
+		entry.Capture = g.priv.Seal(text)
+	}
+	g.log.Add(entry)
 }
 
 // limits tells the operator about rules that hit many established visitors.

@@ -35,6 +35,7 @@ type Entry struct {
 	Note     string    `json:"note,omitempty"`
 	Evidence string    `json:"evidence_enc,omitempty"`
 	Capture  string    `json:"capture_enc,omitempty"` // address, device and request, when the operator asked for them
+	Readable string    `json:"capture,omitempty"`     // the same, unencrypted, when the operator chose that
 }
 
 // Journal writes in the background so a slow disk never slows a request.
@@ -230,7 +231,11 @@ func Scan(path string, p *core.Privacy, hint string, emit func(e Entry, evidence
 			broken++
 			continue
 		}
-		emit(e, open(e.Evidence), open(e.Capture))
+		capture := e.Readable
+		if capture == "" {
+			capture = open(e.Capture)
+		}
+		emit(e, open(e.Evidence), capture)
 	}
 	if err := sc.Err(); err != nil || broken == 0 {
 		return err

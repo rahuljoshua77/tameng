@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.3
+
+### Gateway
+
+- `capture.plaintext`: keeps the capture readable in the log instead of encrypted, for searching it or sending it to a SIEM. Encrypted stays the default; secrets and personal data are masked either way
+
 ## v0.1.2
 
 ### Gateway

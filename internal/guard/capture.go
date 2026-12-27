@@ -14,12 +14,13 @@ import (
 // capture is the setting of config.Capture in a form that is quick to use.
 type capture struct {
 	on      bool
+	plain   bool     // not encrypted
 	devices []string // canonical header names
 	bodyN   int
 }
 
 func newCapture(c config.Capture) capture {
-	out := capture{on: c.Enabled, bodyN: min(max(c.BodyBytes, 0), config.MaxCaptureBody)}
+	out := capture{on: c.Enabled, plain: c.Plaintext, bodyN: min(max(c.BodyBytes, 0), config.MaxCaptureBody)}
 	for _, h := range c.DeviceHeaders {
 		out.devices = append(out.devices, textproto.CanonicalMIMEHeaderKey(h))
 	}
