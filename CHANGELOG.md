@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
-
-First public version.
+## v0.1.1
 
 ### Gateway
 
-- `capture`: optional, encrypted record of the address, device and request of suspicious requests, for follow-up of tampering (see `docs/configuration.md`)
+- `capture`: optional, encrypted record of the address, device and request of suspicious requests, for follow-up of tampering. Off by default, and a restart is needed to change it (see `docs/configuration.md`)
+- `pingback.ping` calls to `xmlrpc.php` are reported, and the documentation warns against naming a whole private range in `trusted_proxies`
+
+## v0.1.0
+
+First public version.
 
 ### Platform
 
