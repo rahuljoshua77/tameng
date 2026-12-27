@@ -140,7 +140,7 @@ function incident(i, ctx, grouped) {
         steps.length > 1 && trail(steps),
         before > 0 && h("p", { class: "soft" }, `${count(before, "request")} in between ${before === 1 ? "is" : "are"} not shown.`),
         table(["Time", "Request", "Strongest evidence", "#Score", "Result", "Reference"], steps.map((s) => { const r = outcome(s); return [hour(s.time, true), mono(s.route), mono(s.rule || "–"), pct(s.score), h("span", { class: "result" }, swatch(r.cls), r.name), mono(s.ref)]; }))),
-      panel("Captured requests", { note: "address, device and request, kept encrypted until you open them", cls: "full" }, captured(i.id)),
+      panel("Captured requests", { note: "address, device and request, loaded only when you open them", cls: "full" }, captured(i.id)),
       panel("Evidence", { note: "a visitor is blocked after two kinds of evidence, one decisive proof or repeated refusals", cls: "full" },
         table(["What was seen", "Where", "Rule", "#Times", "#Confidence", ""], facts.map((f) => [mono(f.evidence || "(empty)"), f.where, h("span", {}, mono(f.rule), f.decisive && [h("br"), soft("decisive")]), num(f.count), pct(f.confidence), gauge(f.confidence)]))),
       (i.triage || i.skeptic) && panel("Second opinion", { note: "two AI models from different vendors", cls: "full" }, i.panel && h("p", { class: "body" }, PANEL[i.panel]), h("div", { class: "voices" }, voice(i.triage, "Analyst"), voice(i.skeptic, "Skeptic"))),

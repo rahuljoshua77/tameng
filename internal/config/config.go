@@ -44,6 +44,7 @@ type Capture struct {
 	Enabled       bool     `json:"enabled"`
 	DeviceHeaders []string `json:"device_headers"` // headers in which the application sends a device id
 	BodyBytes     int      `json:"body_bytes"`     // how much of the body is kept
+	Plaintext     bool     `json:"plaintext"`      // keep it readable in the log instead of encrypted
 }
 
 // MaxCaptureBody is the most of a body that capture can keep.

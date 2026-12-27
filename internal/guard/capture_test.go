@@ -24,9 +24,11 @@ func (fixed) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // An attack is kept with the address, the device and the request, sealed and
-// with its secrets masked. Nothing is kept unless the operator asked for it.
+// with its secrets masked, or readable if the operator chose that. Nothing is
+// kept unless the operator asked for it.
 func TestCaptureOfASuspiciousRequest(t *testing.T) {
-	for _, on := range []bool{true, false} {
+	for _, mode := range []struct{ on, plain bool }{{true, false}, {true, true}, {false, false}} {
+		on, plain := mode.on, mode.plain
 		dir := t.TempDir()
 		c := &testClock{time.Date(2026, 1, 5, 8, 0, 0, 0, time.UTC)}
 		priv, _ := core.NewPrivacy([]byte("test-only-secret-test-only-secret-00"))
@@ -35,7 +37,7 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := config.Default()
-		cfg.Upstream, cfg.Mode, cfg.Capture.Enabled = "http://site.invalid", "enforce", on
+		cfg.Upstream, cfg.Mode, cfg.Capture.Enabled, cfg.Capture.Plaintext = "http://site.invalid", "enforce", on, plain
 		track, _ := behaviour.New(cfg.Behaviour, c.now)
 		g, err := New(cfg, priv, brain.New(brain.Config{}, c.now, track, nil, nil, heal.Benign()), log, c.now)
 		if err != nil {
@@ -58,8 +60,8 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 			t.Fatalf("capture %v: %d log files", on, len(files))
 		}
 		raw, _ := os.ReadFile(files[0])
-		if strings.Contains(string(raw), "203.0.113.7") || strings.Contains(string(raw), "dev-0000-test") {
-			t.Fatalf("capture %v: address or device on the disk in the clear", on)
+		if clear := strings.Contains(string(raw), "203.0.113.7") && strings.Contains(string(raw), "dev-0000-test"); clear != plain {
+			t.Fatalf("capture %v, plaintext %v: address and device readable on the disk: %v", on, plain, clear)
 		}
 		var got string
 		_ = journal.Read(files[0], priv, func(e journal.Entry, text string) {
@@ -79,7 +81,7 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 				t.Errorf("the capture lacks %q:\n%s", want, got)
 			}
 		}
-		if strings.Contains(got, "not-a-real-token") || strings.Contains(got, "not-a-real-session") {
+		if strings.Contains(got, "not-a-real-token") || strings.Contains(got, "not-a-real-session") || strings.Contains(string(raw), "not-a-real-token") {
 			t.Errorf("a secret was kept:\n%s", got)
 		}
 	}

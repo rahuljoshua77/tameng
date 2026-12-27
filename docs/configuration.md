@@ -33,6 +33,7 @@ There are three ways to configure Tameng, and they can be combined:
 | `capture.enabled` | `false` | Keeps the address, the device and the request of every request that was judged suspicious, in the log, [encrypted](#capture-for-follow-up). Needs a restart |
 | `capture.device_headers` | `["X-Device-Id"]` | Headers in which your application sends a device id |
 | `capture.body_bytes` | `2048` | How much of the body is kept; `0` for none, at most `65536` |
+| `capture.plaintext` | `false` | Keeps the capture readable in the log file instead of encrypted, for example to search it or to send it to a SIEM |
 | `decoys` | `true` | Answer probes for secret files with invented credentials |
 | `decoy_paths` | none | Addresses that your application does not have, such as `/internal/export-v2`. Hide them in an app or a script. Whoever opens one has [taken it apart](autonomous-attackers.md#what-you-can-do) |
 | `challenge` | `suspicious` | Who gets a puzzle that the browser solves by itself: `off`, `suspicious` for visitors who may be a program, or `always`, for example during a flood |
@@ -161,6 +162,6 @@ Tameng normally stores pseudonyms only. To follow up tampering you need more: wh
 - the device id from `capture.device_headers`, and the browser signature (user agent, language, platform)
 - the request line, all headers and the beginning of the body
 
-`Authorization`, other headers that name a token, key or secret, and the values of cookies are replaced by `[MASKED]` or left out, and personal data in the request line and the body is masked as in any evidence. Requests that are allowed leave nothing. The field is encrypted like the rest of the evidence. The dashboard shows it on the page of an incident, under **Captured requests**, after you press the button; it is decrypted only then, and every look is written to the log. `tameng journal FILE` shows it as well, under "captured". It is deleted with the log file after `retention_days`.
+`Authorization`, other headers that name a token, key or secret, and the values of cookies are replaced by `[MASKED]` or left out, and personal data in the request line and the body is masked as in any evidence. Requests that are allowed leave nothing. The field is encrypted like the rest of the evidence, unless you set `"plaintext": true`: then it stands readable in the log as `capture`, and anybody who can read `data_dir`, its backups or whatever ships the log can read addresses, device ids and requests. The dashboard shows it on the page of an incident, under **Captured requests**, after you press the button; it is decrypted only then, and every look is written to the log. `tameng journal FILE` shows it as well, under "captured". It is deleted with the log file after `retention_days`.
 
 An address and a device id are personal data, and a request can contain more. Have your legal or compliance team agree first, keep `retention_days` short, and limit who can read `data_dir` and the secret. Tameng cannot know a device id by itself: it only repeats what your application sends in the configured header, and a visitor can forge that header too.
