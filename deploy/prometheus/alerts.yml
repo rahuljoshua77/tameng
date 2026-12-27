@@ -1,0 +1,29 @@
+# Scrape the dashboard port at /metrics with the admin token as bearer token.
+groups:
+  - name: tameng
+    rules:
+      - alert: TamengDown
+        expr: up{job="tameng"} == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: TamengApplicationUnreachable
+        expr: tameng_upstream_up == 0
+        for: 1m
+        labels: { severity: critical }
+      - alert: TamengNotEnforcing
+        expr: tameng_enforcing == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations: { summary: "Attacks are recorded but not refused. Remove this alert during the observation period." }
+      - alert: TamengDetectorCrashes
+        expr: increase(tameng_inspection_failures_total[10m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Requests passed without inspection. Please report the log line." }
+      - alert: TamengLogEntriesLost
+        expr: increase(tameng_journal_dropped_total[10m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Disk full, disk slow, or the daily log limit was reached." }
+      - alert: TamengSlow
+        expr: histogram_quantile(0.99, rate(tameng_inspection_seconds_bucket[5m])) > 0.025
+        for: 10m
+        labels: { severity: warning }

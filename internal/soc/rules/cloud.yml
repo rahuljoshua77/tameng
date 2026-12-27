@@ -1,0 +1,166 @@
+title: Login as root of an AWS account
+id: aws-root-login
+description: Somebody logged in with the root user, which has every right and should be locked away.
+tags: [attack.initial_access, attack.privilege_escalation, attack.t1078.004]
+falsepositives: ['The few tasks that only root can do']
+level: high
+logsource: {product: aws, service: cloudtrail}
+detection:
+  selection:
+    event.action: login
+    event.outcome: success
+    userIdentity.type: Root
+  condition: selection
+tameng:
+  confidence: 0.75
+  entity: [cloud.account.id]
+  response: [Ask who it was., Turn on a second factor for root and delete its access keys.]
+  tests:
+    - {name: root, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"Root","arn":"arn:aws:iam::000000000000:root"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"signin.amazonaws.com","eventName":"ConsoleLogin","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","responseElements":{"ConsoleLogin":"Success"},"additionalEventData":{"MFAUsed":"No"},"recipientAccountId":"000000000000"}']}
+    - {name: user, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"signin.amazonaws.com","eventName":"ConsoleLogin","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","responseElements":{"ConsoleLogin":"Success"},"additionalEventData":{"MFAUsed":"Yes"},"recipientAccountId":"000000000000"}']}
+---
+title: Logging of an AWS account was stopped
+id: aws-logging-stopped
+description: CloudTrail, GuardDuty, Config or flow logs were stopped or deleted, or a trail was changed so that it no longer sees everything.
+tags: [attack.defense_impairment, attack.t1685.002]
+falsepositives: [Infrastructure that is being torn down]
+level: critical
+logsource: {product: aws, service: cloudtrail}
+detection:
+  stopped:
+    eventName: [StopLogging, DeleteTrail, DeleteDetector, StopConfigurationRecorder, DeleteConfigurationRecorder, DeleteFlowLogs, DisableSecurityHub]
+  trail:
+    eventName: UpdateTrail
+  less:
+    - requestParameters.isMultiRegionTrail: 'false'
+    - requestParameters.includeGlobalServiceEvents: 'false'
+    - requestParameters.enableLogFileValidation: 'false'
+  selectors:
+    eventName: PutEventSelectors
+  blind:
+    - message|contains: '"includeManagementEvents":false'
+    - message|contains: '"readWriteType":"ReadOnly"'
+  failed: {event.outcome: failure}
+  condition: (stopped or (trail and less) or (selectors and blind)) and not failed
+tameng:
+  confidence: 0.75
+  entity: [cloud.account.id, user.name]
+  response: [Turn it on again., 'If nobody has planned it, take the account its rights and look at what it has done.', Forbid these calls with a service control policy.]
+  tests:
+    - {name: stop, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"StopLogging","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"name":"main"},"recipientAccountId":"000000000000"}']}
+    - {name: describe, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"DescribeTrails","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000"}']}
+    - {name: one region only, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"UpdateTrail","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"name":"main","isMultiRegionTrail":false},"recipientAccountId":"000000000000"}']}
+    - {name: no management events, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"PutEventSelectors","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"trailName":"main","eventSelectors":[{"readWriteType":"All","includeManagementEvents":false,"dataResources":[]}]},"recipientAccountId":"000000000000"}']}
+    - {name: another name for the log files, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"UpdateTrail","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"name":"main","s3KeyPrefix":"trail","isMultiRegionTrail":true},"recipientAccountId":"000000000000"}']}
+---
+title: Logging of an AWS account was changed
+id: aws-logging-changed
+description: The settings of a CloudTrail trail were changed, but it still sees the calls that change something. Log files that go to another bucket are missing elsewhere.
+tags: [attack.defense_impairment, attack.t1685.002]
+falsepositives: [Administration, Infrastructure as code]
+level: medium
+logsource: {product: aws, service: cloudtrail}
+detection:
+  trail:
+    eventName: UpdateTrail
+  less:
+    - requestParameters.isMultiRegionTrail: 'false'
+    - requestParameters.includeGlobalServiceEvents: 'false'
+    - requestParameters.enableLogFileValidation: 'false'
+  selectors:
+    eventName: PutEventSelectors
+  blind:
+    - message|contains: '"includeManagementEvents":false'
+    - message|contains: '"readWriteType":"ReadOnly"'
+  failed: {event.outcome: failure}
+  condition: ((trail and not less) or (selectors and not blind)) and not failed
+tameng:
+  confidence: 0.5
+  entity: [cloud.account.id, user.name]
+  response: [Ask who has planned it., Check that the log files still arrive in the bucket where you read them.]
+  tests:
+    - {name: another bucket, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"UpdateTrail","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"name":"main","s3BucketName":"logs-of-somebody"},"recipientAccountId":"000000000000"}']}
+    - {name: fewer events for less money, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"PutEventSelectors","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"trailName":"main","eventSelectors":[{"readWriteType":"WriteOnly","includeManagementEvents":true,"dataResources":[]}]},"recipientAccountId":"000000000000"}']}
+    - {name: weakened so that another rule reports it, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"cloudtrail.amazonaws.com","eventName":"UpdateTrail","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"name":"main","isMultiRegionTrail":false},"recipientAccountId":"000000000000"}']}
+---
+title: Access opened to the whole internet
+id: aws-open-to-world
+description: A security group, a bucket or another resource was opened for everybody.
+tags: [attack.defense_impairment, attack.exfiltration, attack.t1686.001, attack.t1537]
+falsepositives: [Public websites]
+level: medium
+logsource: {product: aws, service: cloudtrail}
+detection:
+  group:
+    eventName: AuthorizeSecurityGroupIngress
+    message|contains: ['"cidrIp":"0.0.0.0/0"', '"cidrIpv6":"::/0"']
+  bucket:
+    eventName: [PutBucketAcl, PutBucketPolicy, PutObjectAcl]
+    message|contains: ['AllUsers', 'AuthenticatedUsers', '"Principal":"*"', '"Principal":{"AWS":"*"}']
+  block:
+    eventName: [DeletePublicAccessBlock, DeleteAccountPublicAccessBlock]
+  failed: {event.outcome: failure}
+  condition: (group or bucket or block) and not failed
+tameng:
+  confidence: 0.6
+  entity: [cloud.account.id, user.name, eventName]
+  response: [Check whether everybody is really meant to have access., 'If not, close it and look at who has used it meanwhile.']
+  tests:
+    - {name: ssh for all, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ec2.amazonaws.com","eventName":"AuthorizeSecurityGroupIngress","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"ipPermissions":{"items":[{"fromPort":22,"ipRanges":{"items":[{"cidrIp":"0.0.0.0/0"}]}}]}},"recipientAccountId":"000000000000"}']}
+    - {name: office only, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ec2.amazonaws.com","eventName":"AuthorizeSecurityGroupIngress","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"ipPermissions":{"items":[{"fromPort":22,"ipRanges":{"items":[{"cidrIp":"198.51.100.0/24"}]}}]}},"recipientAccountId":"000000000000"}']}
+---
+title: New access key or rights in an AWS account
+id: aws-persistence
+description: An access key, a login or a policy with all rights was created for a user.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.001, attack.t1098.003]
+falsepositives: [Administration]
+level: medium
+logsource: {product: aws, service: cloudtrail}
+detection:
+  key: {eventName: [CreateAccessKey, CreateLoginProfile, UpdateLoginProfile]}
+  policy:
+    eventName: [AttachUserPolicy, AttachRolePolicy, AttachGroupPolicy, PutUserPolicy, PutRolePolicy]
+    message|contains: [AdministratorAccess, '"Action":"*"', '\"Action\":\"*\"', IAMFullAccess]
+  ok: {event.outcome: success}
+  condition: ok and (key or policy)
+tameng:
+  confidence: 0.5
+  entity: [cloud.account.id, user.name, eventName]
+  response: [Ask who approved it., 'If nobody did, delete it and look at what the account has done.']
+  tests:
+    - {name: key, fires: true, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"iam.amazonaws.com","eventName":"CreateAccessKey","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","requestParameters":{"userName":"bob"},"recipientAccountId":"000000000000"}']}
+    - {name: list, fires: false, lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"alice"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"iam.amazonaws.com","eventName":"ListAccessKeys","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000"}']}
+---
+title: Refused call in an AWS account
+id: base-aws-denied
+name: aws_denied
+level: informational
+logsource: {product: aws, service: cloudtrail}
+detection:
+  selection: {errorCode: [AccessDenied, AccessDeniedException, UnauthorizedOperation, Client.UnauthorizedOperation]}
+  condition: selection
+---
+title: Account in AWS tries out what it may do
+id: aws-permission-probing
+description: Many different calls of one account were refused within a few minutes. Somebody who has found a key does this to see what it is good for.
+tags: [attack.discovery, attack.t1580, attack.t1069.003]
+falsepositives: [A new application whose rights are not complete yet]
+level: high
+correlation:
+  type: value_count
+  rules: aws_denied
+  group-by: [user.arn]
+  timespan: 10m
+  condition: {field: eventName, gte: 10}
+tameng:
+  confidence: 0.75
+  response: [Deactivate the key and see who has used it from where., Find out where the key was exposed.]
+  tests:
+    - name: twelve calls
+      fires: true
+      repeat: 12
+      lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ec2.amazonaws.com","eventName":"Describe{n}","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","errorCode":"AccessDenied","recipientAccountId":"000000000000"}']
+    - name: one call
+      fires: false
+      repeat: 12
+      lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ec2.amazonaws.com","eventName":"DescribeInstances","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","errorCode":"AccessDenied","recipientAccountId":"000000000000"}']

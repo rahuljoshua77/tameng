@@ -1,0 +1,62 @@
+# For the Tameng server. Scrape /metrics with an API key of the role viewer:
+#   scrape_configs:
+#     - job_name: tameng-server
+#       scheme: https
+#       tls_config: { ca_file: /etc/prometheus/tameng.crt, server_name: soc.example.com }
+#       authorization: { credentials_file: /etc/prometheus/tameng.key }
+#       static_configs: [{ targets: ["soc.example.com:8443"] }]
+# These alerts are about Tameng itself. When one of them is active, attacks can
+# be missed, so send them to somebody who is not only told by Tameng.
+groups:
+  - name: tameng-server
+    rules:
+      - alert: TamengServerDown
+        expr: up{job="tameng-server"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Nothing is detected. Agents and gateways keep their events until the server is back." }
+      - alert: TamengServerCriticalProblem
+        expr: tameng_problems{level="critical"} > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "The server reports a critical problem, see System health." }
+      - alert: TamengServerBehind
+        expr: histogram_quantile(0.95, rate(tameng_event_delay_seconds_bucket[5m])) > 30
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Events wait more than 30 seconds for their evaluation." }
+      - alert: TamengServerQueueFills
+        expr: tameng_queue_bytes / tameng_queue_limit_bytes > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "The queue is half full. When it is full, senders are told to wait." }
+      - alert: TamengServerRefuses
+        expr: increase(tameng_records_refused_total[10m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Records were refused, because the queue is full or the sender is not allowed." }
+      - alert: TamengServerSyslogLost
+        expr: increase(tameng_records_dropped_total[10m]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Syslog packets were lost. Use TCP, or fewer messages." }
+      - alert: TamengServerNotUnderstood
+        expr: rate(tameng_events_failed_total[15m]) > 0.05 * rate(tameng_records_received_total[15m])
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of the records are not understood, see System health, Not understood." }
+      - alert: TamengServerSourceSilent
+        expr: tameng_source_silent == 1
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.source }} has gone silent." }
+      - alert: TamengServerAgentAway
+        expr: tameng_agents{state="away"} > 0
+        for: 15m
+        labels: { severity: warning }
+      - alert: TamengServerFeedOld
+        expr: time() - tameng_feed_last_success_timestamp_seconds > 2 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "The feed {{ $labels.feed }} could not be fetched for two days." }
+      - alert: TamengServerDiskFull
+        expr: tameng_disk_free_bytes / tameng_disk_size_bytes < 0.1
+        for: 10m
+        labels: { severity: warning }

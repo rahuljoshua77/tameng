@@ -1,0 +1,47 @@
+# sudo install -m 0755 tameng /usr/local/bin/
+# sudo useradd --system --home-dir /var/lib/tameng-server --shell /usr/sbin/nologin tameng-server
+# sudo install -d -o root -g tameng-server -m 0750 /etc/tameng-server
+# sudo install -o root -g tameng-server -m 0640 server.json /etc/tameng-server/server.json     (see docs/platform/configuration.md)
+# sudo cp tameng-server.service /etc/systemd/system/ && sudo systemctl enable --now tameng-server
+# sudo journalctl -u tameng-server | grep -A3 Dashboard                                 (the first password)
+# Secrets go to /etc/tameng-server/server.env, one NAME=value per line, mode 0600.
+[Unit]
+Description=Tameng server: detection and response
+Documentation=https://github.com/rahuljoshua77/tameng
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=tameng-server
+Group=tameng-server
+Environment=TAMENG_SERVER_DATA_DIR=/var/lib/tameng-server GOMEMLIMIT=3200MiB
+EnvironmentFile=-/etc/tameng-server/server.env
+ExecStartPre=/usr/local/bin/tameng server check -config /etc/tameng-server/server.json
+ExecStart=/usr/local/bin/tameng server run -config /etc/tameng-server/server.json
+Restart=always
+RestartSec=2
+TimeoutStopSec=90
+LimitNOFILE=65536
+MemoryMax=4G
+
+StateDirectory=tameng-server
+StateDirectoryMode=0700
+# To read logs of this machine ("files" in server.json): SupplementaryGroups=adm
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+# Lets the kernel report started programs and changes that matter, so that the
+# agent sees also what ends within a second.
+#   sudo cp tameng.rules /etc/audit/rules.d/ && sudo augenrules --load
+# On a machine that starts very many programs, measure the load first:
+#   sudo auditctl -s        ("lost" and "backlog" should stay at 0)
+-b 8192
+--backlog_wait_time 60000
+
+# Programs that people start, and those that root starts for them.
+-a always,exit -F arch=b64 -S execve,execveat -F auid>=1000 -F auid!=unset -k tameng-exec
+-a always,exit -F arch=b32 -S execve,execveat -F auid>=1000 -F auid!=unset -k tameng-exec
+# Programs that services start: a web server that starts a shell is an alarm.
+-a always,exit -F arch=b64 -S execve -F uid=33 -k tameng-exec
+-a always,exit -F arch=b64 -S execve -F uid=48 -k tameng-exec
+
+# Accounts and access.
+-w /etc/passwd -p wa -k tameng-accounts
+-w /etc/shadow -p wa -k tameng-accounts
+-w /etc/sudoers -p wa -k tameng-accounts
+-w /etc/sudoers.d/ -p wa -k tameng-accounts
+-w /etc/ssh/sshd_config -p wa -k tameng-access
+
+# Ways to stay.
+-w /etc/cron.d/ -p wa -k tameng-persistence
+-w /etc/crontab -p wa -k tameng-persistence
+-w /etc/systemd/system/ -p wa -k tameng-persistence
+-w /etc/ld.so.preload -p wa -k tameng-persistence
+
+# Kernel modules.
+-a always,exit -F arch=b64 -S init_module,finit_module -k tameng-modules

@@ -1,0 +1,8 @@
+{
+  "upstream": "http://your-app:80",
+  "mode": "observe",
+  "trusted_proxies": ["10.0.0.0/8"],
+  "shutdown_delay_seconds": 5,
+  "peers": { "listen": "0.0.0.0:9798", "urls": ["http://tameng-peers:9798"] },
+  "app": { "own_hosts": ["www.example.com"] }
+}

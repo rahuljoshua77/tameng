@@ -1,0 +1,79 @@
+title: A source of events has gone silent
+id: health-source-silent
+status: stable
+description: A source that was watched has stopped sending events. Either something is broken, or somebody has switched off logging before doing more.
+tags: [attack.defense_impairment, attack.t1685, attack.t1685.002]
+logsource: {product: tameng, service: health}
+detection:
+  gone: {event.action: source-silent}
+  condition: gone
+level: medium
+tameng:
+  confidence: 0.6
+  entity: [tameng.source]
+  response:
+    - Check on the machine whether the program that writes the log and the agent are running.
+    - Look at the last events of the source for signs of somebody stopping services or clearing logs.
+  tests:
+    - {name: silent, fires: true, events: [{event.category: host, event.action: source-silent, tameng.source: "agent:web-1", log.product: tameng, log.service: health}]}
+    - {name: back, fires: false, events: [{event.category: host, event.action: source-back, tameng.source: "agent:web-1", log.product: tameng, log.service: health}]}
+---
+title: An agent does not report any more
+id: health-agent-lost
+status: stable
+description: An agent has not contacted the server for several minutes. The machine may be off or cut off, or the agent was stopped.
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {product: tameng, service: health}
+detection:
+  gone: {event.action: agent-lost}
+  condition: gone
+level: medium
+tameng:
+  confidence: 0.6
+  entity: [host.name]
+  response:
+    - Check whether the machine is running and reaches the server.
+    - If nobody has stopped the agent on purpose, treat the machine as suspicious and look at its last events.
+  tests:
+    - {name: lost, fires: true, events: [{event.category: host, event.action: agent-lost, host.name: web-1, log.product: tameng, log.service: health}]}
+    - {name: back, fires: false, events: [{event.category: host, event.action: agent-back, host.name: web-1, log.product: tameng, log.service: health}]}
+---
+title: Detection does not see everything
+id: health-degraded
+status: stable
+description: Tameng loses events, cannot store them or has run out of room for the memory of its rules. Attacks may go unnoticed until this is solved.
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {product: tameng, service: health}
+detection:
+  bad: {event.action: detection-degraded}
+  condition: bad
+level: high
+tameng:
+  confidence: 0.9
+  entity: [tameng.problem]
+  response:
+    - Open System health and follow what the message says.
+    - Find out which source sends more than usual. A flood of events can be meant to hide something.
+  tests:
+    - {name: lost events, fires: true, events: [{event.category: host, event.action: detection-degraded, tameng.problem: queue, log.product: tameng, log.service: health}]}
+    - {name: fine again, fires: false, events: [{event.category: host, event.action: detection-restored, tameng.problem: queue, log.product: tameng, log.service: health}]}
+---
+title: A part of the platform needs attention
+id: health-warning
+status: stable
+description: A log file cannot be read, a source is not understood any more, a feed or a backup fails, a clock is wrong, or something else reduces what Tameng sees. The rest goes on working.
+tags: [attack.defense_impairment, attack.t1685]
+logsource: {product: tameng, service: health}
+detection:
+  warning: {event.action: platform-warning}
+  condition: warning
+level: medium
+tameng:
+  confidence: 0.5
+  entity: [tameng.problem]
+  response:
+    - Open System health and follow what the message says.
+    - If a source has stopped being readable without a known change, look at the machine that it comes from.
+  tests:
+    - {name: a source is not understood, fires: true, events: [{event.category: host, event.action: platform-warning, tameng.problem: "unreadable-vpn", log.product: tameng, log.service: health}]}
+    - {name: another message, fires: false, events: [{event.category: host, event.action: source-back, tameng.source: "syslog:192.0.2.1", log.product: tameng, log.service: health}]}

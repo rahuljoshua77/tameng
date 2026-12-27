@@ -1,0 +1,17 @@
+# Only the inside of the cluster reaches the server. Change this when an Ingress
+# or machines outside of the cluster should.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tameng-server
+spec:
+  podSelector:
+    matchLabels: { app: tameng-server }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: {}
+      ports:
+        - { port: https }
+        - { port: syslog-tcp }
+        - { port: syslog-udp, protocol: UDP }

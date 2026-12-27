@@ -1,0 +1,520 @@
+# Building blocks. They select events for the rules below and never alert.
+title: Failed login
+id: base-login-failed
+name: login_failed
+level: informational
+detection:
+  selection:
+    event.action: login
+    event.outcome: failure
+  duplicate:
+    event.duplicate_of|exists: true
+  condition: selection and not duplicate
+---
+title: Successful login
+id: base-login-succeeded
+name: login_succeeded
+level: informational
+detection:
+  selection:
+    event.action: login
+    event.outcome: success
+  condition: selection
+---
+title: Failed SSH login
+id: base-ssh-failed
+name: ssh_failed
+level: informational
+detection:
+  selection:
+    network.protocol: ssh
+    event.action: login
+    event.outcome: failure
+  duplicate:
+    event.duplicate_of|exists: true
+  condition: selection and not duplicate
+---
+# The server writes this after a failed password as well, so it is not one more
+# attempt. Where only keys are allowed it is the only sign.
+title: SSH login broken off
+id: base-ssh-aborted
+name: ssh_aborted
+level: informational
+detection:
+  selection:
+    network.protocol: ssh
+    event.action: [login-aborted, too-many-attempts]
+  condition: selection
+---
+title: Login from an address that is new for the user
+id: base-login-new-address
+name: login_new_address
+level: informational
+baseline:
+  type: new_value
+  rules: login_succeeded
+  field: source.ip
+  group-by: [user.name]
+  learn: 7d
+---
+title: SSH brute force
+id: ssh-brute-force
+status: stable
+description: One address failed to log in over SSH many times within a few minutes.
+references: [https://attack.mitre.org/techniques/T1110/001/]
+tags: [attack.credential_access, attack.t1110.001]
+falsepositives: [A script with an outdated key or password, A monitoring system that checks the login]
+level: medium
+correlation:
+  type: event_count
+  rules: ssh_failed
+  group-by: [source.ip]
+  timespan: 5m
+  condition: {gte: 10}
+  generate: true
+tameng:
+  confidence: 0.85
+  response:
+    - Check whether a login from this address succeeded afterwards.
+    - Block the address for a limited time.
+    - Allow only keys, and restrict SSH to known networks or a VPN.
+  tests:
+    - name: twelve failures in a minute
+      fires: true
+      repeat: 12
+      every: 5s
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for invalid user test{n} from 203.0.113.9 port 4{n} ssh2']
+    - name: somebody mistypes the password
+      fires: false
+      repeat: 4
+      every: 5s
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for alice from 203.0.113.9 port 4{n} ssh2']
+    - name: a slow trickle from an office
+      fires: false
+      repeat: 30
+      every: 2m
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for alice from 203.0.113.9 port 4{n} ssh2']
+    - name: seven attempts with two lines each
+      fires: false
+      repeat: 7
+      every: 2s
+      lines:
+        - 'Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for alice from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:00:00 web-1 sshd[{n}]: Connection closed by authenticating user alice 203.0.113.9 port 4{n} [preauth]'
+---
+title: SSH logins broken off again and again
+id: ssh-attempts-aborted
+description: One address began to log in over SSH many times and never got in. Servers that allow only keys do not write failed passwords, so this is how a brute force looks there.
+tags: [attack.credential_access, attack.t1110]
+falsepositives: [A script or a monitoring system with a wrong key]
+level: low
+correlation:
+  type: event_count
+  rules: ssh_aborted
+  group-by: [source.ip]
+  timespan: 5m
+  condition: {gte: 15}
+tameng:
+  confidence: 0.75
+  response: [Block the address for a limited time., Restrict SSH to known networks or a VPN.]
+  tests:
+    - name: a server that allows only keys
+      fires: true
+      repeat: 20
+      every: 5s
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Connection closed by invalid user test{n} 203.0.113.9 port 4{n} [preauth]']
+    - name: somebody without the right key
+      fires: false
+      repeat: 5
+      every: 5s
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Connection closed by authenticating user alice 203.0.113.9 port 4{n} [preauth]']
+---
+title: Slow SSH brute force
+id: ssh-brute-force-slow
+description: One address keeps failing to log in over SSH, slowly enough to stay below limits for a few minutes.
+tags: [attack.credential_access, attack.t1110.001]
+falsepositives: [A script with an outdated key that runs regularly]
+level: medium
+correlation:
+  type: event_count
+  rules: ssh_failed
+  group-by: [source.ip]
+  timespan: 1d
+  condition: {gte: 60}
+tameng:
+  confidence: 0.7
+  response: [Block the address for a limited time., Look for the same names from other addresses.]
+  tests:
+    - name: every ten minutes
+      fires: true
+      repeat: 70
+      every: 10m
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2']
+    - name: a few a day
+      fires: false
+      repeat: 40
+      every: 1h
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2']
+---
+title: Password guessing on one account
+id: login-brute-force
+description: Many failed logins on one account from one address, whatever the service.
+tags: [attack.credential_access, attack.t1110.001]
+falsepositives: [A device that still uses an old password]
+level: medium
+correlation:
+  type: event_count
+  rules: login_failed
+  group-by: [source.ip, user.name]
+  timespan: 10m
+  condition: {gte: 15}
+  generate: true
+tameng:
+  confidence: 0.8
+  response: [Ask the owner of the account whether the attempts were theirs., Block the address for a limited time., Require a second factor for the account.]
+  tests:
+    - name: failures at a database
+      fires: true
+      repeat: 16
+      every: 2s
+      lines: ['2026-12-01 08:00:00.123 UTC [{n}] app@shop 203.0.113.9 FATAL:  password authentication failed for user "app" host=203.0.113.9']
+    - name: spread over many accounts
+      fires: false
+      repeat: 16
+      every: 2s
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for u{n} from 203.0.113.9 port 4{n} ssh2']
+---
+title: Password spraying
+id: login-spraying
+description: One address tried a few passwords on many different accounts, which avoids locking any of them.
+references: [https://attack.mitre.org/techniques/T1110/003/]
+tags: [attack.credential_access, attack.t1110.003]
+falsepositives: [A gateway or proxy that hides many users behind one address]
+level: high
+correlation:
+  type: value_count
+  rules: login_failed
+  group-by: [source.ip]
+  timespan: 1h
+  condition: {field: user.name, gte: 10}
+  generate: true
+tameng:
+  confidence: 0.85
+  response:
+    - Search for successful logins from this address and reset those passwords.
+    - Block the address.
+    - Require a second factor, at least for accounts that can be reached from the internet.
+  tests:
+    - name: twelve accounts on Windows
+      fires: true
+      repeat: 12
+      every: 1m
+      lines: ['{"winlog":{"event_id":4625,"channel":"Security","computer_name":"dc-1","record_id":{n},"event_data":{"TargetUserName":"user{n}","IpAddress":"203.0.113.9","LogonType":"3"}},"@timestamp":"2026-12-01T08:00:00Z"}']
+    - name: one account
+      fires: false
+      repeat: 12
+      every: 1m
+      lines: ['{"winlog":{"event_id":4625,"channel":"Security","computer_name":"dc-1","record_id":{n},"event_data":{"TargetUserName":"alice","IpAddress":"203.0.113.9","LogonType":"3"}},"@timestamp":"2026-12-01T08:00:00Z"}']
+---
+title: One account attacked from many addresses
+id: login-distributed
+description: Many addresses failed to log in to the same account. The account is a target, or somebody uses a botnet against it.
+tags: [attack.credential_access, attack.t1110]
+falsepositives: [An account that many people or machines share]
+level: medium
+correlation:
+  type: value_count
+  rules: login_failed
+  group-by: [user.name]
+  timespan: 1h
+  condition: {field: source.ip, gte: 10}
+tameng:
+  confidence: 0.7
+  response: [Require a second factor for the account., 'Do not lock the account, because that is what an attacker may want.', Use names for administrators that cannot be guessed.]
+  tests:
+    - name: twelve addresses
+      fires: true
+      repeat: 12
+      every: 1m
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for admin from 203.0.113.{n} port 4{n} ssh2']
+    - name: one address
+      fires: false
+      repeat: 12
+      every: 1m
+      lines: ['Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for admin from 203.0.113.9 port 4{n} ssh2']
+---
+title: Login succeeded after many failures
+id: login-guessed
+description: An address that had failed again and again has now logged in. The password was probably guessed.
+tags: [attack.credential_access, attack.initial_access, attack.t1110, attack.t1078]
+falsepositives: [Somebody who finally remembered the password]
+level: critical
+correlation:
+  type: temporal_ordered
+  rules: [ssh-brute-force, login_succeeded]
+  group-by: [source.ip]
+  timespan: 1h
+  generate: true
+tameng:
+  confidence: 0.85
+  entity: [source.ip]
+  response:
+    - Treat the account as taken over. End its sessions and change the password.
+    - Look at everything the account did since the login, above all new keys, users and scheduled jobs.
+    - Block the address.
+  tests:
+    - name: failures, then a success
+      fires: true
+      every: 5s
+      lines:
+        - '@12 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted password for root from 203.0.113.9 port 499 ssh2'
+    - name: a success from somebody else
+      fires: false
+      every: 5s
+      lines:
+        - '@12 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted publickey for alice from 198.51.100.7 port 499 ssh2'
+    - name: a success after three hours of guessing
+      fires: true
+      every: 5s
+      lines:
+        - '@2200 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted password for root from 203.0.113.9 port 499 ssh2'
+---
+title: Login succeeded after slow guessing
+id: login-guessed-slowly
+description: An address that had failed over SSH all day, slowly enough to stay below other limits, has now logged in.
+tags: [attack.credential_access, attack.initial_access, attack.t1110.001, attack.t1078]
+falsepositives: ['An office behind one address, with a script that uses an old password']
+level: high
+correlation:
+  type: temporal_ordered
+  rules: [ssh-brute-force-slow, login_succeeded]
+  group-by: [source.ip]
+  timespan: 1h
+  generate: true
+tameng:
+  confidence: 0.75
+  entity: [source.ip]
+  response:
+    - Compare the account that logged in with those that had failed.
+    - If it was not its owner, end its sessions and change the password.
+    - Block the address.
+  tests:
+    - name: every ten minutes, then a success
+      fires: true
+      every: 10m
+      lines:
+        - '@70 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted password for root from 203.0.113.9 port 499 ssh2'
+    - name: a few failures, then a success
+      fires: false
+      every: 10m
+      lines:
+        - '@20 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for root from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted password for root from 203.0.113.9 port 499 ssh2'
+---
+title: Guessed password of one account worked
+id: login-guessed-account
+description: After many failures on one account, the same address logged in to it. This covers every service, such as Windows, remote desktops and databases.
+tags: [attack.credential_access, attack.initial_access, attack.t1110.001, attack.t1078]
+falsepositives: [A device or service with an old password that somebody has corrected]
+level: high
+correlation:
+  type: temporal_ordered
+  rules: [login-brute-force, login_succeeded]
+  group-by: [source.ip, user.name]
+  timespan: 1h
+  generate: true
+tameng:
+  confidence: 0.75
+  response:
+    - Ask the owner of the account whether the login was theirs.
+    - If it was not, end the sessions, change the password and look at what the account did.
+    - Block the address.
+  tests:
+    - name: remote desktop
+      fires: true
+      every: 5s
+      lines:
+        - '@20 {"winlog":{"event_id":4625,"channel":"Security","computer_name":"srv-1","record_id":{n},"event_data":{"TargetUserName":"administrator","IpAddress":"203.0.113.9","LogonType":"10"}},"@timestamp":"2026-12-01T08:00:00Z"}'
+        - '{"winlog":{"event_id":4624,"channel":"Security","computer_name":"srv-1","record_id":999,"event_data":{"TargetUserName":"administrator","IpAddress":"203.0.113.9","LogonType":"10"}},"@timestamp":"2026-12-01T08:02:00Z"}'
+    - name: a colleague behind the same address
+      fires: false
+      every: 5s
+      lines:
+        - '@20 {"winlog":{"event_id":4625,"channel":"Security","computer_name":"srv-1","record_id":{n},"event_data":{"TargetUserName":"alice","IpAddress":"203.0.113.9","LogonType":"3"}},"@timestamp":"2026-12-01T08:00:00Z"}'
+        - '{"winlog":{"event_id":4624,"channel":"Security","computer_name":"srv-1","record_id":999,"event_data":{"TargetUserName":"bob","IpAddress":"203.0.113.9","LogonType":"3"}},"@timestamp":"2026-12-01T08:02:00Z"}'
+---
+title: Account under attack was used from a new address
+id: login-distributed-success
+description: While many addresses tried to log in to an account, somebody succeeded from an address that the account had never used before.
+tags: [attack.credential_access, attack.initial_access, attack.t1110, attack.t1078]
+falsepositives: [The owner of the account who travels or has a new address]
+level: high
+correlation:
+  type: temporal_ordered
+  rules: [login-distributed, login_new_address]
+  group-by: [user.name]
+  timespan: 2h
+  generate: true
+tameng:
+  confidence: 0.6
+  entity: [user.name]
+  response:
+    - Ask the owner of the account whether the login was theirs.
+    - If it was not, end the sessions, change the password and require a second factor.
+  tests:
+    - name: a stranger gets in
+      fires: true
+      every: 5m
+      events:
+        - {'@repeat': '10', '@every': 24h, event.category: authentication, event.action: login, event.outcome: success, user.name: admin, source.ip: 198.51.100.7}
+        - {'@repeat': '11', event.category: authentication, event.action: login, event.outcome: failure, user.name: admin, source.ip: '203.0.113.{n}'}
+        - {event.category: authentication, event.action: login, event.outcome: success, user.name: admin, source.ip: 203.0.113.77}
+    - name: the owner logs in as usual
+      fires: false
+      every: 5m
+      events:
+        - {'@repeat': '10', '@every': 24h, event.category: authentication, event.action: login, event.outcome: success, user.name: admin, source.ip: 198.51.100.7}
+        - {'@repeat': '11', event.category: authentication, event.action: login, event.outcome: failure, user.name: admin, source.ip: '203.0.113.{n}'}
+        - {event.category: authentication, event.action: login, event.outcome: success, user.name: admin, source.ip: 198.51.100.7}
+---
+title: Sprayed password worked
+id: login-spraying-success
+description: After trying many accounts, the address logged in to one of them.
+tags: [attack.credential_access, attack.initial_access, attack.t1110.003, attack.t1078]
+falsepositives: [A gateway that hides many users behind one address]
+level: critical
+correlation:
+  type: temporal_ordered
+  rules: [login-spraying, login_succeeded]
+  group-by: [source.ip]
+  timespan: 2h
+  generate: true
+tameng:
+  confidence: 0.8
+  response: [End the sessions of the account and change its password., Check all accounts that were tried., Block the address.]
+  tests:
+    - name: spraying with one success
+      fires: true
+      every: 20s
+      lines:
+        - '@12 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for u{n} from 203.0.113.9 port 4{n} ssh2'
+        - 'Dec  1 08:02:00 web-1 sshd[99]: Accepted password for u7 from 203.0.113.9 port 499 ssh2'
+    - name: only failures
+      fires: false
+      every: 20s
+      lines: ['@12 Dec  1 08:00:00 web-1 sshd[{n}]: Failed password for u{n} from 203.0.113.9 port 4{n} ssh2']
+---
+title: Login as root over SSH with a password
+id: ssh-root-password
+description: Somebody logged in directly as root with a password. That works only when the server allows both, and leaves no trace of who it was.
+tags: [attack.lateral_movement, attack.initial_access, attack.t1078.003, attack.t1021.004]
+falsepositives: [A server that is still being set up]
+level: low
+detection:
+  selection:
+    network.protocol: ssh
+    event.action: login
+    event.outcome: success
+    user.name: root
+    event.auth_method: [password, keyboard-interactive/pam]
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [host.name, source.ip]
+  response: ['Set PermitRootLogin to no, or at least to prohibit-password.', Ask who it was.]
+  tests:
+    - {name: password, fires: true, lines: ['Dec  1 08:00:00 web-1 sshd[1]: Accepted password for root from 203.0.113.9 port 499 ssh2']}
+    - {name: key, fires: false, lines: ['Dec  1 08:00:00 web-1 sshd[1]: Accepted publickey for root from 203.0.113.9 port 499 ssh2: ED25519 SHA256:abc']}
+---
+title: Login from a country that is new for the user
+id: login-new-country
+description: The user has logged in from other countries so far. This needs a file with the countries of addresses.
+tags: [attack.initial_access, attack.t1078]
+falsepositives: [Travel, A VPN or a mobile provider that uses addresses of another country]
+level: medium
+baseline:
+  type: new_value
+  rules: login_succeeded
+  field: source.geo.country_iso_code
+  group-by: [user.name]
+  learn: 14d
+tameng:
+  confidence: 0.45
+  response: [Ask the user., 'If it was not them, end the sessions and change the password.']
+  tests:
+    - name: a new country after three weeks
+      fires: true
+      every: 24h
+      events:
+        - {'@repeat': '21', event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: ID}
+        - {event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: DE}
+    - name: always the same
+      fires: false
+      every: 24h
+      events:
+        - {'@repeat': '30', event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: ID}
+---
+title: One account enters many machines within minutes
+id: login-fanout
+description: The same account logged in to eight or more machines from one address within ten minutes. With a stolen key or password, an intruder or a program tries it everywhere at once.
+references: [https://attack.mitre.org/techniques/T1021/]
+tags: [attack.lateral_movement, attack.t1021]
+falsepositives: [Tools that configure or back up many machines, A host from which administrators work]
+level: medium
+correlation:
+  type: value_count
+  rules: login_succeeded
+  group-by: [source.ip, user.name]
+  timespan: 10m
+  condition: {field: host.name, gte: 8}
+tameng:
+  confidence: 0.6
+  response: [Ask the person or the owner of the tool., 'If nobody knows about it, change the key or password and look at what was done on each of the machines.', 'For a tool that does this every day, write an exception for its address and account.']
+  tests:
+    - name: twelve machines
+      fires: true
+      repeat: 12
+      every: 20s
+      lines: ['<86>Dec  1 08:00:00 web-{n} sshd[99]: Accepted publickey for deploy from 10.0.0.9 port 4{n} ssh2']
+    - name: one machine, again and again
+      fires: false
+      repeat: 20
+      every: 20s
+      lines: ['<86>Dec  1 08:00:00 web-1 sshd[{n}]: Accepted publickey for deploy from 10.0.0.9 port 4{n} ssh2']
+    - name: twelve people, each on a machine
+      fires: false
+      repeat: 12
+      every: 20s
+      lines: ['<86>Dec  1 08:00:00 web-{n} sshd[99]: Accepted publickey for user{n} from 10.0.0.9 port 4{n} ssh2']
+---
+title: Login from two countries within an hour
+id: login-two-countries
+description: The same account logged in from two countries faster than anybody can travel.
+tags: [attack.initial_access, attack.t1078]
+falsepositives: [A VPN that is switched on or off, An account that several people share]
+level: medium
+correlation:
+  type: value_count
+  rules: login_succeeded
+  group-by: [user.name]
+  timespan: 1h
+  condition: {field: source.geo.country_iso_code, gte: 2}
+tameng:
+  confidence: 0.5
+  response: [Ask the user., 'If it was not them, end the sessions and change the password.']
+  tests:
+    - name: two countries
+      fires: true
+      every: 10m
+      events:
+        - {event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: ID}
+        - {event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: DE}
+    - name: one country
+      fires: false
+      every: 10m
+      events:
+        - {'@repeat': '5', event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.geo.country_iso_code: ID}

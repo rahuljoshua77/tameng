@@ -1,0 +1,72 @@
+# Changelog
+
+## Unreleased
+
+First public version.
+
+### Platform
+
+- `tameng server`: collects events, detects, correlates, groups alerts into incidents and coordinates the response, with a dashboard of 17 pages and an API of 101 routes
+- `tameng agent` for Linux and Windows: logs, journal and event log, important files, processes, connections, Docker events. Carries out only what its own configuration allows
+- 20 decoders, among them Suricata, Zeek, Falco, Kubernetes, CloudTrail, osquery, auditd, Windows and syslog, and own ones
+- 126 rules in the Sigma format with 215 tests: patterns, counting, sequences, unusual values, silence
+- Own rules with versions, tests, trial runs on stored events, exceptions, and a rate of false positives that comes from the results of incidents
+- Threat feeds (URLhaus, ThreatFox, AbuseIPDB, OTX, MISP, TAXII, STIX, CSV, lists) and reputation services (CrowdSec, AbuseIPDB, VirusTotal)
+- Policies that propose or act, approval, protected targets, ends and undoing, and limits that no policy can lift
+- Events are safe on the disk before they are confirmed, and survive a crash without loss or repetition
+- Roles, second factor, API keys, an audit log that shows changes
+- Self-monitoring, Prometheus metrics, alerts and a Grafana dashboard; backup and recovery
+- Files for systemd, Docker Compose and Kubernetes
+- A load test (`make load`) and a demonstration with an invented company (`tameng server run -demo`)
+
+### Gateway
+
+- Can report to the server and refuse what it decides
+
+**Protection**
+
+- Reverse proxy with observe and enforce modes
+- 50 catalogued attack methods: 43 detected, 4 partly, 3 out of reach for a gateway
+- Defence against programs that plan with a language model: refused values that are varied, one prompt in many spellings, work that is spread over days, addresses and accounts, and [a test that plays ten of them](docs/autonomous-attackers.md)
+- `tameng decoy` makes credentials to hide in an app or a script; keys and source code in your own scripts are reported
+- Payload rules for injection, cross-site scripting, traversal, server-side request forgery, deserialisation and more, measured against [public attack data](docs/benchmark.md)
+- Requests are read the way applications read them: stacked encodings, odd charsets, compression, repeated keys and broken multipart
+- 96 published ways around other gateways, from chunked trailers to nested multipart, run as tests
+- 196 rules for published vulnerabilities, and an operator's own rules in the same format
+- Doubtful words are only noted, and a visitor who tries many different kinds of them is stopped
+- Large bodies are inspected while they stream, and a crafted request cannot occupy the processors
+- Exceptions for one method in one field, for editors and other pages that receive code
+- Behaviour tracking: slow scans, scans from many addresses, guessed parameters, access to other accounts' records, credential attacks, parallel duplicate writes
+- Expiring blocks, virtual patches that promote and undo themselves, and rules that lose power when they misfire
+- A cookie that causes a refusal is removed from the browser, so it cannot lock a visitor out
+- Decoy credentials, and responses that are withheld when they show that an attack worked
+- Error answers with stack traces or database messages become a neutral page; web shells and program source are withheld
+- Lists of suspicious addresses as a hint, never as a reason to block
+- A puzzle that browsers solve by themselves, for behaviour that only looks automated
+- Search engines are verified by name server, and false ones are recognised
+- Two-vendor AI panel through OpenRouter, with a daily budget and a circuit breaker
+
+**Operation**
+
+- `tameng protect URL`, `tameng watch` and `tameng logs FILE` work without a configuration file
+- Reads the logs of web servers, SSH, mail, FTP and firewalls, from files, systemd or syslog
+- Answers nginx `auth_request`, Traefik `forwardAuth` and Caddy `forward_auth`
+- Block lists for nftables, nginx and others
+- An installer that verifies the checksum, and example rules for Wazuh
+- Dashboard with live charts, the detection path of each incident, an attack map, a guided connection and settings
+- Operator API, Prometheus metrics with example alerts, and a signed webhook in JSON or Slack format
+- Several instances share their blocks, encrypted and by pseudonym
+- Rule files and address lists are followed while Tameng runs; `tameng check-rules` validates them first
+- Configuration by file, environment or API, applied without a restart
+- TLS with certificate reload, graceful shutdown, and health and readiness checks
+- Docker, Compose, Kubernetes, systemd and nginx files, and a release workflow
+- `tameng demo -play` and `tameng scenarios` with twelve example attacks and three harmless visitors, and `tameng drill` with the checklist of an AI pentest agent
+- `cmd/benchmark`, which repeats the measurement with public data and with the tests of other projects
+
+**Speed**
+
+- All patterns are combined into one automaton that reads a text once and is built while it runs, so ordinary requests take 20 to 60 microseconds
+
+**Privacy**
+
+- Pseudonymous identifiers, masked and encrypted evidence

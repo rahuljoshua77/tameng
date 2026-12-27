@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: tameng-agent
+  labels: { app: tameng-agent }
+spec:
+  selector:
+    matchLabels: { app: tameng-agent }
+  template:
+    metadata:
+      labels: { app: tameng-agent }
+    spec:
+      automountServiceAccountToken: false
+      hostPID: true # to see the processes of the node
+      tolerations:
+        - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+      containers:
+        - name: agent
+          image: tameng
+          args: [agent, run, -config, /etc/tameng/agent.json]
+          envFrom:
+            - secretRef: { name: tameng-agent }
+          env:
+            - name: TAMENG_AGENT_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            runAsUser: 0 # the logs of the node belong to root
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL], add: [DAC_READ_SEARCH, SYS_PTRACE] }
+            seccompProfile: { type: RuntimeDefault }
+          volumeMounts:
+            - { name: config, mountPath: /etc/tameng, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: log, mountPath: /var/log, readOnly: true }
+            - { name: etc, mountPath: /host/etc, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: tameng-agent }
+        - name: data # keeps the identity of the agent and what waits for the server
+          hostPath: { path: /var/lib/tameng-agent, type: DirectoryOrCreate }
+        - name: log
+          hostPath: { path: /var/log, type: Directory }
+        - name: etc
+          hostPath: { path: /etc, type: Directory }

@@ -1,0 +1,72 @@
+title: Database runs programs or reads files
+id: database-os-access
+description: A statement makes the database server run a program or read and write files of the system.
+tags: [attack.initial_access, attack.persistence, attack.execution, attack.t1059, attack.t1190, attack.t1505.001]
+falsepositives: [Loading of data by an administrator]
+level: high
+detection:
+  selection:
+    db.query.text|re: '(?i)\bcopy\b.*\b(?:from|to)\s+program\b|\bpg_read_(?:binary_)?file\s*\(|\blo_(?:import|export)\s*\(|\binto\s+(?:out|dump)file\b|\bload_file\s*\(|\bxp_cmdshell\b|\bcreate\s+(?:or\s+replace\s+)?function\b.*\blanguage\s+''?(?:c|plpythonu|plperlu)\b'
+  condition: selection
+tameng:
+  confidence: 0.8
+  entity: [host.name]
+  response: [Find out which application has sent the statement., 'If nobody has done it on purpose, treat the database server as taken over.', Take the account of the application its superuser rights.]
+  tests:
+    - {name: copy from program, fires: true, lines: ["2026-12-01 08:00:00.123 UTC [77] app@shop LOG:  statement: COPY t FROM PROGRAM 'id'"]}
+    - {name: usual, fires: false, lines: ['2026-12-01 08:00:00.123 UTC [77] app@shop LOG:  statement: SELECT * FROM products WHERE id = 42']}
+---
+title: SQL error in a database
+id: base-database-error
+name: database_error
+level: informational
+detection:
+  selection:
+    event.category: database
+    error.message|re: '(?i)syntax error at or near|unterminated quoted string|UNION types .* cannot be matched|each UNION query must have|invalid input syntax for (?:type )?integer|you have an error in your SQL syntax|column .* does not exist|division by zero'
+  condition: selection
+---
+title: Database reports many malformed statements
+id: database-injection-errors
+description: The database refused many statements within a few minutes because they were not valid SQL. That is the trace of somebody who is trying SQL injection.
+tags: [attack.initial_access, attack.t1190]
+falsepositives: [A faulty new version of the application]
+level: high
+correlation:
+  type: event_count
+  rules: database_error
+  group-by: [event.dataset]
+  timespan: 5m
+  condition: {gte: 15}
+tameng:
+  confidence: 0.65
+  response: [Look at the web requests of the same time., Find the statement in the application and use parameters.]
+  tests:
+    - name: twenty errors
+      fires: true
+      repeat: 20
+      lines: ["2026-12-01 08:00:00.123 UTC [{n}] app@shop ERROR:  syntax error at or near \"'\" at character 41"]
+    - name: a few
+      fires: false
+      repeat: 5
+      lines: ["2026-12-01 08:00:00.123 UTC [{n}] app@shop ERROR:  syntax error at or near \"'\" at character 41"]
+---
+title: Database is emptied
+id: database-destroyed
+description: A table or database was dropped or emptied by a statement in the log.
+tags: [attack.impact, attack.t1485]
+falsepositives: [Migrations and maintenance]
+level: medium
+detection:
+  selection:
+    db.query.text|re: '(?i)^\s*(?:drop\s+(?:database|schema)\b|truncate\b|drop\s+table\b|delete\s+from\s+\S+\s*;?\s*$)'
+  temporary:
+    db.query.text|re: '(?i)\b(?:tmp|temp|test|staging|pg_temp)\w*'
+  condition: selection and not temporary
+tameng:
+  confidence: 0.45
+  entity: [host.name, event.dataset]
+  response: [Ask whether it was planned., Make sure that the last backup can be restored.]
+  tests:
+    - {name: drop, fires: true, lines: ['2026-12-01 08:00:00.123 UTC [77] app@shop LOG:  statement: DROP TABLE orders;']}
+    - {name: temporary table, fires: false, lines: ['2026-12-01 08:00:00.123 UTC [77] app@shop LOG:  statement: DROP TABLE tmp_import;']}

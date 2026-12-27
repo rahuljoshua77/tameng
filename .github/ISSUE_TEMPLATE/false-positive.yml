@@ -1,0 +1,28 @@
+name: False positive
+description: Tameng flagged or refused legitimate traffic
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste real traffic. Replace names, emails, phone numbers, tokens and addresses with invented values that still trigger the problem.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+      description: Shown under Evidence in the incident, for example `sqli.tautology`.
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: A made-up request that reproduces it
+      description: Method, path, relevant header or field, and value.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this legitimate?
+    validations:
+      required: true

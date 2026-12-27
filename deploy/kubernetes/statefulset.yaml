@@ -1,0 +1,66 @@
+# Create the secret once:
+#   kubectl create secret generic tameng \
+#     --from-literal=TAMENG_SECRET="$(openssl rand -hex 32)" \
+#     --from-literal=TAMENG_ADMIN_TOKEN="$(openssl rand -hex 24)" \
+#     --from-literal=TAMENG_PEER_KEY="$(openssl rand -hex 32)"
+# Optional keys: OPENROUTER_API_KEY, TAMENG_WEBHOOK_URL, TAMENG_WEBHOOK_SECRET
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: tameng
+  labels: { app: tameng }
+spec:
+  serviceName: tameng-admin
+  replicas: 1 # see "More than one instance" in docs/deployment.md
+  selector:
+    matchLabels: { app: tameng }
+  template:
+    metadata:
+      labels: { app: tameng }
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: tameng
+          image: tameng
+          args: [serve, -config, /etc/tameng/tameng.json]
+          envFrom:
+            - secretRef: { name: tameng }
+          env:
+            - name: GOMEMLIMIT
+              value: 800MiB
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: admin, containerPort: 9797 }
+            - { name: peers, containerPort: 9798 }
+          readinessProbe:
+            httpGet: { path: /readyz, port: admin }
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: { path: /healthz, port: admin }
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/tameng, readOnly: true }
+            - { name: data, mountPath: /data }
+      volumes:
+        - name: config
+          configMap: { name: tameng }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 20Gi } }

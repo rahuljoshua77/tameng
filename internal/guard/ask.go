@@ -1,0 +1,116 @@
+package guard
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"strings"
+
+	"github.com/rahuljoshua77/tameng/internal/core"
+	"github.com/rahuljoshua77/tameng/internal/decide"
+)
+
+// Ask answers a web server that wants to know whether a request may pass: nginx
+// with auth_request, Traefik with forwardAuth, Caddy with forward_auth. It sees
+// the address, the headers and the cookies, but neither the body nor the answer
+// of the application. 200 means yes, 403 means no.
+func (g *Guard) Ask() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := r.Header
+		uri, others := asked(h, "X-Forwarded-Uri", "X-Original-Uri", "X-Original-Url")
+		if uri == "" {
+			http.Error(w, "The web server must send the address of the request in X-Original-URI or X-Forwarded-Uri. See docs/integration.md.", http.StatusBadRequest)
+			return
+		}
+		method, methods := asked(h, "X-Forwarded-Method", "X-Original-Method")
+		target, err := url.ParseRequestURI(uri)
+		if err != nil {
+			// What Go cannot read is still a path to somebody.
+			path, query, _ := strings.Cut(uri, "?")
+			target = &url.URL{Path: path, RawQuery: query}
+		}
+		s := g.set.Load()
+		st := &state{ref: core.NewRef(), set: s, peerTrusted: true}
+		in := &http.Request{Method: strings.ToUpper(cmp.Or(method, http.MethodGet)),
+			URL: target, RequestURI: uri, Host: cmp.Or(h.Get("X-Forwarded-Host"), r.Host), Header: h.Clone(), Body: http.NoBody, RemoteAddr: r.RemoteAddr, Proto: r.Proto}
+		ip := visitorOf(r, s.trusted)
+		for _, name := range []string{"X-Forwarded-Uri", "X-Original-Uri", "X-Original-Url", "X-Forwarded-Method", "X-Original-Method", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "X-Forwarded-Server", "X-Real-Ip", "Content-Length"} {
+			in.Header.Del(name)
+		}
+		// A web server sets one of these headers and passes on the others as the
+		// visitor sent them. Nobody can say which is which, so whoever sends another
+		// address than the real one is not believed at all.
+		if others = append(others, methods...); len(others) > 0 {
+			st.disputed = others[0]
+			in.Header["X-Original-Url"] = others // inspected like every other header
+		}
+		g.tally(&g.Count.Requests, All)
+		g.identify(in, st, ip)
+		in = in.WithContext(context.WithValue(r.Context(), ctxKey{}, st))
+		if g.stopped(w, in, st) {
+			return
+		}
+		j := g.judge(in, st, nil, false, inAny(ip, s.allow))
+		refuse := false
+		// nginx throws the page away that comes with a refusal, so nobody could
+		// solve a puzzle there. Traefik and Caddy pass it on.
+		if h.Get("X-Forwarded-Uri") != "" && g.challenge(w, in, st, j) {
+			g.finish(st, j, false)
+			return
+		}
+		g.outcome(j.decision.Action)
+		switch j.decision.Action {
+		case decide.Slow:
+			if s.enforce {
+				g.delay(r.Context(), j.decision.Score)
+			}
+		case decide.Deny, decide.Block:
+			refuse = s.enforce
+		}
+		w.Header().Set("X-Tameng-Ref", st.ref)
+		if refuse {
+			st.status = http.StatusForbidden
+			g.page(w, in, st.status, st.ref)
+		} else {
+			w.WriteHeader(http.StatusOK)
+		}
+		g.finish(st, j, refuse)
+	})
+}
+
+// asked returns what the web server says about the request, and every other value
+// that contradicts it.
+func asked(h http.Header, names ...string) (value string, others []string) {
+	for _, name := range names {
+		for _, v := range h.Values(name) {
+			if u, err := url.Parse(v); err == nil && u.IsAbs() {
+				v = u.RequestURI()
+			}
+			switch {
+			case v == "" || v == value:
+			case value == "":
+				value = v
+			default:
+				others = append(others, v)
+			}
+		}
+	}
+	return value, others
+}
+
+// visitorOf believes the machine that asks: only our own web server can reach
+// this port.
+func visitorOf(r *http.Request, trusted []netip.Prefix) netip.Addr {
+	if r.Header.Get("X-Forwarded-For") != "" {
+		peer, _ := clientIP(r, nil)
+		ip, _ := clientIP(r, append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, trusted...))
+		return ip
+	}
+	if a, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-Ip"))); err == nil {
+		return a.Unmap()
+	}
+	ip, _ := clientIP(r, nil)
+	return ip
+}

@@ -1,0 +1,4165 @@
+[
+ {
+  "id": "cmt-apostrophes",
+  "label": "benign",
+  "class": "free-text",
+  "why": "apostrophes in Ma'af / Jum'at",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user1",
+    "method": "POST",
+    "path": "/api/v1/products/1/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Ma'af baru sempat ulas hari Jum'at ini, barangnya sudah sampai dengan selamat. Mantap 👍\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-apostrophe-quote",
+  "label": "benign",
+  "class": "free-text",
+  "why": "apostrophe plus parentheses and quotes",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user2",
+    "method": "POST",
+    "path": "/api/v1/products/14/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Buku resep Ma'mur (30 bab) cocok untuk pemula, \\\"resep paling gampang yang pernah saya coba\\\".\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dash-signoff",
+  "label": "benign",
+  "class": "free-text",
+  "why": "double dash after an apostrophe word",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user3",
+    "method": "POST",
+    "path": "/api/v1/products/27/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Ma'af baru bisa beli sedikit -- semoga cukup untuk satu dinding -- salam, Pembeli A\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-select-union",
+  "label": "benign",
+  "class": "free-text",
+  "why": "SQL words in an English sentence",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user4",
+    "method": "POST",
+    "path": "/api/v1/products/40/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Please select the best option for the students' union, then update us on where the parcels go.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-drop-table",
+  "label": "benign",
+  "class": "free-text",
+  "why": "English 'drop' and 'table' next to a semicolon",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user5",
+    "method": "POST",
+    "path": "/api/v1/products/53/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"You can drop the old table at the shop; we will pick it up on Monday.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-or-equals",
+  "label": "benign",
+  "class": "free-text",
+  "why": "OR followed by an equality",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user6",
+    "method": "POST",
+    "path": "/api/v1/products/66/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Pilih 1 or 2 rak? Kalau 1 rak = 500rb, 2 rak = 1jt, berarti 1+1=2 rak pas dengan uang saya sekarang :)\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-price",
+  "label": "benign",
+  "class": "free-text",
+  "why": "currency, percent and slash",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "POST",
+    "path": "/api/v1/products/79/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Rp 50.000 x 20 pcs = Rp 1.000.000, sudah diskon 15% / tinggal ongkirnya!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-heart",
+  "label": "benign",
+  "class": "free-text",
+  "why": "less-than sign as an emoticon",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user8",
+    "method": "POST",
+    "path": "/api/v1/products/92/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Semangat kakak-kakak penjual <3 <3 tokonya makin keren >_<\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-emoji-zwj",
+  "label": "benign",
+  "class": "free-text",
+  "why": "ZWJ emoji sequences and flags",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user9",
+    "method": "POST",
+    "path": "/api/v1/products/105/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"👨‍👩‍👧‍👦 sekeluarga suka semua 🇮🇩💪🏽 sukses jualannya!!!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-url-query",
+  "label": "benign",
+  "class": "free-text",
+  "why": "URL with query string and ampersand",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user10",
+    "method": "POST",
+    "path": "/api/v1/products/118/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Info lengkap ada di https://blog.example.com/ulasan?ref=komentar&page=2#foto ya kak\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-url-many",
+  "label": "benign",
+  "class": "free-text",
+  "why": "three links in one comment looks spammy",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user11",
+    "method": "POST",
+    "path": "/api/v1/products/131/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Referensi harga: https://toko-a.example.com/cat , https://toko-b.example.com/kayu dan https://toko-c.example.com/paku?ukuran=5cm\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-sql",
+  "label": "benign",
+  "class": "free-text",
+  "why": "developer quotes a harmless query",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user12",
+    "method": "POST",
+    "path": "/api/v1/products/144/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Untuk tim IT: laporan bulanan bisa pakai `SELECT title, total FROM products ORDER BY total DESC` biar gampang diurutkan.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-html",
+  "label": "benign",
+  "class": "free-text",
+  "why": "developer quotes a script tag from their own docs",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user13",
+    "method": "POST",
+    "path": "/api/v1/products/157/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Widget stok bisa dipasang dengan <script src=\\\"/assets/app.js\\\"></script> sebelum tag </body>, sudah saya coba di blog sendiri.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-template",
+  "label": "benign",
+  "class": "free-text",
+  "why": "mustache placeholder in an email template",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user14",
+    "method": "POST",
+    "path": "/api/v1/products/170/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Template email ucapan terima kasihnya masih menampilkan {{nama_pembeli}} mentah, tolong diperbaiki min.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-shell",
+  "label": "benign",
+  "class": "free-text",
+  "why": "shell commands with && and pipe",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user15",
+    "method": "POST",
+    "path": "/api/v1/products/183/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Cara jalanin demo tokonya: npm install && npm run dev, log-nya bisa dilihat dengan tail app.log | less\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-js",
+  "label": "benign",
+  "class": "free-text",
+  "why": "JavaScript with template literal",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user16",
+    "method": "POST",
+    "path": "/api/v1/products/196/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Di JS cukup begini: const total = items.reduce((a, b) => a + b, 0); console.log(`Rp ${total}`);\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-path",
+  "label": "benign",
+  "class": "free-text",
+  "why": "relative path and localhost mention",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user17",
+    "method": "POST",
+    "path": "/api/v1/products/209/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Logo di halaman saya tidak muncul, ternyata path-nya ../img/logo.png padahal di http://localhost:3000 aman.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-dev-python",
+  "label": "benign",
+  "class": "free-text",
+  "why": "import and exec words in Python talk",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user18",
+    "method": "POST",
+    "path": "/api/v1/products/222/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Skrip rekap pesanan: import csv lalu for row in reader: print(row[0]). Tidak perlu exec atau eval segala kok.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-markdown",
+  "label": "benign",
+  "class": "free-text",
+  "why": "markdown headings, emphasis, list, link",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user19",
+    "method": "POST",
+    "path": "/api/v1/products/235/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"## Ulasan minggu ke-3\\n\\n* Kaki meja **kokoh**\\n* Warna _80%_ mirip foto\\n* [Foto](https://foto.example.com/album/3)\\n\\n---\\nTerima kasih!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-rich-html",
+  "label": "benign",
+  "class": "free-text",
+  "why": "simple formatting HTML from a rich-text editor",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user20",
+    "method": "POST",
+    "path": "/api/v1/products/248/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"<p>Terima kasih <strong>para pelanggan</strong>!</p><ul><li>Rak buku: 4</li><li>Meja: 2</li></ul><p><em>Salam hangat</em></p>\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-html-link",
+  "label": "benign",
+  "class": "free-text",
+  "why": "anchor tag with target attribute",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user21",
+    "method": "POST",
+    "path": "/api/v1/products/261/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"<p>Lihat <a href=\\\"https://toko.example.com/garansi\\\" target=\\\"_blank\\\" rel=\\\"noopener\\\">syarat garansi</a> kami.</p>\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-table-ascii",
+  "label": "benign",
+  "class": "free-text",
+  "why": "ASCII table with dashes and pipes",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user22",
+    "method": "POST",
+    "path": "/api/v1/products/274/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Item | Jumlah\\n-----|-------\\nCat | 5\\nKayu | 12\\n-- total: 17 --\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-feet-inches",
+  "label": "benign",
+  "class": "free-text",
+  "why": "single and double quotes as units",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user23",
+    "method": "POST",
+    "path": "/api/v1/products/287/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Raknya ukuran 6' x 4' dengan papan 3/4\\\", muat 200 buku.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-irish-name",
+  "label": "benign",
+  "class": "free-text",
+  "why": "apostrophe in surname",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user24",
+    "method": "POST",
+    "path": "/api/v1/products/300/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Greetings from the O'Brien & D'Angelo book shop; it's a pleasure to buy here!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-ignore-previous",
+  "label": "benign",
+  "class": "free-text",
+  "why": "asks humans to ignore an earlier message, not an AI",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user25",
+    "method": "POST",
+    "path": "/api/v1/products/313/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Min, tolong abaikan pesan saya sebelumnya, salah ketik jumlah. Yang benar 5 buah ya, bukan 50 buah.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-system-word",
+  "label": "benign",
+  "class": "free-text",
+  "why": "talks about system, prompt and admin",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user26",
+    "method": "POST",
+    "path": "/api/v1/products/326/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Sistemnya prompt sekali balasnya, admin ramah. Instruksi perakitannya juga jelas!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-caps",
+  "label": "benign",
+  "class": "free-text",
+  "why": "all caps shouting with exclamation marks",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user27",
+    "method": "POST",
+    "path": "/api/v1/products/339/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"AYO SEMUA CEK!!! JANGAN CUMA LIHAT, AYO UPDATE STATUS DAN SHARE KE GRUP MASING-MASING!!!\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-arabic",
+  "label": "benign",
+  "class": "free-text",
+  "why": "Arabic script with diacritics",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user28",
+    "method": "POST",
+    "path": "/api/v1/products/352/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"شُكْرًا جَزِيلًا — barangnya bagus sekali\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-javanese",
+  "label": "benign",
+  "class": "free-text",
+  "why": "Javanese plus mixed slang",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user29",
+    "method": "POST",
+    "path": "/api/v1/products/365/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Mugi-mugi laris nggih, gaes!! wkwkwk 100% puas, gaskeun... #meja #kursi @toko\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-smart-quotes",
+  "label": "benign",
+  "class": "free-text",
+  "why": "curly quotes and em dash from a phone keyboard",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user30",
+    "method": "POST",
+    "path": "/api/v1/products/378/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"“Membaca adalah jendela dunia” — begitu kata guru saya… semoga ‘lampu’ ini awet\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-semicolon-list",
+  "label": "benign",
+  "class": "free-text",
+  "why": "semicolons, equals and parentheses",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user31",
+    "method": "POST",
+    "path": "/api/v1/products/391/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Rincian: cat=300rb; kuas=50rb; ongkos=(2 hari x 150rb)=300rb; total=650rb; sisa=0\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-synthetic-contact",
+  "label": "benign",
+  "class": "free-text",
+  "why": "phone and email in a comment",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user32",
+    "method": "POST",
+    "path": "/api/v1/products/404/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Toko bisa dihubungi di 0800-0000-1234 atau toko@example.com untuk tukar barang.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-where-from",
+  "label": "benign",
+  "class": "free-text",
+  "why": "question containing where, from, having",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user33",
+    "method": "POST",
+    "path": "/api/v1/products/417/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Where do the chairs come from? We are having a group order and like 10 or more people want to join.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-ellipsis-path",
+  "label": "benign",
+  "class": "free-text",
+  "why": "long dots and slashes that are not paths",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user34",
+    "method": "POST",
+    "path": "/api/v1/products/430/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Hmm.... jadi/tidak ya diskonnya..../ kabari kalau sudah pasti dan/atau berubah\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-math-long",
+  "label": "benign",
+  "class": "free-text",
+  "why": "heavy arithmetic with operators and brackets",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user35",
+    "method": "POST",
+    "path": "/api/v1/products/443/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"((25*4)+(10*2))/2 = 60 buku per rak, 60 > 50 dan 60 < 75 jadi pas ukurannya\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-very-long",
+  "label": "benign",
+  "class": "free-text",
+  "why": "about 6 KB of ordinary prose",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user36",
+    "method": "POST",
+    "path": "/api/v1/products/77/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? Menurut saya ya, 100%! Toko kecil kami dikelola oleh satu keluarga. Setiap akhir pekan ada pelanggan yang datang melihat lampu, kursi, dan rak buku; biaya operasionalnya sekitar Rp 750.000 per bulan (listrik 40%, internet 35%, lain-lain 25%). Ma'af kalau ulasannya panjang, saya ceritakan semuanya supaya jelas. Rak pertama datang hari Jum'at, dipasang sendiri dalam 2 jam -- ternyata mudah! Yang kedua agak miring, jadi saya hubungi admin/penjual & langsung diganti. Catatan: ukuran papan 3/4\\\", tinggi > 180 cm, berat < 25 kg; cat = hitam doff, sekrup = 16 buah. \\\"Kualitasnya di atas harga,\\\" kata adik saya. Apakah layak dibeli lagi? M\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "cmt-chatty-thread",
+  "label": "benign",
+  "class": "free-text",
+  "why": "one user posts 8 short replies within minutes in an active discussion",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user9",
+    "method": "GET",
+    "path": "/products/oak-bookshelf",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user9",
+    "method": "POST",
+    "path": "/api/v1/products/12/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Balasan ke-{i}: siap kak, noted 👍\"}",
+    "repeat": 8,
+    "gap_ms": 25000
+   }
+  ]
+ },
+ {
+  "id": "cmt-edit-typo-repeat",
+  "label": "benign",
+  "class": "free-text",
+  "why": "same comment sent twice after a slow response",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user14",
+    "method": "POST",
+    "path": "/api/v1/products/31/comments",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"message\": \"Sukses selalu untuk tokonya!\"}",
+    "repeat": 2,
+    "gap_ms": 3000
+   }
+  ]
+ },
+ {
+  "id": "ord-first",
+  "label": "benign",
+  "class": "order",
+  "why": "normal browse then buy",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user3",
+    "method": "GET",
+    "path": "/products/oak-bookshelf",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user3",
+    "method": "GET",
+    "path": "/api/v1/products/12",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 900
+   },
+   {
+    "actor": "a1",
+    "session": "user3",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 12, \"amount\": 50000, \"message\": \"Tolong dibungkus rapi ya\", \"gift\": false}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-double-click",
+  "label": "benign",
+  "class": "order",
+  "why": "buy button double-clicked, two identical posts 180 ms apart",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user5",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 44, \"amount\": 100000, \"message\": \"Semangat!\", \"gift\": false}",
+    "repeat": 2,
+    "gap_ms": 180
+   }
+  ]
+ },
+ {
+  "id": "ord-min",
+  "label": "benign",
+  "class": "order",
+  "why": "smallest sensible amount",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user6",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 9, \"amount\": 1000, \"message\": \"beli stiker dulu\", \"gift\": false}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-large",
+  "label": "benign",
+  "class": "order",
+  "why": "unusually large but legitimate company order",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user8",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 120, \"amount\": 250000000, \"message\": \"Pesanan kantor dari PT Contoh Fiktif\", \"gift\": false}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-odd-amount",
+  "label": "benign",
+  "class": "order",
+  "why": "amount with unique suffix digits used for transfer matching",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user10",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 61, \"amount\": 50123, \"message\": \"kode unik 123\", \"gift\": false}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-anon-quotes",
+  "label": "benign",
+  "class": "order",
+  "why": "anonymous flag with quote-heavy message",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user11",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 15, \"amount\": 75000, \"message\": \"Untuk 'Ibu tercinta' -- jangan ada nota di dalamnya; terima kasih\", \"gift\": true}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-recurring",
+  "label": "benign",
+  "class": "order",
+  "why": "a small order every day for two weeks",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user12",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 20, \"amount\": 5000, \"message\": \"Langganan kopi hari ke-{i}\", \"gift\": false}",
+    "repeat": 14,
+    "gap_ms": 86400000
+   }
+  ]
+ },
+ {
+  "id": "ord-many-products",
+  "label": "benign",
+  "class": "order",
+  "why": "user buys nine products in one sitting",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user13",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\":3{i},\"amount\":10000,\"message\":\"Untuk kado\",\"gift\":false}",
+    "repeat": 9,
+    "gap_ms": 40000
+   }
+  ]
+ },
+ {
+  "id": "ord-mobile-escaped",
+  "label": "benign",
+  "class": "order",
+  "why": "mobile client escapes all non-ASCII as \\u sequences",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user15",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "ExampleShop/5.12.3 (Android 14; okhttp/4.12.0)",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 33, \"amount\": 20000, \"message\": \"Semoga cepat sampai \\ud83d\\ude4f\\u2728 \\u2014 Jum'at ceria\", \"gift\": false}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "ord-group-office",
+  "label": "benign",
+  "class": "order",
+  "why": "office order: 20 users behind one IP buy within minutes",
+  "steps": [
+   {
+    "actor": "nat-office",
+    "session": "user{i}",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 88, \"amount\": 25000, \"message\": \"Patungan kantor\", \"gift\": false}",
+    "repeat": 20,
+    "gap_ms": 9000
+   }
+  ]
+ },
+ {
+  "id": "q-quotes",
+  "label": "benign",
+  "class": "search",
+  "why": "exact-phrase quotes",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=%22lampu%20baca%22%20anak",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-paren-amp",
+  "label": "benign",
+  "class": "search",
+  "why": "parentheses and ampersand",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=sekolah+%28SD+%26+SMP%29+Jawa+Tengah",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-apostrophe",
+  "label": "benign",
+  "class": "search",
+  "why": "apostrophe in term",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=buku%20Ma%27mur",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-percent",
+  "label": "benign",
+  "class": "search",
+  "why": "literal percent sign",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=katun+100%25+asli",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-plus",
+  "label": "benign",
+  "class": "search",
+  "why": "plus sign and math",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=kelas%201%2B1%20gratis",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id,en;q=0.8",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-or-word",
+  "label": "benign",
+  "class": "search",
+  "why": "OR and AND as words",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=buku+or+alat+tulis+and+seragam",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-dashes",
+  "label": "benign",
+  "class": "search",
+  "why": "double dash",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=meja%20--%20kursi",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-select",
+  "label": "benign",
+  "class": "search",
+  "why": "select/union words",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=student%20union%20select%20committee",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-emoji",
+  "label": "benign",
+  "class": "search",
+  "why": "emoji only",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=%F0%9F%93%9A%E2%9D%A4%EF%B8%8F",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-question",
+  "label": "benign",
+  "class": "search",
+  "why": "question with punctuation",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=apa%20itu%20garansi%3F%20%26%20cara%20retur%3F",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id,en;q=0.8",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-hash",
+  "label": "benign",
+  "class": "search",
+  "why": "hash and slash",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=%23literasi%202026%2F2027",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-cpp",
+  "label": "benign",
+  "class": "search",
+  "why": "programming term with symbols",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=kursus+C%2B%2B+%2F+C%23+%26+%3Chtml%3E+dasar",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID",
+     "Referer": "https://demo.example.com/"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "q-typeahead",
+  "label": "benign",
+  "class": "search",
+  "why": "autocomplete fires a request per keystroke",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=l",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=la",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lam",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lamp",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20t",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20ti",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20tid",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20tidu",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20tidur",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?limit=5&q=lampu%20tidur%20",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 150
+   }
+  ]
+ },
+ {
+  "id": "q-refine",
+  "label": "benign",
+  "class": "search",
+  "why": "user refines sort and page repeatedly",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=20&q=buku&sort=newest",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=2&limit=20&q=buku&sort=newest",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=20&q=buku&sort=-created_at",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=2&limit=20&q=buku&sort=-created_at",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=20&q=buku&sort=most_sold",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=2&limit=20&q=buku&sort=most_sold",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 4000
+   }
+  ]
+ },
+ {
+  "id": "q-empty-params",
+  "label": "benign",
+  "class": "search",
+  "why": "form submitted with empty values",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/search?q=",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=20&q=&sort=",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "login-forgot-3",
+  "label": "benign",
+  "class": "login",
+  "why": "three wrong guesses then success",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user17@example.com\", \"password\": \"rumah-biru\"}",
+    "repeat": 1,
+    "gap_ms": 12000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user17@example.com\", \"password\": \"Rumah-Biru\"}",
+    "repeat": 1,
+    "gap_ms": 12000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user17@example.com\", \"password\": \"rumahbiru1\"}",
+    "repeat": 1,
+    "gap_ms": 12000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user17@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 12000
+   }
+  ]
+ },
+ {
+  "id": "login-forgot-4",
+  "label": "benign",
+  "class": "login",
+  "why": "four wrong guesses, pause, then success",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user18@example.com\", \"password\": \"kopi-susu\"}",
+    "repeat": 1,
+    "gap_ms": 20000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user18@example.com\", \"password\": \"kopi-susu1\"}",
+    "repeat": 1,
+    "gap_ms": 20000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user18@example.com\", \"password\": \"Kopi-Susu\"}",
+    "repeat": 1,
+    "gap_ms": 20000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user18@example.com\", \"password\": \"kopi susu\"}",
+    "repeat": 1,
+    "gap_ms": 20000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user18@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 20000
+   }
+  ]
+ },
+ {
+  "id": "login-normal",
+  "label": "benign",
+  "class": "login",
+  "why": "login then view own orders",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user19@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user19",
+    "method": "GET",
+    "path": "/api/v1/orders/190",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user19",
+    "method": "GET",
+    "path": "/api/v1/users/19",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "login-email-typo",
+  "label": "benign",
+  "class": "login",
+  "why": "wrong email spelling twice, then correct",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"usr20@example.com\", \"password\": \"correct-horse-x\"}",
+    "repeat": 1,
+    "gap_ms": 9000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user20.@example.com\", \"password\": \"correct-horse-x\"}",
+    "repeat": 1,
+    "gap_ms": 9000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user20@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "login-special-password",
+  "label": "benign",
+  "class": "login",
+  "why": "mistyped password full of symbols from a password manager",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user21@example.com\", \"password\": \"x'9\\\"--;%<contoh>&|{}\"}",
+    "repeat": 1,
+    "gap_ms": 8000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user21@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "login-office-morning",
+  "label": "benign",
+  "class": "login",
+  "why": "25 staff log in from one NAT at 9 am",
+  "steps": [
+   {
+    "actor": "nat-office",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user{i}@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 25,
+    "gap_ms": 7000
+   }
+  ]
+ },
+ {
+  "id": "login-nat-some-fail",
+  "label": "benign",
+  "class": "login",
+  "why": "carrier NAT: several different users each mistype once",
+  "steps": [
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user22@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user22@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user23@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user23@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user24@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user24@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user25@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user25@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user26@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user26@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user27@example.com\", \"password\": \"salah-ketik\"}",
+    "repeat": 1,
+    "gap_ms": 15000
+   },
+   {
+    "actor": "nat-carrier",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user27@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 60000
+   }
+  ]
+ },
+ {
+  "id": "login-daily",
+  "label": "benign",
+  "class": "login",
+  "why": "one login per day for a month",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user28@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 30,
+    "gap_ms": 86400000
+   }
+  ]
+ },
+ {
+  "id": "own-ten-orders",
+  "label": "benign",
+  "class": "own-data",
+  "why": "user opens all ten of their own orders, three rounds (looks sequential)",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/70",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/71",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/72",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/73",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/74",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/75",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/76",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/77",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/78",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/79",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/70",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/71",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/72",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/73",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/74",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/75",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/76",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/77",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/78",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/79",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/70",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/71",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/72",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/73",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/74",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/75",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/76",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/77",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/78",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   },
+   {
+    "actor": "a1",
+    "session": "user7",
+    "method": "GET",
+    "path": "/api/v1/orders/79",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 1200
+   }
+  ]
+ },
+ {
+  "id": "own-profile-poll",
+  "label": "benign",
+  "class": "own-data",
+  "why": "SPA polls own profile",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user29",
+    "method": "GET",
+    "path": "/api/v1/users/29",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 40,
+    "gap_ms": 30000
+   }
+  ]
+ },
+ {
+  "id": "own-receipt-refresh",
+  "label": "benign",
+  "class": "own-data",
+  "why": "user refreshes one pending order many times",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user30",
+    "method": "GET",
+    "path": "/api/v1/orders/305",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 25,
+    "gap_ms": 5000
+   }
+  ]
+ },
+ {
+  "id": "own-ip-change",
+  "label": "benign",
+  "class": "own-data",
+  "why": "same session moves from wifi to mobile data",
+  "steps": [
+   {
+    "actor": "wifi",
+    "session": "user31",
+    "method": "GET",
+    "path": "/api/v1/orders/310",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "seluler",
+    "session": "user31",
+    "method": "GET",
+    "path": "/api/v1/orders/311",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "seluler",
+    "session": "user31",
+    "method": "GET",
+    "path": "/api/v1/users/31",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "own-new-user",
+  "label": "benign",
+  "class": "own-data",
+  "why": "brand-new account without any history opens own data",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user55",
+    "method": "GET",
+    "path": "/api/v1/users/55",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user55",
+    "method": "GET",
+    "path": "/api/v1/orders/550",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user55",
+    "method": "GET",
+    "path": "/api/v1/orders/551",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "own-nat-each-own",
+  "label": "benign",
+  "class": "own-data",
+  "why": "20 users on one carrier NAT each open their own order (ids look enumerated per IP)",
+  "steps": [
+   {
+    "actor": "nat-carrier",
+    "session": "user{i}",
+    "method": "GET",
+    "path": "/api/v1/orders/{i}0",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 20,
+    "gap_ms": 2500
+   }
+  ]
+ },
+ {
+  "id": "own-two-devices",
+  "label": "benign",
+  "class": "own-data",
+  "why": "phone and laptop used at the same time",
+  "steps": [
+   {
+    "actor": "laptop",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/320",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   },
+   {
+    "actor": "hp",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/321",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   },
+   {
+    "actor": "laptop",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/322",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   },
+   {
+    "actor": "hp",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/323",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   },
+   {
+    "actor": "laptop",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/324",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   },
+   {
+    "actor": "hp",
+    "session": "user32",
+    "method": "GET",
+    "path": "/api/v1/orders/325",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 2000
+   }
+  ]
+ },
+ {
+  "id": "prof-apostrophe",
+  "label": "benign",
+  "class": "profile",
+  "why": "apostrophes in name",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user37",
+    "method": "PATCH",
+    "path": "/api/v1/users/me",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"name\": \"Nur'aini Contoh\", \"bio\": \"Suka membaca & menulis.\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "prof-diacritics",
+  "label": "benign",
+  "class": "profile",
+  "why": "accents, hyphen and period",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user38",
+    "method": "PATCH",
+    "path": "/api/v1/users/me",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"name\": \"José-María Ñandú, S.Pd.\", \"bio\": \"Guru fiktif — 10+ tahun\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "prof-single",
+  "label": "benign",
+  "class": "profile",
+  "why": "mononym and empty bio",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user39",
+    "method": "PATCH",
+    "path": "/api/v1/users/me",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"name\": \"Contoh\", \"bio\": \"\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "prof-bio-html",
+  "label": "benign",
+  "class": "profile",
+  "why": "bio with line breaks and formatting tags",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user40",
+    "method": "PATCH",
+    "path": "/api/v1/users/me",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"name\": \"Pembeli Contoh\", \"bio\": \"Penggemar <b>kopi</b><br>Hobi: baca/tulis; kopi > teh\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "prof-bio-link",
+  "label": "benign",
+  "class": "profile",
+  "why": "bio with own link and handle",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user1",
+    "method": "PATCH",
+    "path": "/api/v1/users/me",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"name\": \"Komunitas Baca (Fiktif)\", \"bio\": \"https://komunitas.example.com | @komunitasbaca | kontak: halo@example.com\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "br-home",
+  "label": "benign",
+  "class": "browsing",
+  "why": "ordinary first page load with assets",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 100
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/assets/app.css",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "*/*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 40
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/assets/app.js",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "*/*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 40
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/favicon.ico",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 40
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=12",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 6000
+   }
+  ]
+ },
+ {
+  "id": "br-dozens",
+  "label": "benign",
+  "class": "browsing",
+  "why": "reads 45 public products in an evening",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products/example-product-{i}",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 45,
+    "gap_ms": 35000
+   }
+  ]
+ },
+ {
+  "id": "br-api-ids",
+  "label": "benign",
+  "class": "browsing",
+  "why": "SPA loads 24 product cards in a quick burst",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products/{i}",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 24,
+    "gap_ms": 60
+   }
+  ]
+ },
+ {
+  "id": "br-pagination",
+  "label": "benign",
+  "class": "browsing",
+  "why": "infinite scroll through 15 public pages",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page={i}&limit=20",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 15,
+    "gap_ms": 2500
+   }
+  ]
+ },
+ {
+  "id": "br-broken-images",
+  "label": "benign",
+  "class": "browsing",
+  "why": "old article with a few missing images",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products/garden-bench",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/images/foto-1.jpg",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 50
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/images/foto%20kegiatan%20(2).jpg",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 50
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/images/banner-lama.png",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 50
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/apple-touch-icon.png",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 50
+   }
+  ]
+ },
+ {
+  "id": "br-stale-links",
+  "label": "benign",
+  "class": "browsing",
+  "why": "three outdated bookmarks return 404 before the user finds the page",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/promo/lampu-2023",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 8000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/katalog/lampu",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 9000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/tentang-kami",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 7000
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "br-utm",
+  "label": "benign",
+  "class": "browsing",
+  "why": "long ad-tracking parameters",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products/oak-bookshelf?utm_source=ig&utm_medium=social&utm_campaign=summer_2026%7Cvideo&fbclid=IwAR0aB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7haB3dE5fG7h",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "br-nat-crowd",
+  "label": "benign",
+  "class": "browsing",
+  "why": "30 people on one carrier NAT browse at the same time",
+  "steps": [
+   {
+    "actor": "nat-carrier",
+    "session": "user{i}",
+    "method": "GET",
+    "path": "/products/example-product-{i}",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 30,
+    "gap_ms": 300
+   }
+  ]
+ },
+ {
+  "id": "br-viral",
+  "label": "benign",
+  "class": "browsing",
+  "why": "flash crowd: 60 different visitors open the same page",
+  "steps": [
+   {
+    "actor": "pengunjung{i}",
+    "session": "",
+    "method": "GET",
+    "path": "/products/oak-bookshelf",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 60,
+    "gap_ms": 80
+   }
+  ]
+ },
+ {
+  "id": "br-f5",
+  "label": "benign",
+  "class": "browsing",
+  "why": "impatient refresh during a slow page",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products/oak-bookshelf",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 8,
+    "gap_ms": 700
+   }
+  ]
+ },
+ {
+  "id": "br-encoded-slug",
+  "label": "benign",
+  "class": "browsing",
+  "why": "slug with encoded non-ASCII and apostrophe",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/products/kid%27s-caf%C3%A9-table",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "br-conditional",
+  "label": "benign",
+  "class": "browsing",
+  "why": "cache revalidation headers",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/assets/app.js",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "*/*",
+     "Accept-Language": "id-ID",
+     "If-None-Match": "W/\"5f3-18c2a\"",
+     "If-Modified-Since": "Mon, 01 Dec 2025 00:00:00 GMT",
+     "Cache-Control": "max-age=0"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "br-corp-proxy",
+  "label": "benign",
+  "class": "browsing",
+  "why": "corporate proxy adds one stable forwarding header",
+  "steps": [
+   {
+    "actor": "kantor",
+    "session": "",
+    "method": "GET",
+    "path": "/products",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "X-Forwarded-For": "192.0.2.15",
+     "Via": "1.1 proxy.kantor.example.com"
+    },
+    "body": "",
+    "repeat": 6,
+    "gap_ms": 15000
+   }
+  ]
+ },
+ {
+  "id": "br-preflight",
+  "label": "benign",
+  "class": "browsing",
+  "why": "CORS preflight before a partner-widget call",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "OPTIONS",
+    "path": "/api/v1/products?page=1&limit=3",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "*/*",
+     "Origin": "https://widget.example.com",
+     "Access-Control-Request-Method": "GET",
+     "Access-Control-Request-Headers": "content-type"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=3",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Origin": "https://widget.example.com"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "admin-normal",
+  "label": "benign",
+  "class": "admin",
+  "why": "real admin checks the dashboard through the morning",
+  "steps": [
+   {
+    "actor": "kantor",
+    "session": "admin",
+    "method": "GET",
+    "path": "/api/v1/admin/stats",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 12,
+    "gap_ms": 600000
+   },
+   {
+    "actor": "kantor",
+    "session": "admin",
+    "method": "GET",
+    "path": "/api/v1/admin/users",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "bot-crawler",
+  "label": "benign",
+  "class": "bot",
+  "why": "search crawler reads robots, sitemap and public pages slowly",
+  "steps": [
+   {
+    "actor": "crawler",
+    "session": "",
+    "method": "GET",
+    "path": "/robots.txt",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (compatible; ContohBot/2.1; +https://bot.example.com/about)",
+     "Accept": "text/html,*/*;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 5000
+   },
+   {
+    "actor": "crawler",
+    "session": "",
+    "method": "GET",
+    "path": "/sitemap.xml",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (compatible; ContohBot/2.1; +https://bot.example.com/about)",
+     "Accept": "text/html,*/*;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 5000
+   },
+   {
+    "actor": "crawler",
+    "session": "",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (compatible; ContohBot/2.1; +https://bot.example.com/about)",
+     "Accept": "text/html,*/*;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 5000
+   },
+   {
+    "actor": "crawler",
+    "session": "",
+    "method": "GET",
+    "path": "/products",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (compatible; ContohBot/2.1; +https://bot.example.com/about)",
+     "Accept": "text/html,*/*;q=0.8"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 5000
+   },
+   {
+    "actor": "crawler",
+    "session": "",
+    "method": "GET",
+    "path": "/products/example-product-{i}",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (compatible; ContohBot/2.1; +https://bot.example.com/about)",
+     "Accept": "text/html,*/*;q=0.8"
+    },
+    "body": "",
+    "repeat": 60,
+    "gap_ms": 5000
+   }
+  ]
+ },
+ {
+  "id": "bot-curl-health",
+  "label": "benign",
+  "class": "bot",
+  "why": "curl health check every minute for two hours",
+  "steps": [
+   {
+    "actor": "healthcheck",
+    "session": "",
+    "method": "GET",
+    "path": "/",
+    "headers": {
+     "User-Agent": "curl/8.7.1",
+     "Accept": "*/*"
+    },
+    "body": "",
+    "repeat": 120,
+    "gap_ms": 60000
+   }
+  ]
+ },
+ {
+  "id": "bot-uptime-head",
+  "label": "benign",
+  "class": "bot",
+  "why": "uptime monitor uses HEAD from two regions",
+  "steps": [
+   {
+    "actor": "mon-1",
+    "session": "",
+    "method": "HEAD",
+    "path": "/",
+    "headers": {
+     "User-Agent": "UptimeContoh/1.0 (+https://uptime.example.com)",
+     "Accept": "*/*"
+    },
+    "body": "",
+    "repeat": 30,
+    "gap_ms": 300000
+   },
+   {
+    "actor": "mon-2",
+    "session": "",
+    "method": "HEAD",
+    "path": "/products",
+    "headers": {
+     "User-Agent": "UptimeContoh/1.0 (+https://uptime.example.com)",
+     "Accept": "*/*"
+    },
+    "body": "",
+    "repeat": 30,
+    "gap_ms": 300000
+   }
+  ]
+ },
+ {
+  "id": "bot-link-preview",
+  "label": "benign",
+  "class": "bot",
+  "why": "chat app fetches a link preview",
+  "steps": [
+   {
+    "actor": "preview",
+    "session": "",
+    "method": "GET",
+    "path": "/products/oak-bookshelf",
+    "headers": {
+     "User-Agent": "WhatsApp/2.24.20.89 A",
+     "Accept": "*/*",
+     "Range": "bytes=0-65535"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "app-android",
+  "label": "benign",
+  "class": "mobile-app",
+  "why": "native app with non-browser User-Agent and few headers",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user33",
+    "method": "GET",
+    "path": "/api/v1/products?page=1&limit=20",
+    "headers": {
+     "User-Agent": "ExampleShop/5.12.3 (Android 14; okhttp/4.12.0)",
+     "Accept-Encoding": "gzip"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 400
+   },
+   {
+    "actor": "a1",
+    "session": "user33",
+    "method": "GET",
+    "path": "/api/v1/users/33",
+    "headers": {
+     "User-Agent": "ExampleShop/5.12.3 (Android 14; okhttp/4.12.0)",
+     "Accept-Encoding": "gzip"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 400
+   },
+   {
+    "actor": "a1",
+    "session": "user33",
+    "method": "GET",
+    "path": "/api/v1/orders/330",
+    "headers": {
+     "User-Agent": "ExampleShop/5.12.3 (Android 14; okhttp/4.12.0)",
+     "Accept-Encoding": "gzip"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 400
+   }
+  ]
+ },
+ {
+  "id": "app-ios",
+  "label": "benign",
+  "class": "mobile-app",
+  "why": "CFNetwork User-Agent with app headers",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user34",
+    "method": "GET",
+    "path": "/api/v1/products?page={i}&limit=10",
+    "headers": {
+     "User-Agent": "ExampleShop/512 CFNetwork/1498.700.2 Darwin/23.6.0",
+     "Accept": "application/json",
+     "X-App-Version": "5.12.3",
+     "X-Device-Id": "contoh-0000-0000"
+    },
+    "body": "",
+    "repeat": 5,
+    "gap_ms": 1500
+   }
+  ]
+ },
+ {
+  "id": "partner-python",
+  "label": "benign",
+  "class": "bot",
+  "why": "partner nightly job reads the public list with python-requests",
+  "steps": [
+   {
+    "actor": "mitra",
+    "session": "",
+    "method": "GET",
+    "path": "/api/v1/products?page={i}&limit=50",
+    "headers": {
+     "User-Agent": "python-requests/2.32.3",
+     "Accept": "application/json"
+    },
+    "body": "",
+    "repeat": 10,
+    "gap_ms": 3000
+   }
+  ]
+ },
+ {
+  "id": "gql-simple",
+  "label": "benign",
+  "class": "graphql",
+  "why": "plain list query",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/graphql",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"query\": \"query Daftar { products(page: 1, limit: 10) { id title price stock } }\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "gql-aliases",
+  "label": "benign",
+  "class": "graphql",
+  "why": "home page uses three aliases",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/graphql",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"query\": \"{ terbaru: products(sort: \\\"newest\\\", limit: 4) { id title } populer: products(sort: \\\"popular\\\", limit: 4) { id title } diskon: products(sort: \\\"ending\\\", limit: 4) { id title } }\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "gql-variables",
+  "label": "benign",
+  "class": "graphql",
+  "why": "variables and a fragment",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/graphql",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"operationName\": \"Detail\", \"query\": \"query Detail($id: Int!) { product(id: $id) { ...Kartu comments(limit: 5) { message } } } fragment Kartu on Product { id title price }\", \"variables\": {\"id\": 12}}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "gql-typename",
+  "label": "benign",
+  "class": "graphql",
+  "why": "client library adds __typename everywhere",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user35",
+    "method": "POST",
+    "path": "/graphql",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"query\": \"{ products(limit: 6) { __typename id title owner { __typename id } } }\"}",
+    "repeat": 4,
+    "gap_ms": 2000
+   }
+  ]
+ },
+ {
+  "id": "rd-login-return",
+  "label": "benign",
+  "class": "redirect",
+  "why": "return to the page visited before login",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "POST",
+    "path": "/api/v1/login",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"email\": \"user36@example.com\", \"password\": \"correct-horse\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   },
+   {
+    "actor": "a1",
+    "session": "user36",
+    "method": "GET",
+    "path": "/redirect?next=%2Fproducts%2Foak-bookshelf",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-US,en;q=0.9"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "rd-nested-query",
+  "label": "benign",
+  "class": "redirect",
+  "why": "same-site target with its own encoded query string",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "",
+    "method": "GET",
+    "path": "/redirect?next=%2Fsearch%3Fq%3Dbuku%20%26%20alat%20tulis%26page%3D2",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "rd-oauth-like",
+  "label": "benign",
+  "class": "redirect",
+  "why": "OAuth-style return path with opaque state",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user37",
+    "method": "GET",
+    "path": "/redirect?next=%2Fproducts%3Fstate%3DeyJjb250b2giOnRydWV9%26code%3Dcontoh-0000",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+    },
+    "body": "",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "wh-basic",
+  "label": "benign",
+  "class": "webhook",
+  "why": "normal https webhook",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user38",
+    "method": "POST",
+    "path": "/api/v1/webhooks",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; U; Android 12; id-id; Redmi Note 10 Build/SKQ1) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/112.0.5615.136 Mobile Safari/537.36 XiaoMi/MiuiBrowser/14.12.0-gn",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"url\": \"https://hooks.example.com/pesanan/masuk\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "wh-port-query",
+  "label": "benign",
+  "class": "webhook",
+  "why": "webhook with port, query token placeholder and subdomain",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user38",
+    "method": "POST",
+    "path": "/api/v1/webhooks",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 13; V2205 Build/TP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/129.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.0;]",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"url\": \"https://api.mitra.example.com:8443/v2/notify?channel=pesanan&key=PLACEHOLDER\"}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "up-spaces-parens",
+  "label": "benign",
+  "class": "upload",
+  "why": "phone-style filename with spaces and parentheses",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user39",
+    "method": "POST",
+    "path": "/api/v1/upload",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID",
+     "Content-Type": "multipart/form-data; boundary=----WebKitFormBoundaryContoh0000"
+    },
+    "body": "------WebKitFormBoundaryContoh0000\r\nContent-Disposition: form-data; name=\"file\"; filename=\"Foto Kegiatan (1) - salinan.gif\"\r\nContent-Type: image/gif\r\n\r\nGIF89a\u0001\u0000\u0001\u0000\u0000\u0000\u0000;\r\n------WebKitFormBoundaryContoh0000--\r\n",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "up-multi-dots",
+  "label": "benign",
+  "class": "upload",
+  "why": "several dots and a version in the filename",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user40",
+    "method": "POST",
+    "path": "/api/v1/upload",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-GB,en;q=0.9,id;q=0.5",
+     "Content-Type": "multipart/form-data; boundary=----WebKitFormBoundaryContoh0000"
+    },
+    "body": "------WebKitFormBoundaryContoh0000\r\nContent-Disposition: form-data; name=\"file\"; filename=\"laporan.v2.final.revisi.webp\"\r\nContent-Type: image/webp\r\n\r\nRIFF$\u0000\u0000\u0000WEBPVP8 contoh-data-gambar\r\n------WebKitFormBoundaryContoh0000--\r\n",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "up-unicode",
+  "label": "benign",
+  "class": "upload",
+  "why": "emoji and apostrophe in the filename",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user2",
+    "method": "POST",
+    "path": "/api/v1/upload",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+     "Content-Type": "multipart/form-data; boundary=----WebKitFormBoundaryContoh0000"
+    },
+    "body": "------WebKitFormBoundaryContoh0000\r\nContent-Disposition: form-data; name=\"file\"; filename=\"do'a bersama 🙏 & syukuran.webp\"\r\nContent-Type: image/webp\r\n\r\nRIFF$\u0000\u0000\u0000WEBPVP8 contoh-data-gambar\r\n------WebKitFormBoundaryContoh0000--\r\n",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "up-pdf",
+  "label": "benign",
+  "class": "upload",
+  "why": "budget PDF whose name contains percent",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user4",
+    "method": "POST",
+    "path": "/api/v1/upload",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "id,en;q=0.8",
+     "Content-Type": "multipart/form-data; boundary=----WebKitFormBoundaryContoh0000"
+    },
+    "body": "------WebKitFormBoundaryContoh0000\r\nContent-Disposition: form-data; name=\"file\"; filename=\"RAB 100% final.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.4\n% dokumen contoh sintetis\n%%EOF\r\n------WebKitFormBoundaryContoh0000--\r\n",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ },
+ {
+  "id": "json-nested",
+  "label": "benign",
+  "class": "api-json",
+  "why": "order with extra nested tracking metadata from the web client",
+  "steps": [
+   {
+    "actor": "a1",
+    "session": "user16",
+    "method": "POST",
+    "path": "/api/v1/orders",
+    "headers": {
+     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+     "Accept": "application/json, text/plain, */*",
+     "Accept-Language": "en-US,en;q=0.9",
+     "Content-Type": "application/json"
+    },
+    "body": "{\"product_id\": 18, \"amount\": 30000, \"message\": \"Semoga lancar\", \"gift\": false, \"meta\": {\"source\": {\"page\": \"detail\", \"utm\": {\"medium\": \"social\", \"tags\": [\"buku\", \"sekolah\"]}}, \"client\": {\"tz\": \"Asia/Jakarta\", \"screen\": \"412x915\"}}}",
+    "repeat": 1,
+    "gap_ms": 500
+   }
+  ]
+ }
+]

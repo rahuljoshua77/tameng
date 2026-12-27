@@ -1,0 +1,21 @@
+# One agent on each node. It only watches.
+#   Make a token under Endpoints that is valid for as many nodes as you have.
+#   kubectl -n tameng create secret generic tameng-agent \
+#     --from-literal=TAMENG_AGENT_TOKEN=<TOKEN> \
+#     --from-literal=TAMENG_AGENT_FINGERPRINT=<FINGERPRINT>
+#   kubectl apply -k deploy/kubernetes/agent -n tameng
+#
+# The pods read the logs and processes of the node, which the "restricted" pod
+# security level forbids; label the namespace accordingly:
+#   kubectl label namespace tameng pod-security.kubernetes.io/enforce=privileged
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - daemonset.yaml
+images:
+  - name: tameng
+    newName: ghcr.io/rahuljoshua77/tameng
+    newTag: latest # pin a released version
+configMapGenerator:
+  - name: tameng-agent
+    files: [agent.json]
