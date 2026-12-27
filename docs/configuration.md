@@ -44,6 +44,8 @@ There are three ways to configure Tameng, and they can be combined:
 
 Tameng follows the content of `rules_file` and `suspect_lists` while it runs. Their paths can only be changed in the file or the environment, not on the dashboard.
 
+Name `trusted_proxies` as narrowly as the proxy actually is, not a whole private range. On a host that runs other containers of your own next to Tameng, for example several `docker compose` projects behind one reverse proxy, a wide prefix such as `172.16.0.0/12` is also the address of every one of those other containers: whichever of them can reach Tameng's port could then set `X-Forwarded-For` to any address it likes. Write the single address or the one `/16` of the proxy's own Docker network instead, and check it with `docker network inspect`.
+
 ## `app`
 
 | Key | Default | Meaning |

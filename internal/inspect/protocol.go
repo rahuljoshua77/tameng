@@ -391,6 +391,9 @@ func pathSignals(q *Request) []core.Signal {
 		if n := multicall(q); n >= 5 {
 			out = append(out, sig("login.multicall", "credential-attack", core.FamProtocol, .85, "body", fmt.Sprintf("one request with %d logins", n)))
 		}
+		if pingback(q) {
+			out = append(out, sig("xmlrpc.pingback", "ssrf", core.FamProtocol, .85, "body", "pingback.ping, which makes the server fetch a page of the caller's choice"))
+		}
 	}
 	if reSpecPath.MatchString(q.Path) {
 		out = append(out, sig("path.spec", "spec-probe", core.FamProtocol, .3, "path:", q.Path))
@@ -424,6 +427,18 @@ func multicall(q *Request) int {
 		return 0
 	}
 	return min(calls, len(texts))
+}
+
+// pingback reports a call to the interface that turns an old WordPress site
+// into a relay: it fetches a page that the caller names and reports back what
+// it found, with the server's own address, for a request against somebody else.
+func pingback(q *Request) bool {
+	for i := range q.Fields {
+		if f := &q.Fields[i]; f.In == "body" && strings.EqualFold(f.Raw, "pingback.ping") {
+			return true
+		}
+	}
+	return false
 }
 
 // --- JWT
