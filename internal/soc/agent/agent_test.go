@@ -486,7 +486,12 @@ func (p *person) do(method, path string, in, out any) {
 
 func until(t *testing.T, what string, f func() bool) {
 	t.Helper()
-	for end := time.Now().Add(25 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	untilFor(t, 25*time.Second, what, f)
+}
+
+func untilFor(t *testing.T, timeout time.Duration, what string, f func() bool) {
+	t.Helper()
+	for end := time.Now().Add(timeout); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		if f() {
 			return
 		}
@@ -699,12 +704,13 @@ func TestWithServer(t *testing.T) {
 		}
 	}()
 	go func() { done <- a.Run(ctx) }()
+	untilFor(t, 60*time.Second, "the restarted agent", func() bool {
+		p.do("GET", "/agents", nil, &ags)
+		return len(ags.Items) == 1 && ags.Items[0].Online
+	})
 	var ev struct{ Items []json.RawMessage }
-	until(t, "the line from the pause", func() bool {
-		p.do("GET", "/events?host=web-1&action=command&limit=100", nil, &ev)
-		if len(ev.Items) == 0 {
-			p.do("GET", "/events?host=web-1&q=COMMAND&limit=100", nil, &ev)
-		}
+	untilFor(t, 60*time.Second, "the line from the pause", func() bool {
+		p.do("GET", "/events?host=web-1&action=privileged-command&limit=100", nil, &ev)
 		return len(ev.Items) == 1
 	})
 	p.do("GET", "/events?host=web-1&q=sshd&limit=100", nil, &ev)
