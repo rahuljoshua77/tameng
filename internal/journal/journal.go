@@ -34,6 +34,7 @@ type Entry struct {
 	Incident string    `json:"incident,omitempty"`
 	Note     string    `json:"note,omitempty"`
 	Evidence string    `json:"evidence_enc,omitempty"`
+	Capture  string    `json:"capture_enc,omitempty"` // address, device and request, when the operator asked for them
 }
 
 // Journal writes in the background so a slow disk never slows a request.
@@ -202,6 +203,13 @@ func Read(path string, p *core.Privacy, emit func(Entry, string)) error {
 			if plain, err = p.Open(e.Evidence); err != nil {
 				plain = "(cannot be decrypted: different key?)"
 			}
+		}
+		if e.Capture != "" {
+			c, err := p.Open(e.Capture)
+			if err != nil {
+				c = "(cannot be decrypted: different key?)"
+			}
+			plain += "\n--- captured ---\n" + c
 		}
 		emit(e, plain)
 	}

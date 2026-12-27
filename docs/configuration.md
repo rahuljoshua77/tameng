@@ -30,6 +30,9 @@ There are three ways to configure Tameng, and they can be combined:
 | `inspect_bytes` | `262144` | How much of a request body is read and inspected before the request is forwarded, and how much of an answer is inspected. The rest of a larger request is inspected while it streams to the application |
 | `max_body_bytes` | `20971520` | Larger bodies get a 413 |
 | `pii_limit` | `50` | Distinct personal data items in one response before it is reported |
+| `capture.enabled` | `false` | Keeps the address, the device and the request of every request that was judged suspicious, in the log, [encrypted](#capture-for-follow-up). Needs a restart |
+| `capture.device_headers` | `["X-Device-Id"]` | Headers in which your application sends a device id |
+| `capture.body_bytes` | `2048` | How much of the body is kept; `0` for none, at most `65536` |
 | `decoys` | `true` | Answer probes for secret files with invented credentials |
 | `decoy_paths` | none | Addresses that your application does not have, such as `/internal/export-v2`. Hide them in an app or a script. Whoever opens one has [taken it apart](autonomous-attackers.md#what-you-can-do) |
 | `challenge` | `suspicious` | Who gets a puzzle that the browser solves by itself: `off`, `suspicious` for visitors who may be a program, or `always`, for example during a flood |
@@ -149,3 +152,15 @@ The address comes from `TAMENG_WEBHOOK_URL`. See [Webhook](integration.md#webhoo
 | `version` | Print the version |
 
 The dashboard port also serves `/healthz` and `/readyz`, and `/metrics` in Prometheus format, which needs the admin token as a bearer token.
+
+## Capture for follow-up
+
+Tameng normally stores pseudonyms only. To follow up tampering you need more: who connected, from which device, and what exactly was sent. With `"capture": {"enabled": true}` every request that Tameng judges suspicious gets one more field in the log, `capture_enc`, with:
+
+- the address Tameng acted on, the address that really connected, and `X-Forwarded-For` as sent, so a forged one shows as a difference
+- the device id from `capture.device_headers`, and the browser signature (user agent, language, platform)
+- the request line, all headers and the beginning of the body
+
+`Authorization`, other headers that name a token, key or secret, and the values of cookies are replaced by `[MASKED]` or left out, and personal data in the request line and the body is masked as in any evidence. Requests that are allowed leave nothing. The field is encrypted like the rest of the evidence and is shown by `tameng journal FILE` under "captured". It is deleted with the log file after `retention_days`.
+
+An address and a device id are personal data, and a request can contain more. Have your legal or compliance team agree first, keep `retention_days` short, and limit who can read `data_dir` and the secret. Tameng cannot know a device id by itself: it only repeats what your application sends in the configured header, and a visitor can forge that header too.

@@ -43,6 +43,7 @@ type settings struct {
 	pii      int
 	decoys   bool
 	traps    map[string]bool // paths that only somebody who took the site apart knows
+	capture  capture
 }
 
 // Counters are shown on the dashboard and at /metrics.
@@ -270,7 +271,7 @@ func dropAliases(h http.Header) {
 
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
-	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}}
+	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture)}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -351,6 +352,9 @@ type state struct {
 	encoding    string
 	late        atomic.Pointer[judgement] // an attack behind the inspected prefix
 	cut         bool                      // the application did not get the whole body
+	req         *http.Request             // as received, for capture
+	prefix      []byte                    // the beginning of its body, for capture
+	partial     bool                      // there is more body than the prefix
 }
 
 type ctxKey struct{}

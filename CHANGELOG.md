@@ -4,6 +4,10 @@
 
 First public version.
 
+### Gateway
+
+- `capture`: optional, encrypted record of the address, device and request of suspicious requests, for follow-up of tampering (see `docs/configuration.md`)
+
 ### Platform
 
 - `tameng server`: collects events, detects, correlates, groups alerts into incidents and coordinates the response, with a dashboard of 17 pages and an API of 101 routes
