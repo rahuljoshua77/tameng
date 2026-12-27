@@ -1,0 +1,11 @@
+{
+  "listen": "0.0.0.0:8443",
+  "public_url": "https://tameng-server.tameng.svc:8443",
+  "data_dir": "/data",
+  "queue_mb": 2048,
+  "syslog": {"tcp": "0.0.0.0:5514", "udp": "0.0.0.0:5514", "from": ["10.0.0.0/8"]},
+  "protected_networks": ["10.0.0.0/8"],
+  "backup_dir": "/data/backups",
+  "backup_every_hours": 24,
+  "backup_keep": 7
+}

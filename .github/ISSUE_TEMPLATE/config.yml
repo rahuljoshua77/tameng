@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability or a bypass
+    url: https://github.com/rahuljoshua77/tameng/security/advisories/new
+    about: Please report anything an attacker could use in private.

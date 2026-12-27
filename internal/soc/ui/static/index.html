@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Tameng</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main id="door" hidden>
+  <svg viewBox="0 0 20 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 20 7v18l-10 7L0 25V7zM8.6 6 4 9.2v13.6L8.6 26zM11.4 6v20l4.6-3.2V9.2z"/></svg>
+  <h1>Tameng</h1>
+  <div id="door-form"></div>
+</main>
+<div id="app" hidden>
+  <header id="bar">
+    <a class="brand" href="#/overview"><svg viewBox="0 0 20 32" width="15" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 20 7v18l-10 7L0 25V7zM8.6 6 4 9.2v13.6L8.6 26zM11.4 6v20l4.6-3.2V9.2z"/></svg>Tameng</a>
+    <p id="state" role="status"></p>
+    <form id="find" role="search"><input id="find-text" type="search" aria-label="Look up an address, domain or checksum" placeholder="Look up an address, domain or checksum" autocomplete="off" spellcheck="false"></form>
+    <p id="who"></p>
+    <p id="span">Last 24 hours</p>
+    <div id="tape"></div>
+  </header>
+  <nav id="rail" aria-label="Sections"></nav>
+  <main id="main">
+    <p id="notice" role="status"></p>
+    <div id="view"></div>
+  </main>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

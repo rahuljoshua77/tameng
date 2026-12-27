@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tameng-server
+  labels: { app: tameng-server }
+spec:
+  selector: { app: tameng-server }
+  ports:
+    - { name: https, port: 8443, targetPort: https }
+    - { name: syslog-tcp, port: 5514, targetPort: syslog-tcp }
+    - { name: syslog-udp, port: 5514, targetPort: syslog-udp, protocol: UDP }

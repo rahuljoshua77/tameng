@@ -1,0 +1,15 @@
+# kubectl kustomize deploy/kubernetes          (look at the result first)
+# kubectl apply -k deploy/kubernetes -n <NAMESPACE>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - service.yaml
+  - statefulset.yaml
+  - networkpolicy.yaml
+images:
+  - name: tameng
+    newName: ghcr.io/rahuljoshua77/tameng
+    newTag: latest # pin a released version
+configMapGenerator:
+  - name: tameng
+    files: [tameng.json]

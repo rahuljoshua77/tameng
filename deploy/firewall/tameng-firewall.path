@@ -1,0 +1,12 @@
+# Loads the block list of Tameng into nftables whenever it changes.
+#   sudo cp tameng-firewall.* /etc/systemd/system/ && sudo systemctl enable --now tameng-firewall.path
+# Tameng needs this in its configuration:
+#   "blocklists": [{"file": "/var/lib/tameng/blocked.nft", "format": "nftables"}]
+[Unit]
+Description=Watch the block list of Tameng
+
+[Path]
+PathChanged=/var/lib/tameng/blocked.nft
+
+[Install]
+WantedBy=multi-user.target

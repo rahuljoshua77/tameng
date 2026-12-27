@@ -1,0 +1,43 @@
+# sudo install -m 0755 tameng /usr/local/bin/
+# sudo tameng agent join -server https://soc.example.com:8443 -fingerprint <FINGERPRINT> <TOKEN>
+# sudo install -d -m 0755 /etc/tameng-agent
+# echo '{"server":"https://soc.example.com:8443","fingerprint":"<FINGERPRINT>","allow":[]}' | sudo tee /etc/tameng-agent/agent.json
+# sudo cp tameng-agent.service /etc/systemd/system/ && sudo systemctl enable --now tameng-agent
+#
+# "allow" in agent.json decides what the server may ask of this machine:
+# block_ip, kill_process, lock_user, isolate_host. Without entries the agent
+# only watches. For lock_user, add /etc to ReadWritePaths.
+[Unit]
+Description=Tameng agent: watches this machine
+Documentation=https://github.com/rahuljoshua77/tameng
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# root, because the logs, the processes of all users and nftables need it. The
+# capabilities below are what is left of it.
+User=root
+ExecStart=/usr/local/bin/tameng agent run -config /etc/tameng-agent/agent.json
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+MemoryMax=512M
+CPUWeight=50
+Nice=5
+
+StateDirectory=tameng-agent
+StateDirectoryMode=0700
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_PTRACE CAP_KILL CAP_NET_ADMIN CAP_CHOWN CAP_FOWNER
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

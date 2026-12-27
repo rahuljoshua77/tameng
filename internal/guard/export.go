@@ -1,0 +1,179 @@
+package guard
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/config"
+	"github.com/rahuljoshua77/tameng/internal/core"
+	"github.com/rahuljoshua77/tameng/internal/decide"
+)
+
+// exports writes the blocked addresses to files, for programs that can refuse a
+// connection earlier than Tameng: a firewall, or the web server in front.
+type exports struct {
+	mu      sync.Mutex
+	files   []config.Export
+	written map[string]string // file -> content
+	trouble map[string]string
+	count   int
+}
+
+func (x *exports) use(files []config.Export) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if !slices.Equal(x.files, files) || x.written == nil {
+		x.files, x.written, x.trouble = slices.Clone(files), map[string]string{}, map[string]string{}
+	}
+}
+
+func (x *exports) wanted() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return len(x.files) > 0
+}
+
+// Sealed encrypts an address so that it can be exported later. It returns ""
+// when nobody wants a list, because then no address needs to be kept.
+func (g *Guard) Sealed(ip netip.Addr) string {
+	if !g.exports.wanted() {
+		return ""
+	}
+	return g.priv.Seal(subscriber(ip).String())
+}
+
+// sealed does the same for a block, except when other people use the address: a
+// firewall cannot tell them apart.
+func (g *Guard) sealed(who decide.Who, address string) string {
+	ip, err := netip.ParseAddr(address)
+	if who.Address == "" || err != nil || ip.IsLoopback() || ip.IsPrivate() {
+		return ""
+	}
+	return g.Sealed(ip)
+}
+
+// Banned is an address that a firewall may refuse.
+type Banned struct {
+	Network netip.Prefix `json:"network"`
+	Until   time.Time    `json:"until"`
+	Method  string       `json:"method,omitempty"`
+}
+
+// Customer is the network that one customer of a provider usually gets.
+func Customer(ip netip.Addr) netip.Prefix {
+	size := ip.BitLen()
+	if ip.Is6() {
+		size = 64
+	}
+	p, _ := ip.Prefix(size)
+	return p
+}
+
+// Banned lists the addresses that are blocked and used by nobody else.
+func (g *Guard) Banned() []Banned {
+	found := map[netip.Prefix]Banned{}
+	for _, b := range g.brain.Enforce.List() {
+		if b.Sealed == "" || b.Observed {
+			continue
+		}
+		plain, err := g.priv.Open(b.Sealed)
+		if err != nil {
+			continue
+		}
+		ip, err := netip.ParseAddr(plain)
+		if err != nil || g.brain.Track.Shared(AddressKey(g.priv, ip)) && !b.Manual {
+			continue
+		}
+		p := Customer(ip)
+		if old, ok := found[p]; !ok || old.Until.Before(b.Until) {
+			found[p] = Banned{p, b.Until, b.Method}
+		}
+	}
+	out := make([]Banned, 0, len(found))
+	for _, b := range found {
+		out = append(out, b)
+	}
+	slices.SortFunc(out, func(a, b Banned) int { return a.Network.Addr().Compare(b.Network.Addr()) })
+	return out
+}
+
+// Render writes a list in one of config.ExportFormats.
+func Render(list []Banned, format string) string {
+	name := func(b Banned) string {
+		if b.Network.IsSingleIP() {
+			return b.Network.Addr().String()
+		}
+		return b.Network.String()
+	}
+	var b strings.Builder
+	switch format {
+	case "json":
+		raw, _ := json.MarshalIndent(list, "", "  ")
+		return string(raw) + "\n"
+	case "nginx":
+		b.WriteString("# Written by Tameng. Do not edit.\n")
+		for _, x := range list {
+			fmt.Fprintf(&b, "deny %s;\n", name(x))
+		}
+	case "nftables":
+		var v4, v6 []string
+		for _, x := range list {
+			if x.Network.Addr().Is4() {
+				v4 = append(v4, name(x))
+			} else {
+				v6 = append(v6, name(x))
+			}
+		}
+		set := func(n, kind string, all []string) {
+			fmt.Fprintf(&b, "  set %s {\n    type %s\n    flags interval\n", n, kind)
+			if len(all) > 0 {
+				fmt.Fprintf(&b, "    elements = { %s }\n", strings.Join(all, ", "))
+			}
+			b.WriteString("  }\n")
+		}
+		// "nft -f" carries out a file as a whole or not at all, so there is no
+		// moment without protection.
+		b.WriteString("# Written by Tameng. Do not edit. Load it with: nft -f FILE\ntable inet tameng\ndelete table inet tameng\ntable inet tameng {\n")
+		set("blocked4", "ipv4_addr", v4)
+		set("blocked6", "ipv6_addr", v6)
+		b.WriteString("  chain input {\n    type filter hook input priority -10; policy accept;\n    ip saddr @blocked4 drop\n    ip6 saddr @blocked6 drop\n  }\n}\n")
+	default:
+		for _, x := range list {
+			b.WriteString(name(x) + "\n")
+		}
+	}
+	return b.String()
+}
+
+// WriteExports replaces the files whose content has changed.
+func (g *Guard) WriteExports() {
+	x := &g.exports
+	if !x.wanted() {
+		return
+	}
+	list := g.Banned()
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.count = len(list)
+	for _, f := range x.files {
+		text := Render(list, f.Format)
+		if old, ok := x.written[f.File]; ok && old == text {
+			continue
+		}
+		if err := core.WriteFile(f.File, []byte(text)); err != nil {
+			if x.trouble[f.File] != err.Error() {
+				slog.Error("the block list cannot be written", "file", f.File, "error", err)
+			}
+			x.trouble[f.File] = err.Error()
+			continue
+		}
+		delete(x.trouble, f.File)
+		x.written[f.File] = text
+	}
+}

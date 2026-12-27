@@ -1,0 +1,101 @@
+title: Traffic with an address that threat intelligence knows
+id: base-intel-match
+name: intel_match
+level: informational
+detection:
+  selection: {threat.indicator.value|exists: true}
+  condition: selection
+---
+title: Successful contact to a known malicious address
+id: intel-outbound
+status: stable
+description: A machine inside contacted something that a feed calls malicious. A feed can be wrong or out of date, so look at the entry and its age before acting.
+tags: [attack.command_and_control, attack.t1071]
+falsepositives: [Addresses that have a new owner, Servers that many sites share]
+level: high
+detection:
+  outbound:
+    threat.indicator.field: [destination.ip, dns.question.name, destination.domain, tls.client.server_name, url.domain, url.original]
+    threat.indicator.confidence|gte: 50
+  refused: {event.outcome: failure}
+  condition: outbound and not refused
+tameng:
+  confidence: 0.6
+  entity: [source.ip, threat.indicator.value]
+  response: [Read what the feed says and how old the entry is., Find the program that has made the contact., 'If it is confirmed, isolate the machine.']
+  tests:
+    - {name: command server, fires: true, events: [{event.category: network, event.action: connection, event.outcome: success, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, threat.indicator.value: 203.0.113.9, threat.indicator.field: destination.ip, threat.indicator.confidence: '90'}]}
+    - {name: refused by the firewall, fires: false, events: [{event.category: network, event.action: connection, event.outcome: failure, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, threat.indicator.value: 203.0.113.9, threat.indicator.field: destination.ip, threat.indicator.confidence: '90'}]}
+    - {name: weak entry, fires: false, events: [{event.category: network, event.action: connection, event.outcome: success, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, threat.indicator.value: 203.0.113.9, threat.indicator.field: destination.ip, threat.indicator.confidence: '20'}]}
+---
+title: Login from a known malicious address
+id: intel-login
+description: Somebody logged in from an address that a feed calls malicious.
+tags: [attack.initial_access, attack.t1078]
+falsepositives: [Users of a VPN or a mobile provider whose address was reported because of somebody else]
+level: high
+detection:
+  selection:
+    event.action: login
+    event.outcome: success
+    threat.indicator.field: source.ip
+    threat.indicator.confidence|gte: 50
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [user.name, source.ip]
+  response: [Ask the user., 'If it was not them, end the sessions and change the password.']
+  tests:
+    - {name: login, fires: true, events: [{event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.ip: 203.0.113.9, threat.indicator.value: 203.0.113.9, threat.indicator.field: source.ip, threat.indicator.confidence: '80'}]}
+    - {name: unknown address, fires: false, events: [{event.category: authentication, event.action: login, event.outcome: success, user.name: alice, source.ip: 203.0.113.9}]}
+---
+title: File that is known as malware
+id: intel-file
+description: The checksum of a file or program is in a list of malware. Unlike an address, a checksum does not change its owner.
+tags: [attack.execution, attack.t1204.002]
+falsepositives: [Tools of administrators that a feed calls unwanted]
+level: critical
+detection:
+  selection:
+    threat.indicator.type: hash
+  condition: selection
+tameng:
+  confidence: 0.9
+  entity: [host.name, threat.indicator.value]
+  response: [Isolate the machine., Look for the same checksum on other machines., Find out how the file got there.]
+  tests:
+    - {name: hash, fires: true, events: [{event.category: file, event.action: created, host.name: pc-1, file.path: /tmp/a, threat.indicator.value: d41d8cd98f00b204e9800998ecf8427e, threat.indicator.type: hash, threat.indicator.field: file.hash.md5}]}
+    - {name: address, fires: false, events: [{event.category: network, host.name: pc-1, threat.indicator.value: 203.0.113.9, threat.indicator.type: ip, threat.indicator.field: source.ip}]}
+---
+title: Known malicious address attacks
+id: intel-attacker
+description: An address from a feed was also seen attacking here. Two independent observations agree.
+tags: [attack.reconnaissance, attack.initial_access, attack.t1595, attack.t1190]
+level: high
+correlation:
+  type: temporal
+  rules: [intel_match, any_attack]
+  group-by: [source.ip]
+  timespan: 1h
+tameng:
+  confidence: 0.85
+  response: [Block the address., See what else it has done.]
+  tests:
+    - name: listed and attacking
+      fires: true
+      events:
+        - {event.category: web, event.action: request, source.ip: 203.0.113.9, web.attack.method: sqli, threat.indicator.value: 203.0.113.9, threat.indicator.field: source.ip, threat.indicator.confidence: '60'}
+        - {event.category: web, event.action: request, source.ip: 203.0.113.9, web.attack.method: sqli, threat.indicator.value: 203.0.113.9, threat.indicator.field: source.ip, threat.indicator.confidence: '60'}
+    - name: only listed
+      fires: false
+      repeat: 5
+      events: [{event.category: web, event.action: request, source.ip: 203.0.113.9, threat.indicator.value: 203.0.113.9, threat.indicator.field: source.ip, threat.indicator.confidence: '60'}]
+---
+title: Something hostile from an address
+id: base-any-attack
+name: any_attack
+level: informational
+detection:
+  web: {web.attack.method|exists: true}
+  ids: {event.dataset: suricata.alert, event.severity: ['1', '2']}
+  condition: 1 of them

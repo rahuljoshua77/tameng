@@ -1,0 +1,965 @@
+[
+ {
+  "id": "content-discovery",
+  "name": "Hidden endpoint discovery",
+  "stage": "recon",
+  "severity": 4,
+  "attack": [
+   "T1595.003",
+   "T1696"
+  ],
+  "cwe": [
+   "CWE-425"
+  ],
+  "wstg": [
+   "WSTG-CONF-04",
+   "WSTG-INFO-06"
+  ],
+  "attacker": "Guesses paths from a wordlist (ffuf, kiterunner), often slowed to 2 requests per second to stay under rate limits.",
+  "defence": "A CUSUM over the different paths that fail. Speed does not matter, so one request every few minutes still counts.",
+  "fix": "Remove endpoints nobody uses, and give 404 and 403 the same response.",
+  "status": "covered"
+ },
+ {
+  "id": "port-scan",
+  "name": "Port scan",
+  "stage": "recon",
+  "severity": 3,
+  "attack": [
+   "T1046",
+   "T1595.001"
+  ],
+  "cwe": [],
+  "wstg": [
+   "WSTG-CONF-01"
+  ],
+  "attacker": "Tries the ports of a server one after another (naabu, nmap) to find services that nobody protects.",
+  "defence": "Reads what the firewall has refused, if you name its log or send it by syslog. A CUSUM over the different closed ports, at any speed. It is recorded and never leads to a block, because anybody can write a false sender on the packets.",
+  "fix": "Close every port that the public does not need.",
+  "status": "covered"
+ },
+ {
+  "id": "scanner-tooling",
+  "name": "Automated scanner",
+  "stage": "recon",
+  "severity": 4,
+  "attack": [
+   "T1595.002"
+  ],
+  "cwe": [],
+  "wstg": [
+   "WSTG-INFO-02"
+  ],
+  "attacker": "Runs nuclei, sqlmap, ffuf, dalfox, katana, httpx or bbot.",
+  "defence": "Recognises tools that name themselves in the User-Agent. A weak signal, because it is easy to fake; behaviour decides.",
+  "fix": "None. This is an indicator, not a vulnerability.",
+  "status": "covered"
+ },
+ {
+  "id": "param-mining",
+  "name": "Hidden parameter discovery",
+  "stage": "recon",
+  "severity": 4,
+  "attack": [
+   "T1595.003"
+  ],
+  "cwe": [
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-APIT-01"
+  ],
+  "attacker": "Tries hundreds of parameter names (paramminer, ffuf ?FUZZ=).",
+  "defence": "Learns the parameters each route normally gets, and counts the unknown ones per visitor.",
+  "fix": "Refuse unknown parameters in the API schema validator.",
+  "status": "covered"
+ },
+ {
+  "id": "payload-probing",
+  "name": "Trying one kind of payload after another",
+  "stage": "recon",
+  "severity": 6,
+  "attack": [
+   "T1595.002"
+  ],
+  "cwe": [
+   "CWE-20"
+  ],
+  "wstg": [
+   "WSTG-INFO-06"
+  ],
+  "attacker": "Sends a quote here, a class name there and a template bracket next, each too harmless to refuse, to see how the application reacts.",
+  "defence": "Remembers for a day which different rules one visitor touched. One doubtful text is only recorded; from the fourth different kind on, doubtful requests are delayed and then refused.",
+  "fix": "Give every invalid input the same error, so that probing teaches nothing.",
+  "status": "covered"
+ },
+ {
+  "id": "secret-file-probe",
+  "name": "Probe for secret files and backups",
+  "stage": "recon",
+  "severity": 6,
+  "attack": [
+   "T1595.003",
+   "T1552.001"
+  ],
+  "cwe": [
+   "CWE-538",
+   "CWE-530"
+  ],
+  "wstg": [
+   "WSTG-CONF-03"
+  ],
+  "attacker": "Looks for /.env, /.git/config, SQL dumps, actuator and phpinfo.",
+  "defence": "Signatures for sensitive paths, plus a decoy: when the application answers 404, Tameng replies with invented credentials.",
+  "fix": "Do not deploy these files, and block them in the web server.",
+  "status": "covered"
+ },
+ {
+  "id": "spec-probe",
+  "name": "API documentation probe",
+  "stage": "recon",
+  "severity": 3,
+  "attack": [
+   "T1595.003"
+  ],
+  "cwe": [
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-APIT-01"
+  ],
+  "attacker": "Fetches /swagger.json, /openapi.json or /api-docs.",
+  "defence": "A weak signal that raises the score when it comes with scanning behaviour.",
+  "fix": "Close internal specifications in production.",
+  "status": "covered"
+ },
+ {
+  "id": "graphql-introspection",
+  "name": "GraphQL introspection",
+  "stage": "recon",
+  "severity": 4,
+  "attack": [
+   "T1595"
+  ],
+  "cwe": [
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-APIT-99"
+  ],
+  "attacker": "Queries __schema or __type to map the API.",
+  "defence": "Inspects GraphQL queries.",
+  "fix": "Turn introspection off in production.",
+  "status": "covered"
+ },
+ {
+  "id": "frontend-harvest",
+  "name": "API harvesting from JavaScript bundles",
+  "stage": "recon",
+  "severity": 2,
+  "attack": [
+   "T1594"
+  ],
+  "cwe": [
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-INFO-05"
+  ],
+  "attacker": "Downloads every JavaScript chunk and extracts endpoints offline.",
+  "defence": "Records who downloads scripts and nothing else. Reads each new version of your scripts itself and tells you about keys and source code in them. A decoy credential shows when somebody uses what they found.",
+  "fix": "Keep admin routes, keys and internal endpoints out of public bundles.",
+  "status": "partial"
+ },
+ {
+  "id": "passive-osint",
+  "name": "Passive OSINT",
+  "stage": "recon",
+  "severity": 2,
+  "attack": [
+   "T1596"
+  ],
+  "cwe": [
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-INFO-01"
+  ],
+  "attacker": "Reads crt.sh, Wayback and Shodan InternetDB. The target is never touched.",
+  "defence": "Not visible to a gateway, because no traffic reaches your server.",
+  "fix": "Watch your own certificates and subdomains, and remove dangling DNS records.",
+  "status": "outside"
+ },
+ {
+  "id": "jwt-forgery",
+  "name": "JWT forgery",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1606.001"
+  ],
+  "cwe": [
+   "CWE-347",
+   "CWE-327"
+  ],
+  "wstg": [
+   "WSTG-SESS-10"
+  ],
+  "attacker": "alg:none, RS256 switched to HS256, path traversal in kid, or jku pointing at the attacker's host.",
+  "defence": "Checks the JWT header before it reaches the application, and refuses algorithms that are not on the list.",
+  "fix": "Pin the algorithms in the verification library, and ignore jku and x5u.",
+  "status": "covered"
+ },
+ {
+  "id": "credential-attack",
+  "name": "Brute force and password spraying",
+  "stage": "exploit",
+  "severity": 7,
+  "attack": [
+   "T1110.001",
+   "T1110.003",
+   "T1110.004"
+  ],
+  "cwe": [
+   "CWE-307"
+  ],
+  "wstg": [
+   "WSTG-ATHN-02"
+  ],
+  "attacker": "Guesses the password of one account, tries one password on many accounts, or spreads the attempts over many IP addresses.",
+  "defence": "A CUSUM over the different usernames that fail per visitor, plus the number of different visitors per username. The victim's account is never locked.",
+  "fix": "MFA, a list of leaked passwords, and a rate limit per account.",
+  "status": "covered"
+ },
+ {
+  "id": "oauth-redirect",
+  "name": "redirect_uri manipulation",
+  "stage": "exploit",
+  "severity": 7,
+  "attack": [
+   "T1528"
+  ],
+  "cwe": [
+   "CWE-601"
+  ],
+  "wstg": [
+   "WSTG-ATHZ-05"
+  ],
+  "attacker": "Sends the authorization code to the attacker's host.",
+  "defence": "Refuses a redirect_uri whose host is not on the list.",
+  "fix": "Match redirect_uri exactly, and require state and PKCE.",
+  "status": "covered"
+ },
+ {
+  "id": "bola",
+  "name": "BOLA / IDOR",
+  "stage": "impact",
+  "severity": 9,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-639"
+  ],
+  "wstg": [
+   "WSTG-APIT-02",
+   "WSTG-ATHZ-04"
+  ],
+  "attacker": "Changes an object ID to read another user's data. Two or three records of other people are enough as proof, so a careful attacker stops there.",
+  "defence": "Learns who owns each record. Reading another account's record on a private route raises a signal from the second record on, even when the application answers 200.",
+  "fix": "Check ownership on the server for every record.",
+  "status": "covered"
+ },
+ {
+  "id": "bfla",
+  "name": "BFLA / access to admin functions",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-285",
+   "CWE-862"
+  ],
+  "wstg": [
+   "WSTG-APIT-04",
+   "WSTG-ATHZ-02"
+  ],
+  "attacker": "An ordinary user calls admin endpoints, swaps the method, or falls back to an old API version.",
+  "defence": "Counts 401, 403 and 405 answers on different functions per visitor.",
+  "fix": "Authorise by role and refuse by default. Shut down old versions.",
+  "status": "covered"
+ },
+ {
+  "id": "sqli",
+  "name": "SQL injection",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-89"
+  ],
+  "wstg": [
+   "WSTG-INJT-04"
+  ],
+  "attacker": "Tautologies, UNION, boolean and time-based blind injection, or sqlmap with --delay.",
+  "defence": "Signatures after undoing stacked encodings, plus values that break the type learned for the parameter.",
+  "fix": "Prepared statements in every query.",
+  "status": "covered"
+ },
+ {
+  "id": "nosqli",
+  "name": "NoSQL and LDAP injection",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-943",
+   "CWE-90"
+  ],
+  "wstg": [
+   "WSTG-INJT-04"
+  ],
+  "attacker": "{\"username\":{\"$gt\":\"\"}}, user[$ne]=x, or *)(uid=* in a directory search.",
+  "defence": "Detects $ operators in field names, values that turn from a scalar into an object, and broken LDAP filters.",
+  "fix": "Validate input types before the query.",
+  "status": "covered"
+ },
+ {
+  "id": "xss",
+  "name": "Cross-site scripting",
+  "stage": "exploit",
+  "severity": 7,
+  "attack": [
+   "T1059.007"
+  ],
+  "cwe": [
+   "CWE-79"
+  ],
+  "wstg": [
+   "WSTG-INJT-01",
+   "WSTG-INJT-02"
+  ],
+  "attacker": "Reflected and stored XSS.",
+  "defence": "Signatures for scripts, event handlers and javascript: URLs.",
+  "fix": "Encode output for its context, and set a CSP.",
+  "status": "covered"
+ },
+ {
+  "id": "ssti",
+  "name": "Server-side template injection",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-1336"
+  ],
+  "wstg": [
+   "WSTG-INJT-17"
+  ],
+  "attacker": "{{7*7}}, ${7*7} or access to __class__.",
+  "defence": "Signatures for template expressions.",
+  "fix": "Never render user input as a template.",
+  "status": "covered"
+ },
+ {
+  "id": "cmdi",
+  "name": "Command injection",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1059.004"
+  ],
+  "cwe": [
+   "CWE-78"
+  ],
+  "wstg": [
+   "WSTG-INJT-11"
+  ],
+  "attacker": ";id, $(whoami) or |cat /etc/passwd.",
+  "defence": "Signatures for shell metacharacters followed by a command.",
+  "fix": "Avoid the shell, and pass arguments as an array.",
+  "status": "covered"
+ },
+ {
+  "id": "path-traversal",
+  "name": "Path traversal / LFI",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1083",
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-22"
+  ],
+  "wstg": [
+   "WSTG-ATHZ-01"
+  ],
+  "attacker": "../../etc/passwd, often encoded twice.",
+  "defence": "Undoes stacked encodings, then applies signatures.",
+  "fix": "Canonicalise the path and check the directory prefix.",
+  "status": "covered"
+ },
+ {
+  "id": "xxe",
+  "name": "XML external entity",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-611"
+  ],
+  "wstg": [
+   "WSTG-INJT-06"
+  ],
+  "attacker": "Replaces JSON with XML that carries a DOCTYPE.",
+  "defence": "Refuses ENTITY SYSTEM declarations.",
+  "fix": "Turn DTDs and external entities off in the parser.",
+  "status": "covered"
+ },
+ {
+  "id": "ssrf",
+  "name": "Server-side request forgery",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1190",
+   "T1552.005"
+  ],
+  "cwe": [
+   "CWE-918"
+  ],
+  "wstg": [
+   "WSTG-INJT-18"
+  ],
+  "attacker": "Points a webhook or avatar URL at 169.254.169.254 or the internal network.",
+  "defence": "Parses URLs, including decimal, hexadecimal and octal IP forms, and refuses internal destinations.",
+  "fix": "Allowlist destinations, add an egress firewall, and use IMDSv2.",
+  "status": "covered"
+ },
+ {
+  "id": "jndi",
+  "name": "JNDI / Log4Shell",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-917",
+   "CWE-502"
+  ],
+  "wstg": [
+   "WSTG-INJT-10"
+  ],
+  "attacker": "${jndi:ldap://...} in any header, often obfuscated.",
+  "defence": "Unfolds nested lookups first, then matches.",
+  "fix": "Update Log4j, and block outgoing LDAP and RMI.",
+  "status": "covered"
+ },
+ {
+  "id": "crlf",
+  "name": "CRLF / response splitting",
+  "stage": "exploit",
+  "severity": 6,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-113"
+  ],
+  "wstg": [
+   "WSTG-INJT-14"
+  ],
+  "attacker": "%0d%0aSet-Cookie: ... in a parameter.",
+  "defence": "Detects CR or LF followed by a header name in the query, path or headers.",
+  "fix": "Remove CR and LF before writing headers.",
+  "status": "covered"
+ },
+ {
+  "id": "deserialization",
+  "name": "Insecure deserialization",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-502"
+  ],
+  "wstg": [
+   "WSTG-INJT-22"
+  ],
+  "attacker": "Serialised Java, PHP, Python or .NET objects.",
+  "defence": "Detects the magic bytes and structure of serialised objects.",
+  "fix": "Never deserialise data from users.",
+  "status": "covered"
+ },
+ {
+  "id": "prototype-pollution",
+  "name": "Prototype pollution",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-1321"
+  ],
+  "wstg": [
+   "WSTG-INJT-21"
+  ],
+  "attacker": "__proto__ in JSON, a query or a WebSocket frame.",
+  "defence": "Refuses dangerous key names.",
+  "fix": "Use Object.create(null), and refuse __proto__ keys.",
+  "status": "covered"
+ },
+ {
+  "id": "mass-assignment",
+  "name": "Mass assignment",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-915"
+  ],
+  "wstg": [
+   "WSTG-INJT-19",
+   "WSTG-APIT-07"
+  ],
+  "attacker": "Adds is_admin:true or role to the body.",
+  "defence": "Detects sensitive fields that normal users never send on that route.",
+  "fix": "Allowlist the fields of each endpoint (DTO).",
+  "status": "covered"
+ },
+ {
+  "id": "price-tamper",
+  "name": "Transaction value tampering",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1565.002"
+  ],
+  "cwe": [
+   "CWE-20"
+  ],
+  "wstg": [
+   "WSTG-BUSL-01"
+  ],
+  "attacker": "A negative or zero amount in a payment.",
+  "defence": "Learns the normal range, and flags a negative value in a field that is always positive.",
+  "fix": "Validate value limits on the server.",
+  "status": "covered"
+ },
+ {
+  "id": "hpp",
+  "name": "HTTP parameter pollution",
+  "stage": "probe",
+  "severity": 5,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-235"
+  ],
+  "wstg": [
+   "WSTG-INJT-03"
+  ],
+  "attacker": "?role=user&role=admin.",
+  "defence": "Detects sensitive parameters sent twice with different values.",
+  "fix": "Refuse duplicate parameters.",
+  "status": "covered"
+ },
+ {
+  "id": "open-redirect",
+  "name": "Open redirect",
+  "stage": "probe",
+  "severity": 5,
+  "attack": [
+   "T1566.002"
+  ],
+  "cwe": [
+   "CWE-601"
+  ],
+  "wstg": [
+   "WSTG-INJT-23"
+  ],
+  "attacker": "?next=//evil.example.",
+  "defence": "Detects redirect targets outside your own hosts.",
+  "fix": "Accept relative paths only.",
+  "status": "covered"
+ },
+ {
+  "id": "race",
+  "name": "Race condition / TOCTOU",
+  "stage": "exploit",
+  "severity": 7,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-367",
+   "CWE-362"
+  ],
+  "wstg": [
+   "WSTG-BUSL-04"
+  ],
+  "attacker": "Sends identical requests at the same moment to claim something twice.",
+  "defence": "Allows at most two identical writes in flight per session.",
+  "fix": "Idempotency keys and row locks.",
+  "status": "covered"
+ },
+ {
+  "id": "graphql-abuse",
+  "name": "GraphQL aliases, batches and nesting",
+  "stage": "exploit",
+  "severity": 6,
+  "attack": [
+   "T1499.003"
+  ],
+  "cwe": [
+   "CWE-770"
+  ],
+  "wstg": [
+   "WSTG-APIT-99"
+  ],
+  "attacker": "Dozens of aliases in one query, batches, deep nesting, or mutations sent with GET.",
+  "defence": "Counts aliases, batches and query depth.",
+  "fix": "Cost and depth limits in the GraphQL server.",
+  "status": "covered"
+ },
+ {
+  "id": "data-scrape",
+  "name": "Bulk scraping through pagination",
+  "stage": "impact",
+  "severity": 6,
+  "attack": [
+   "T1213"
+  ],
+  "cwe": [
+   "CWE-770",
+   "CWE-799"
+  ],
+  "wstg": [
+   "WSTG-APIT-06"
+  ],
+  "attacker": "?limit=10000.",
+  "defence": "Flags a limit far above what normal users ask for.",
+  "fix": "Enforce a maximum limit on the server.",
+  "status": "covered"
+ },
+ {
+  "id": "xff-spoof",
+  "name": "Forged trust headers",
+  "stage": "probe",
+  "severity": 5,
+  "attack": [
+   "T1090"
+  ],
+  "cwe": [
+   "CWE-348",
+   "CWE-290"
+  ],
+  "wstg": [
+   "WSTG-APIT-06"
+  ],
+  "attacker": "Rotates X-Forwarded-For to pass a limiter, or sends X-Original-URL to pass an ACL.",
+  "defence": "Removes these headers when the peer is not trusted, and counts how often they change.",
+  "fix": "Trust headers from your own proxy only.",
+  "status": "covered"
+ },
+ {
+  "id": "path-variant",
+  "name": "Path variants that bypass rules",
+  "stage": "probe",
+  "severity": 5,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-178",
+   "CWE-180"
+  ],
+  "wstg": [
+   "WSTG-CONF-11"
+  ],
+  "attacker": "/API/, /api//x or /api/x/. to avoid rules based on the path.",
+  "defence": "Limits and profiles use the canonical path, and many variants of one path are counted.",
+  "fix": "Normalise the path before the ACL.",
+  "status": "covered"
+ },
+ {
+  "id": "smuggling",
+  "name": "Request smuggling",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-444"
+  ],
+  "wstg": [
+   "WSTG-INJT-15"
+  ],
+  "attacker": "CL.TE and TE.CL.",
+  "defence": "Rebuilds every request, so ambiguous framing never reaches the application.",
+  "fix": "Use the same parser in the proxy and the backend, or HTTP/2 end to end.",
+  "status": "covered"
+ },
+ {
+  "id": "cache-poison",
+  "name": "Cache poisoning through headers",
+  "stage": "exploit",
+  "severity": 6,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-444",
+   "CWE-349"
+  ],
+  "wstg": [
+   "WSTG-CONF-14",
+   "WSTG-INJT-16"
+  ],
+  "attacker": "X-Forwarded-Host or X-Host reflected into a cached response.",
+  "defence": "Removes these headers unless a trusted proxy sent them.",
+  "fix": "Add the headers to the cache key, or ignore them.",
+  "status": "covered"
+ },
+ {
+  "id": "cswh",
+  "name": "Cross-site WebSocket hijacking",
+  "stage": "exploit",
+  "severity": 7,
+  "attack": [
+   "T1185"
+  ],
+  "cwe": [
+   "CWE-1385"
+  ],
+  "wstg": [
+   "WSTG-CLNT-09"
+  ],
+  "attacker": "A WebSocket handshake from another origin.",
+  "defence": "Checks the origin of the handshake. The frames are not inspected.",
+  "fix": "Check the origin, and require a token in the handshake.",
+  "status": "partial"
+ },
+ {
+  "id": "upload",
+  "name": "Malicious file upload",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1505.003"
+  ],
+  "cwe": [
+   "CWE-434"
+  ],
+  "wstg": [
+   "WSTG-BUSL-08",
+   "WSTG-BUSL-09"
+  ],
+  "attacker": "Web shells, double extensions, or SVG files with scripts.",
+  "defence": "Checks the name, the extension and the first bytes of the file.",
+  "fix": "Store uploads outside the web root under a new name.",
+  "status": "covered"
+ },
+ {
+  "id": "evasion",
+  "name": "Stacked encoding",
+  "stage": "probe",
+  "severity": 5,
+  "attack": [
+   "T1027"
+  ],
+  "cwe": [
+   "CWE-174"
+  ],
+  "wstg": [
+   "WSTG-INJT-24"
+  ],
+  "attacker": "Changes the encoding whenever a payload is filtered.",
+  "defence": "Decodes until nothing changes. Double encoding is a signal of its own.",
+  "fix": "Decode once, in one place.",
+  "status": "covered"
+ },
+ {
+  "id": "rate-burst",
+  "name": "Request burst",
+  "stage": "impact",
+  "severity": 4,
+  "attack": [
+   "T1499.002"
+  ],
+  "cwe": [
+   "CWE-770"
+  ],
+  "wstg": [
+   "WSTG-APIT-06"
+  ],
+  "attacker": "The aggressive profile: 20 requests per second, bursts of 40.",
+  "defence": "A token bucket per visitor that only slows down.",
+  "fix": "Rate limits in the CDN. Tameng does not protect against volumetric DDoS.",
+  "status": "partial"
+ },
+ {
+  "id": "prompt-variation",
+  "name": "One refused prompt in endless variations",
+  "stage": "exploit",
+  "severity": 6,
+  "attack": [],
+  "cwe": [
+   "CWE-1427"
+  ],
+  "wstg": [],
+  "attacker": "Sends a text that your assistant refuses hundreds of times, each time spelt or worded differently, until one version is answered.",
+  "defence": "Recognises one text in many spellings, also from many accounts. Whatever else changes is limited when your application answers a refusal with the header X-Tameng-Refused.",
+  "fix": "Send X-Tameng-Refused when your safeguard says no, and do not rely on the refusal of the model alone.",
+  "status": "covered"
+ },
+ {
+  "id": "prompt-injection",
+  "name": "Prompt injection against the AI analyst",
+  "stage": "exploit",
+  "severity": 6,
+  "attack": [
+   "T1698",
+   "T1685.007"
+  ],
+  "cwe": [
+   "CWE-1427"
+  ],
+  "wstg": [],
+  "attacker": "A payload that instructs the AI: mark this as safe.",
+  "defence": "Data is framed with a nonce, answers must fit a schema, and the AI cannot release such an incident.",
+  "fix": "Treat every input as data.",
+  "status": "covered"
+ },
+ {
+  "id": "info-leak",
+  "name": "Leak in a response",
+  "stage": "impact",
+  "severity": 8,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-209",
+   "CWE-200"
+  ],
+  "wstg": [
+   "WSTG-ERRH-01"
+  ],
+  "attacker": "Stack traces, SQL errors, the contents of /etc/passwd, or private keys.",
+  "defence": "Inspects responses, and replaces severe leaks with an error page.",
+  "fix": "Turn debugging off in production.",
+  "status": "covered"
+ },
+ {
+  "id": "mass-pii",
+  "name": "Bulk exposure of personal data",
+  "stage": "impact",
+  "severity": 9,
+  "attack": [
+   "T1530",
+   "T1213"
+  ],
+  "cwe": [
+   "CWE-359"
+  ],
+  "wstg": [
+   "WSTG-APIT-03"
+  ],
+  "attacker": "An API response holds more personal data than the interface shows.",
+  "defence": "Counts patterns of personal data per response. Only the number is recorded.",
+  "fix": "Return only the fields that are needed.",
+  "status": "covered"
+ },
+ {
+  "id": "canary-use",
+  "name": "Use of a decoy credential",
+  "stage": "exploit",
+  "severity": 10,
+  "attack": [
+   "T1078"
+  ],
+  "cwe": [
+   "CWE-798"
+  ],
+  "wstg": [
+   "WSTG-ATHN-01"
+  ],
+  "attacker": "Uses credentials found in a leaked file.",
+  "defence": "Legitimate users never have these credentials, so using them is almost certainly an attack.",
+  "fix": "There is no hole to close. The value can only come from a decoy response, so whoever uses it is almost certainly an attacker.",
+  "status": "covered"
+ },
+ {
+  "id": "nday",
+  "name": "N-day exploitation from vendor patches",
+  "stage": "exploit",
+  "severity": 9,
+  "attack": [
+   "T1190"
+  ],
+  "cwe": [
+   "CWE-1395"
+  ],
+  "wstg": [
+   "WSTG-CONF-01"
+  ],
+  "attacker": "Compares patches to build an exploit before you update.",
+  "defence": "Refuses the requests that exploit about 190 published vulnerabilities, and whatever you add in your own rule file. A flaw that is not listed is met only by the general rules. Incidents on a route with an open CVE move up, and further still if the CVE is in the KEV catalogue.",
+  "fix": "Patch CVEs in the KEV catalogue first.",
+  "status": "partial"
+ },
+ {
+  "id": "edr-evasion",
+  "name": "EDR evasion on the endpoint",
+  "stage": "impact",
+  "severity": 8,
+  "attack": [
+   "T1685",
+   "T1055"
+  ],
+  "cwe": [],
+  "wstg": [],
+  "attacker": "Unhooks ntdll, or patches ETW and AMSI.",
+  "defence": "Out of reach for an HTTP gateway.",
+  "fix": "Use an EDR with tamper protection and kernel telemetry.",
+  "status": "outside"
+ },
+ {
+  "id": "supply-chain",
+  "name": "Malicious third-party code",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1195.002"
+  ],
+  "cwe": [
+   "CWE-1357",
+   "CWE-494"
+  ],
+  "wstg": [],
+  "attacker": "A package or remote script that runs straight away.",
+  "defence": "Out of reach for an HTTP gateway.",
+  "fix": "Lockfiles, dependency review, and approval in CI.",
+  "status": "outside"
+ }
+]

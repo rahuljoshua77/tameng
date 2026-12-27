@@ -1,0 +1,21 @@
+# The Tameng server. One replica: it keeps its data on its own volume.
+#   kubectl create namespace tameng
+#   kubectl -n tameng create secret generic tameng-server \
+#     --from-literal=TAMENG_SERVER_KEY="$(openssl rand -base64 32)" \
+#     --from-literal=TAMENG_SERVER_ADMIN_PASSWORD="$(openssl rand -base64 18)"
+#   kubectl kustomize deploy/kubernetes/server     (look at the result first)
+#   kubectl apply -k deploy/kubernetes/server -n tameng
+#   kubectl -n tameng port-forward service/tameng-server 8443
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - service.yaml
+  - statefulset.yaml
+  - networkpolicy.yaml
+images:
+  - name: tameng
+    newName: ghcr.io/rahuljoshua77/tameng
+    newTag: latest # pin a released version
+configMapGenerator:
+  - name: tameng-server
+    files: [server.json]

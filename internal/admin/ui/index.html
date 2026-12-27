@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Tameng</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<form id="login" hidden>
+  <svg viewBox="0 0 20 32" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 20 7v18l-10 7L0 25V7zM8.6 6 4 9.2v13.6L8.6 26zM11.4 6v20l4.6-3.2V9.2z"/></svg>
+  <h1>Tameng</h1>
+  <label for="token">Admin token</label>
+  <input id="token" type="password" autocomplete="current-password" required>
+  <button class="do">Sign in</button>
+  <p id="login-error" role="alert"></p>
+  <p class="hint">The token is in the file <code>data/admin.token</code>, or in the variable <code>TAMENG_ADMIN_TOKEN</code>.</p>
+</form>
+<div id="app" hidden>
+  <header id="bar">
+    <a class="brand" href="#/overview"><svg viewBox="0 0 20 32" width="15" height="24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10 0 20 7v18l-10 7L0 25V7zM8.6 6 4 9.2v13.6L8.6 26zM11.4 6v20l4.6-3.2V9.2z"/></svg>Tameng</a>
+    <p id="state" role="status"></p>
+    <div id="who"><button id="switch" type="button" class="do quiet"></button><button id="leave" type="button" class="link">Sign out</button></div>
+    <p id="span">Last hour</p>
+    <div id="tape"></div>
+  </header>
+  <nav id="rail" aria-label="Sections"></nav>
+  <main>
+    <p id="notice" role="status"></p>
+    <div id="view"></div>
+  </main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+title: Refused connection
+id: base-connection-refused
+name: connection_refused
+level: informational
+detection:
+  selection:
+    event.category: network
+    event.action: [connection-refused, connection]
+    event.outcome: failure
+  condition: selection
+---
+title: Port scan
+id: network-port-scan
+status: stable
+description: One address tried many different ports of a machine within a short time.
+references: [https://attack.mitre.org/techniques/T1046/]
+tags: [attack.reconnaissance, attack.discovery, attack.t1595.001, attack.t1046]
+falsepositives: [Your own vulnerability scanner, Monitoring]
+level: medium
+correlation:
+  type: value_count
+  rules: connection_refused
+  group-by: [source.ip, destination.ip]
+  timespan: 5m
+  condition: {field: destination.port, gte: 20}
+  generate: true
+tameng:
+  confidence: 0.85
+  response: ['If the address belongs to you, find out what runs on that machine.', See whether an open port was found., Block the address for a limited time.]
+  tests:
+    - name: thirty ports
+      fires: true
+      repeat: 30
+      lines: ['Dec  1 08:00:00 web-1 kernel: [  123.456789] [UFW BLOCK] IN=eth0 OUT= MAC=00 SRC=203.0.113.9 DST=198.51.100.5 LEN=44 TTL=242 PROTO=TCP SPT=40000 DPT={n} WINDOW=1024 SYN']
+    - name: one port again and again
+      fires: false
+      repeat: 30
+      lines: ['Dec  1 08:00:00 web-1 kernel: [  123.456789] [UFW BLOCK] IN=eth0 OUT= MAC=00 SRC=203.0.113.9 DST=198.51.100.5 LEN=44 TTL=242 PROTO=TCP SPT=40000 DPT=445 WINDOW=1024 SYN']
+---
+title: Scan for one service on many machines
+id: network-sweep
+description: One address tried the same port on many machines.
+tags: [attack.reconnaissance, attack.discovery, attack.t1595.001, attack.t1018]
+falsepositives: [Monitoring, Your own vulnerability scanner]
+level: medium
+correlation:
+  type: value_count
+  rules: connection_refused
+  group-by: [source.ip, destination.port]
+  timespan: 5m
+  condition: {field: destination.ip, gte: 20}
+tameng:
+  confidence: 0.8
+  response: ['If the address is inside, isolate the machine, because that is how worms and intruders spread.', 'If it is outside, make sure that the service is not reachable anywhere.']
+  tests:
+    - name: thirty machines
+      fires: true
+      repeat: 30
+      lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C{n}","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"10.0.1.{n}","id.resp_p":445,"proto":"tcp","conn_state":"S0"}']
+    - name: one machine
+      fires: false
+      repeat: 30
+      lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C{n}","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"10.0.1.1","id.resp_p":445,"proto":"tcp","conn_state":"S0"}']
+---
+title: Connection to a port that is used by attack tools
+id: network-suspicious-port
+description: A machine inside connected to a port on the internet that is the usual one of remote control tools.
+tags: [attack.command_and_control, attack.t1571]
+falsepositives: [Services that happen to use the same port]
+level: medium
+detection:
+  selection:
+    event.category: network
+    event.action: [connection, connection-allowed]
+    destination.port: [4444, 4445, 5555, 6666, 6667, 31337, 1337, 9001, 50050]
+  outbound:
+    - source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 'fd00::/8']
+    - network.direction: outbound
+  inside:
+    destination.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 'fd00::/8', 'fe80::/10', 224.0.0.0/4]
+  condition: selection and outbound and not inside
+tameng:
+  confidence: 0.55
+  entity: [source.ip, destination.ip]
+  response: [Find the program that has opened the connection., 'If nobody knows it, isolate the machine.']
+  tests:
+    - {name: meterpreter default, fires: true, lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C1","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"203.0.113.9","id.resp_p":4444,"proto":"tcp","conn_state":"SF"}']}
+    - {name: https, fires: false, lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C1","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"203.0.113.9","id.resp_p":443,"proto":"tcp","conn_state":"SF"}']}
+---
+title: Outgoing connection of a server
+id: base-outbound
+name: outbound
+level: informational
+detection:
+  selection:
+    event.category: network
+    event.action: [connection, connection-allowed]
+  outbound:
+    - source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 'fd00::/8']
+    - network.direction: outbound
+  inside:
+    destination.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 'fd00::/8', 'fe80::/10', 224.0.0.0/4, 169.254.0.0/16]
+  failed: {event.outcome: failure}
+  condition: selection and outbound and not inside and not failed
+---
+title: Server contacts a port on the internet that is new for it
+id: network-new-outbound-port
+description: The machine has never used this port to the outside while Tameng was learning.
+tags: [attack.command_and_control, attack.exfiltration, attack.t1571, attack.t1048]
+falsepositives: [New software]
+level: low
+baseline:
+  type: new_value
+  rules: outbound
+  field: destination.port
+  group-by: [source.ip]
+  learn: 7d
+tameng:
+  confidence: 0.35
+  response: [Find the program that has opened the connection.]
+  tests:
+    - name: a new port after ten days
+      fires: true
+      every: 12h
+      events:
+        - {'@repeat': '20', event.category: network, event.action: connection, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, destination.port: '443'}
+        - {event.category: network, event.action: connection, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, destination.port: '8443'}
+    - name: the usual port
+      fires: false
+      every: 12h
+      events: [{'@repeat': '30', event.category: network, event.action: connection, source.ip: 10.0.0.7, destination.ip: 203.0.113.9, destination.port: '443'}]
+---
+title: Large amount of data to the outside
+id: network-large-upload
+description: One connection carried more than 500 MB from the inside to the internet.
+tags: [attack.exfiltration, attack.t1048, attack.t1567]
+falsepositives: [Backups to the cloud, Uploads of videos]
+level: medium
+detection:
+  selection:
+    event.category: network
+    source.bytes|gte: 500000000
+  outbound:
+    - source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 'fd00::/8']
+    - network.direction: outbound
+  inside:
+    destination.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 'fd00::/8', 'fe80::/10', 224.0.0.0/4]
+  condition: selection and outbound and not inside
+tameng:
+  confidence: 0.45
+  entity: [source.ip, destination.ip]
+  response: [Find out what was sent and to whom., 'Write an exception for backups, with their destination.']
+  tests:
+    - {name: two gigabytes, fires: true, lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C1","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"203.0.113.9","id.resp_p":443,"proto":"tcp","conn_state":"SF","orig_bytes":2147483648,"resp_bytes":4096}']}
+    - {name: a page, fires: false, lines: ['{"ts":1764576000.1,"_path":"conn","uid":"C1","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"203.0.113.9","id.resp_p":443,"proto":"tcp","conn_state":"SF","orig_bytes":2048,"resp_bytes":40960}']}
+---
+title: Very long name in a DNS request
+id: base-dns-long
+name: dns_long
+level: informational
+detection:
+  selection:
+    dns.question.name|re: '^(?:[^.]{40,}|(?:[^.]{20,}\.){2,})\.'
+  known:
+    dns.question.name|re: '(?i)\.(?:in-addr\.arpa|ip6\.arpa|amazonaws\.com|cloudfront\.net|akamaiedge\.net|akadns\.net|azure\.com|windows\.net|googleusercontent\.com|sophosxl\.net|mcafee\.com)\.?$'
+  condition: selection and not known
+---
+title: Data hidden in DNS requests
+id: network-dns-tunnel
+description: One machine asked for very many different long names, as programs do that carry data through DNS.
+tags: [attack.command_and_control, attack.exfiltration, attack.t1071.004, attack.t1048.003]
+falsepositives: [Security products that ask for checksums over DNS]
+level: high
+correlation:
+  type: value_count
+  rules: dns_long
+  group-by: [source.ip]
+  timespan: 10m
+  condition: {field: dns.question.name, gte: 50}
+tameng:
+  confidence: 0.7
+  response: [Look at the domain behind the names., Find the program on the machine., Allow DNS only to your own resolver.]
+  tests:
+    - name: sixty names
+      fires: true
+      repeat: 60
+      lines: ['{"ts":1764576000.1,"_path":"dns","uid":"C{n}","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"10.0.0.2","id.resp_p":53,"proto":"udp","query":"6d7920736563726574206461746120697320686572652077697468{n}.t.example.com","qtype_name":"TXT"}']
+    - name: usual names
+      fires: false
+      repeat: 60
+      lines: ['{"ts":1764576000.1,"_path":"dns","uid":"C{n}","id.orig_h":"10.0.0.7","id.orig_p":40000,"id.resp_h":"10.0.0.2","id.resp_p":53,"proto":"udp","query":"img{n}.example.com","qtype_name":"A"}']
+---
+title: Alert of a network sensor
+id: network-ids-alert
+description: Suricata or Zeek reported something that it considers serious.
+tags: [attack.initial_access, attack.t1190]
+falsepositives: ['Depends on the rule of the sensor, which is named in the event']
+level: medium
+detection:
+  suricata:
+    event.dataset: suricata.alert
+    event.severity: ['1', '2']
+  zeek:
+    event.dataset: zeek.notice
+    rule.name|re: '^(?:Scan::|SSH::Password_Guessing|SSH::Interesting|HTTP::SQL_Injection|Heartbleed::|Exploit|Signatures::|TeamCymruMalwareHashRegistry|Intel::)'
+  condition: 1 of them
+tameng:
+  confidence: 0.55
+  entity: [source.ip, rule.name]
+  response: [Read the description of the rule in the sensor., Compare it with what the target logged at the same time.]
+  tests:
+    - {name: suricata, fires: true, lines: ['{"timestamp":"2026-12-01T08:00:00.000000+0000","flow_id":1,"event_type":"alert","src_ip":"203.0.113.9","src_port":40000,"dest_ip":"10.0.0.5","dest_port":80,"proto":"TCP","alert":{"action":"allowed","signature_id":2019401,"signature":"ET EXPLOIT Example","category":"Attempted Administrator Privilege Gain","severity":1}}']}
+    - {name: informational, fires: false, lines: ['{"timestamp":"2026-12-01T08:00:00.000000+0000","flow_id":1,"event_type":"alert","src_ip":"203.0.113.9","src_port":40000,"dest_ip":"10.0.0.5","dest_port":80,"proto":"TCP","alert":{"action":"allowed","signature_id":2200000,"signature":"SURICATA STREAM","category":"Generic Protocol Command Decode","severity":3}}']}

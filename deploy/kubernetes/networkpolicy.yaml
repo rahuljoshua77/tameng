@@ -1,0 +1,23 @@
+# Visitors reach port 8080 only. The dashboard has a token, but nobody outside of
+# this namespace has a reason to try it. To collect metrics from another one, add
+# its namespaceSelector to the second rule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tameng
+spec:
+  podSelector:
+    matchLabels: { app: tameng }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: http }
+    - from:
+        - podSelector: {}
+      ports:
+        - { port: admin }
+    - from:
+        - podSelector:
+            matchLabels: { app: tameng }
+      ports:
+        - { port: peers }

@@ -1,0 +1,14 @@
+{
+  "server": "https://tameng-server:8443",
+  "data_dir": "/data",
+  "docker_socket": "",
+  "journal": "off",
+  "allow": [],
+  "logs": [
+    {"path": "/var/log/auth.log", "format": "syslog"},
+    {"path": "/var/log/secure", "format": "syslog"},
+    {"path": "/var/log/audit/audit.log", "format": "auditd"},
+    {"path": "/var/log/kubernetes/audit/audit.log", "format": "kubernetes-audit"}
+  ],
+  "integrity": {"root": "/host", "paths": ["/etc/kubernetes", "/etc/cron.d", "/etc/crontab", "/etc/systemd/system", "/etc/ssh", "/etc/passwd", "/etc/sudoers.d"], "ignore": [], "every_seconds": 60}
+}

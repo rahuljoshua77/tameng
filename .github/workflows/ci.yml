@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: Format
+        run: test -z "$(gofmt -l .)"
+      - name: Only the packages that were decided on
+        run: |
+          go mod verify
+          go mod tidy -diff
+          test "$(go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}}{{end}}' all | xargs)" = "go.yaml.in/yaml/v3 modernc.org/sqlite"
+      - run: make build
+      - run: make test
+      - run: make race
+      - name: The rules find what they promise
+        run: ./bin/tameng rules test internal/soc/rules/*.yml
+      - name: Measure false positives
+        run: make eval
+      - name: Generated documents are current
+        run: make docs && git diff --exit-code docs
+      - name: The block list loads into nftables
+        run: |
+          sudo apt-get install -y --no-install-recommends nftables
+          ./bin/tameng logs -list nftables testdata/sample.log > blocked.nft
+          grep -q 'elements = { 203.0.113' blocked.nft
+          sudo nft -c -f blocked.nft
+      - name: The service files are valid
+        run: |
+          for d in deploy/kubernetes deploy/kubernetes/server deploy/kubernetes/agent; do kubectl kustomize $d > /dev/null; done
+          docker compose -f deploy/docker-compose.yml config -q
+          docker compose -f deploy/platform/docker-compose.yml --profile agent config -q
+          systemd-analyze verify --man=no deploy/systemd/*.service deploy/firewall/* 2>&1 | grep -v 'is not executable' | (! grep -i 'unknown\|failed to parse')
+      - name: The installer is valid shell
+        run: shellcheck scripts/install.sh
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t tameng .
+      - run: docker run --rm tameng coverage > /dev/null
+      - name: The server starts in its container and becomes ready
+        run: |
+          docker compose -f deploy/platform/docker-compose.yml up -d --wait --wait-timeout 90
+          docker compose -f deploy/platform/docker-compose.yml logs
+          docker compose -f deploy/platform/docker-compose.yml down -v

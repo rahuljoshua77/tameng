@@ -1,0 +1,169 @@
+title: Command run inside a pod
+id: kubernetes-exec
+description: Somebody opened a shell or ran a command in a running pod through the Kubernetes API.
+references: [https://attack.mitre.org/techniques/T1609/]
+tags: [attack.execution, attack.t1609]
+falsepositives: [Debugging]
+level: medium
+logsource: {product: kubernetes, service: audit}
+detection:
+  selection:
+    kubernetes.subresource: [exec, attach, ephemeralcontainers]
+    kubernetes.verb: [create, get, patch, update]
+  allowed:
+    event.outcome: success
+  switching: {http.response.status_code: '101'}
+  condition: selection and (allowed or switching)
+tameng:
+  confidence: 0.5
+  entity: [user.name, kubernetes.namespace, kubernetes.name]
+  response: [Ask the user., Look at what else the account has done., 'Forbid pods/exec in production by role.']
+  tests:
+    - {name: exec, fires: true, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","stage":"ResponseStarted","verb":"create","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"pods","namespace":"shop","name":"web-1","subresource":"exec"},"responseStatus":{"code":101},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+    - {name: list, fires: false, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","level":"Metadata","stage":"ResponseComplete","verb":"list","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"pods","namespace":"shop"},"responseStatus":{"code":200},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+---
+title: Pod that can take over its machine
+id: kubernetes-privileged-pod
+description: A pod was created that is privileged, shares the processes or the network of the machine, or mounts its file system.
+tags: [attack.privilege_escalation, attack.execution, attack.t1611, attack.t1610]
+falsepositives: ['Network, storage and monitoring components of the cluster']
+level: high
+logsource: {product: kubernetes, service: audit}
+detection:
+  created:
+    kubernetes.resource: [pods, deployments, daemonsets, statefulsets, jobs, cronjobs, replicasets]
+    kubernetes.verb: [create, update, patch]
+    event.outcome: success
+  privileged: {kubernetes.pod.privileged: 'true'}
+  pid: {kubernetes.pod.hostPID: 'true'}
+  ipc: {kubernetes.pod.hostIPC: 'true'}
+  path: {kubernetes.pod.host_path: ['/', /etc, /root, /var/run/docker.sock, /run/containerd/containerd.sock, /var/lib/kubelet, /proc]}
+  system: {kubernetes.namespace: [kube-system, falco, calico-system, longhorn-system]}
+  condition: created and (privileged or pid or ipc or path) and not system
+tameng:
+  confidence: 0.75
+  entity: [user.name, kubernetes.namespace, kubernetes.name]
+  response: [Delete the pod if nobody knows it., Look at what the account has done., Enforce the restricted Pod Security Standard.]
+  tests:
+    - {name: privileged, fires: true, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"create","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"pods","namespace":"shop","name":"x"},"responseStatus":{"code":201},"requestObject":{"spec":{"containers":[{"name":"x","image":"alpine","securityContext":{"privileged":true}}]}},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+    - {name: usual pod, fires: false, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"create","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"pods","namespace":"shop","name":"x"},"responseStatus":{"code":201},"requestObject":{"spec":{"containers":[{"name":"x","image":"nginx"}]}},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+---
+title: Somebody became administrator of the cluster
+id: kubernetes-cluster-admin
+description: A role with all rights was given to an account.
+tags: [attack.privilege_escalation, attack.persistence, attack.t1098.006]
+falsepositives: [Installation of an operator]
+level: high
+logsource: {product: kubernetes, service: audit}
+detection:
+  selection:
+    kubernetes.resource: [clusterrolebindings, rolebindings]
+    kubernetes.verb: [create, update, patch]
+    kubernetes.role: [cluster-admin, admin]
+    event.outcome: success
+  condition: selection
+tameng:
+  confidence: 0.7
+  entity: [user.name, user.target.name]
+  response: [Ask who approved it., 'If nobody did, delete the binding and look at what the account has done.']
+  tests:
+    - {name: binding, fires: true, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"create","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"clusterrolebindings","name":"x"},"responseStatus":{"code":201},"requestObject":{"roleRef":{"kind":"ClusterRole","name":"cluster-admin"},"subjects":[{"kind":"ServiceAccount","name":"default"}]},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+    - {name: read only, fires: false, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"create","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"clusterrolebindings","name":"x"},"responseStatus":{"code":201},"requestObject":{"roleRef":{"kind":"ClusterRole","name":"view"},"subjects":[{"kind":"User","name":"bob"}]},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+---
+title: Anonymous access to the Kubernetes API
+id: kubernetes-anonymous
+description: Somebody without an account got an answer from the API, other than for health and version.
+tags: [attack.initial_access, attack.discovery, attack.t1190, attack.t1613]
+level: high
+logsource: {product: kubernetes, service: audit}
+detection:
+  selection:
+    user.name: 'system:anonymous'
+    event.outcome: success
+  health:
+    url.original|re: '^/(?:healthz|livez|readyz|version)(?:[/?]|$)'
+  condition: selection and not health
+tameng:
+  confidence: 0.85
+  entity: [source.ip]
+  response: ['Set --anonymous-auth=false, or remove the binding of system:anonymous.', Look at everything this address has asked for.]
+  tests:
+    - {name: secrets, fires: true, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"list","requestURI":"/api/v1/secrets","user":{"username":"system:anonymous"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"secrets"},"responseStatus":{"code":200},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+    - {name: health, fires: false, lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"get","requestURI":"/healthz?timeout=1s","user":{"username":"system:anonymous"},"sourceIPs":["203.0.113.9"],"responseStatus":{"code":200},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']}
+---
+title: Kubernetes secret is read
+id: base-kubernetes-secret
+name: kubernetes_secret
+level: informational
+logsource: {product: kubernetes, service: audit}
+detection:
+  selection:
+    kubernetes.resource: secrets
+    kubernetes.verb: [get, list, watch]
+  system:
+    user.name|startswith: ['system:node:', 'system:kube-', 'system:apiserver', 'system:serviceaccount:kube-system:']
+  condition: selection and not system
+---
+title: Many secrets of a cluster are read
+id: kubernetes-secrets-read
+description: One account read many different secrets within a few minutes.
+tags: [attack.credential_access, attack.t1552.007]
+falsepositives: ['Operators that manage secrets, such as cert-manager or external-secrets']
+level: high
+correlation:
+  type: value_count
+  rules: kubernetes_secret
+  group-by: [user.name]
+  timespan: 10m
+  condition: {field: kubernetes.name, gte: 15}
+tameng:
+  confidence: 0.65
+  response: [Ask the owner of the account., 'If it was not them, take the account its rights and change the secrets.']
+  tests:
+    - name: twenty secrets
+      fires: true
+      repeat: 20
+      lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"get","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"secrets","namespace":"shop","name":"s{n}"},"responseStatus":{"code":200},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']
+    - name: one secret
+      fires: false
+      repeat: 20
+      lines: ['{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","verb":"get","user":{"username":"alice"},"sourceIPs":["203.0.113.9"],"objectRef":{"resource":"secrets","namespace":"shop","name":"tls"},"responseStatus":{"code":200},"requestReceivedTimestamp":"2026-12-01T08:00:00.000000Z"}']
+---
+title: Alert of Falco
+id: falco-alert
+description: Falco reported something inside a container that it considers serious.
+tags: [attack.execution, attack.t1610]
+level: medium
+logsource: {product: falco}
+detection:
+  selection: {event.severity_name: [warning, error, critical, alert, emergency]}
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [host.name, rule.name, container.id]
+  response: [Read the description of the rule in Falco., 'If the container was taken over, start it again from a clean image after closing the way in.']
+  tests:
+    - {name: shell in container, fires: true, lines: ['{"hostname":"node-1","output":"A shell was spawned in a container","priority":"Warning","rule":"Terminal shell in container","source":"syscall","time":"2026-12-01T08:00:00.000000000Z","output_fields":{"container.id":"3ad7b26ded6d","proc.cmdline":"bash","user.name":"root"}}']}
+    - {name: notice, fires: false, lines: ['{"hostname":"node-1","output":"x","priority":"Notice","rule":"Something","source":"syscall","time":"2026-12-01T08:00:00.000000000Z","output_fields":{"container.id":"3ad7b26ded6d"}}']}
+---
+title: Shell opened in a container
+id: docker-exec-shell
+description: Somebody started a shell in a running container with docker exec.
+tags: [attack.execution, attack.t1609]
+falsepositives: [Debugging]
+level: low
+logsource: {product: docker, service: events}
+detection:
+  selection:
+    event.action: [exec_create, exec_start]
+    process.command_line|re: '(?:^|/)(?:ba|z|k|da)?sh(?:\s|$)'
+  health:
+    process.command_line|re: '^(?:/bin/)?(?:ba)?sh -c (?:curl|wget|pg_isready|redis-cli|mysqladmin|test|nc)\b'
+  condition: selection and not health
+tameng:
+  confidence: 0.45
+  entity: [host.name, container.name]
+  response: [Ask who it was.]
+  tests:
+    - {name: bash, fires: true, lines: ['{"status":"exec_create: /bin/bash","id":"3ad7b26ded6d","from":"shop/web","Type":"container","Action":"exec_create: /bin/bash","Actor":{"ID":"3ad7b26ded6d","Attributes":{"image":"shop/web","name":"web"}},"scope":"local","time":1764576000,"timeNano":1764576000000000000}']}
+    - {name: health check, fires: false, lines: ['{"status":"exec_create: /bin/sh -c curl -f http://localhost/","id":"3ad7b26ded6d","from":"shop/web","Type":"container","Action":"exec_create: /bin/sh -c curl -f http://localhost/","Actor":{"ID":"3ad7b26ded6d","Attributes":{"image":"shop/web","name":"web"}},"scope":"local","time":1764576000,"timeNano":1764576000000000000}']}

@@ -1,0 +1,103 @@
+# Logs, firewalls and web servers
+
+Tameng does not need to stand in the way of the traffic. It can also read what other programs have written down, answer a web server that asks, and hand the blocked addresses to a firewall. The same rules, the same memory and the same dashboard serve all of it, so whoever guesses passwords over SSH is not welcome on the website either.
+
+| Way in | What Tameng sees | What it can stop |
+|---|---|---|
+| [In front of the application](integration.md) | Whole requests and answers | The request itself, a leaking answer, the visitor |
+| [A web server asks](integration.md#or-let-your-web-server-ask) | Address, headers, cookies | The request itself, the visitor |
+| Logs | The first line of a request, logins, refused connections | The visitor, from then on |
+
+They can be combined. Do not feed Tameng the log of a server that stands behind it: it has seen those requests already.
+
+## Look at old logs
+
+```sh
+tameng logs /var/log/nginx/access.log /var/log/auth.log
+zcat /var/log/nginx/access.log.*.gz | tameng logs -
+```
+
+This prints who would have been blocked and why. It changes nothing, sends nothing anywhere, and shows addresses only in your terminal. Try it with the invented log in this repository:
+
+```console
+$ tameng logs testdata/sample.log
+1608 lines, 1608 of them say something about a visitor: 1563 requests, 33 logins, 12 refused connections
+From 2026-12-26 08:00 to 2026-12-26 16:21, 95 addresses, 3 of them would have been blocked
+
+ADDRESS       VERDICT  WHAT                               REQUESTS  LAST SEEN    STRONGEST SIGN
+203.0.113.10  block    SQL injection                      25        12-26 15:59  sqli.union: 1' union select
+203.0.113.30  block    Brute force and password spraying  15        12-26 16:03  login.spray: failed logins on 29 different accounts
+203.0.113.20  block    Hidden endpoint discovery          28        12-26 16:14  scan.discovery: tried 24 different resources, most of them failed
+203.0.113.40  watch    Port scan                          5         12-26 15:38  scan.ports: tried 11 closed ports
+```
+
+`-list plain` prints the addresses alone, `nginx`, `nftables` or `json` in those formats.
+
+## Follow the logs of a machine
+
+```sh
+sudo tameng watch
+```
+
+Without file names, Tameng looks for the usual logs of nginx, Apache, Caddy, Traefik, logins, mail and the firewall, and for the system log of systemd. It starts at the end of each file: what happened before does not get anybody blocked. The dashboard works as always.
+
+For a permanent service, name them in the configuration:
+
+```json
+{
+  "listen": "off",
+  "mode": "enforce",
+  "logs": { "files": ["/var/log/nginx/access.log", "journald"], "syslog": "127.0.0.1:5514" }
+}
+```
+
+`"listen": "off"` means that no traffic goes through Tameng. Leave it out to do both. The user `tameng` must be allowed to read the files: `sudo usermod -aG adm,systemd-journal tameng` on Debian and Ubuntu.
+
+### What is understood
+
+| Source | Lines |
+|---|---|
+| nginx, Apache, Caddy, Traefik | combined and common format, with or without the host in front; the JSON formats of Caddy and Traefik, and JSON logs of nginx with the usual names |
+| sshd | failed and successful logins |
+| Dovecot, Postfix, vsftpd | failed and successful logins |
+| UFW, iptables, nftables | refused TCP connections |
+| Any of these by syslog | RFC 3164 and RFC 5424 over UDP |
+
+Lines that say nothing about a visitor are skipped. The Rules page shows for every log when it last said something, and why it cannot be read.
+
+### What leads to a block
+
+One attack in a log is no reason: the request is over, and a single pattern can be wrong. Four different ones within a day are, or ten of the same kind, or behaviour that no person shows, such as eight failed logins with different names. The first block lasts two hours, the next one a day. An address that many people share is not blocked because of a log.
+
+A port scan is only recorded. The first packet of a connection can carry any sender, so whoever sends a dozen of them in the name of somebody else would get that address blocked. It counts neither for nor against the visitor who really has the address.
+
+Requests are only taken from lines that a web server wrote. In the system log that means the names `nginx`, `apache`, `apache2`, `httpd`, `caddy` and `traefik`: every other program there may repeat what a visitor typed.
+
+UDP senders can claim any address, so `logs.syslog` accepts only loopback and private addresses. Protect that port, because whoever can write to it can get others blocked. For the same reason, prefer `real_ip` settings in your web server to a log that contains what visitors claim.
+
+## Hand the blocks to a firewall
+
+```json
+{ "blocklists": [{ "file": "/var/lib/tameng/blocked.nft", "format": "nftables" }] }
+```
+
+The file is replaced as a whole within five seconds after a change, and only then.
+
+| Format | For |
+|---|---|
+| `plain` | One address in each line: ipset, HAProxy, a CDN, your own script |
+| `nginx` | `deny` lines to `include` in a server; nginx needs a reload after a change |
+| `nftables` | A complete table, `inet tameng`, that drops the addresses |
+| `json` | With the end of each block and the method |
+
+[`deploy/firewall`](../deploy/firewall/tameng-firewall.path) contains two systemd units that load the nftables file whenever it changes.
+
+- Blocks while observing are not exported, and neither are addresses that several visitors share. For IPv6 the network of the customer (/64) is listed.
+- Blocks end by themselves, and disappear from the file.
+- **Privacy.** Tameng otherwise stores pseudonyms only. With a block list it keeps the addresses of blocked visitors, encrypted in its state and readable in that file. An address can be personal data, so have your legal or compliance team agree first.
+
+## Wazuh, Splunk and other SIEMs
+
+Every decision is one line of JSON in `data_dir/journal/events-DATE.jsonl`, with pseudonyms instead of addresses. [`deploy/wazuh/tameng_rules.xml`](../deploy/wazuh/tameng_rules.xml) turns them into alerts and shows the lines for the agent. The rules follow the documentation of Wazuh and have not been run in a Wazuh installation yet.
+
+Tameng watches what comes in over the network. It does not check files, processes or packages on the machines, which is what the Wazuh agent does. The two fit together.

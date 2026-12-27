@@ -1,0 +1,14 @@
+[Unit]
+Description=Load the block list of Tameng into nftables
+After=nftables.service
+
+[Service]
+Type=oneshot
+# The file replaces only the table "inet tameng". nft carries it out as a whole
+# or not at all. To remove every block at once: nft delete table inet tameng
+ExecStart=/usr/sbin/nft -f /var/lib/tameng/blocked.nft
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

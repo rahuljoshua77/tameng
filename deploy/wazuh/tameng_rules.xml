@@ -1,0 +1,40 @@
+<!-- Decisions of Tameng as alerts in Wazuh.
+     Manager: copy to /var/ossec/etc/rules/ and restart it.
+     Agent on the machine with Tameng, in ossec.conf:
+       <localfile>
+         <log_format>json</log_format>
+         <location>/var/lib/tameng/journal/*.jsonl</location>
+         <label key="source">tameng</label>
+       </localfile>
+     The log holds pseudonyms and encrypted evidence, no addresses. -->
+<group name="tameng,web,attack,">
+  <rule id="110000" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="source">^tameng$</field>
+    <description>Tameng</description>
+  </rule>
+  <rule id="110001" level="5">
+    <if_sid>110000</if_sid>
+    <field name="action">^observe$|^slow$</field>
+    <description>Tameng: suspicious request, $(method) on $(route)</description>
+  </rule>
+  <rule id="110002" level="8">
+    <if_sid>110000</if_sid>
+    <field name="action">^deny$</field>
+    <description>Tameng: dangerous request, $(method) on $(route), incident $(incident)</description>
+  </rule>
+  <rule id="110003" level="10">
+    <if_sid>110000</if_sid>
+    <field name="action">^block$</field>
+    <description>Tameng: visitor blocked, $(method) on $(route), incident $(incident)</description>
+  </rule>
+  <rule id="110004" level="12" frequency="8" timeframe="300">
+    <if_matched_sid>110003</if_matched_sid>
+    <description>Tameng: many visitors blocked within five minutes</description>
+  </rule>
+  <rule id="110005" level="5">
+    <if_sid>110002,110003</if_sid>
+    <field name="observed">^true$</field>
+    <description>Tameng only observes, it would have refused: $(method) on $(route), incident $(incident)</description>
+  </rule>
+</group>

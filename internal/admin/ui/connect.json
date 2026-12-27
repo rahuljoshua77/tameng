@@ -1,0 +1,103 @@
+{
+ "proxy": [
+  {
+   "name": "nginx",
+   "code": "location / {\n    proxy_pass http://{listen};  # was: {upstream}\n    proxy_http_version 1.1;\n    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-For $remote_addr;\n    proxy_set_header X-Forwarded-Proto $scheme;\n}",
+   "note": "The complete file with WebSockets and a fallback is deploy/nginx/tameng.conf."
+  },
+  {
+   "name": "Caddy",
+   "code": "www.example.com {\n    reverse_proxy {listen}  # was: {upstream}\n}",
+   "note": "Caddy already passes the visitor's address on."
+  },
+  {
+   "name": "Apache",
+   "code": "ProxyPreserveHost On\n# was: {upstream}/\nProxyPass        / http://{listen}/\nProxyPassReverse / http://{listen}/\nRequestHeader set X-Forwarded-Proto \"https\"",
+   "note": "Needs mod_proxy_http and mod_headers."
+  },
+  {
+   "name": "Docker Compose",
+   "code": "services:\n  tameng:\n    image: ghcr.io/rahuljoshua77/tameng:latest\n    environment:\n      TAMENG_UPSTREAM: http://app:3000\n    ports: [\"80:8080\"]  # moved here from app\n    volumes: [\"tameng-data:/data\"]\n  app:\n    # your application as before, without published ports\nvolumes:\n  tameng-data:",
+   "note": "The complete file is deploy/docker-compose.yml."
+  },
+  {
+   "name": "Kubernetes",
+   "code": "# 1. Set the upstream in deploy/kubernetes/tameng.json, then:\n#    kubectl apply -k deploy/kubernetes\n# 2. In your Ingress, change the backend:\nbackend:\n  service:\n    name: tameng  # was: your application\n    port: { number: 80 }",
+   "note": "Also see docs/deployment.md."
+  },
+  {
+   "name": "No proxy",
+   "code": "export TAMENG_LISTEN=0.0.0.0:80\nexport TAMENG_UPSTREAM={upstream}\ntameng serve",
+   "note": "Tameng can face the internet itself. Set tls_cert and tls_key for HTTPS."
+  }
+ ],
+ "account": [
+  {
+   "name": "Express",
+   "code": "// after the middleware that sets req.user\napp.use((req, res, next) => {\n  if (req.user) res.set('X-Tameng-Account', String(req.user.id));\n  next();\n});",
+   "note": ""
+  },
+  {
+   "name": "Laravel",
+   "code": "// app/Http/Middleware/TamengAccount.php, added to the web and api groups\npublic function handle($request, Closure $next)\n{\n    $response = $next($request);\n    if ($user = $request->user()) {\n        $response->headers->set('X-Tameng-Account', $user->getAuthIdentifier());\n    }\n    return $response;\n}",
+   "note": ""
+  },
+  {
+   "name": "Django",
+   "code": "# in MIDDLEWARE, after AuthenticationMiddleware\ndef tameng_account(get_response):\n    def middleware(request):\n        response = get_response(request)\n        if request.user.is_authenticated:\n            response[\"X-Tameng-Account\"] = str(request.user.pk)\n        return response\n    return middleware",
+   "note": ""
+  },
+  {
+   "name": "FastAPI",
+   "code": "# your login dependency stores the user in request.state.user\n@app.middleware(\"http\")\nasync def tameng_account(request, call_next):\n    response = await call_next(request)\n    if user := getattr(request.state, \"user\", None):\n        response.headers[\"X-Tameng-Account\"] = str(user.id)\n    return response",
+   "note": ""
+  },
+  {
+   "name": "Spring Boot",
+   "code": "@Component  // runs after Spring Security\nclass TamengAccount extends OncePerRequestFilter {\n    @Override\n    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,\n            FilterChain chain) throws ServletException, IOException {\n        if (req.getUserPrincipal() != null)\n            res.setHeader(\"X-Tameng-Account\", req.getUserPrincipal().getName());\n        chain.doFilter(req, res);\n    }\n}",
+   "note": ""
+  },
+  {
+   "name": "Rails",
+   "code": "# app/controllers/application_controller.rb\nafter_action do\n  response.set_header(\"X-Tameng-Account\", current_user.id.to_s) if current_user\nend",
+   "note": ""
+  },
+  {
+   "name": "Go",
+   "code": "// where the session has been checked, before the body is written\nw.Header().Set(\"X-Tameng-Account\", user.ID)",
+   "note": ""
+  },
+  {
+   "name": "ASP.NET Core",
+   "code": "// after app.UseAuthentication()\napp.Use(async (context, next) =>\n{\n    if (context.User.FindFirst(ClaimTypes.NameIdentifier) is { } id)\n        context.Response.Headers[\"X-Tameng-Account\"] = id.Value;\n    await next();\n});",
+   "note": ""
+  },
+  {
+   "name": "JWT",
+   "code": "{ \"sub\": \"12345\", \"exp\": 1790000000 }",
+   "note": "Nothing to add. If the login is a bearer token or cookie with a sub claim, Tameng reads the account from it."
+  }
+ ],
+ "ask": [
+  {
+   "name": "nginx",
+   "code": "location / {\n    auth_request /_tameng;\n    # ... as before\n}\nlocation = /_tameng {\n    internal;\n    proxy_pass http://{asks};\n    proxy_pass_request_body off;\n    proxy_set_header Content-Length \"\";\n    proxy_set_header Host $host;\n    proxy_set_header X-Original-URI $request_uri;\n    proxy_set_header X-Original-Method $request_method;\n    proxy_set_header X-Forwarded-For $remote_addr;\n    proxy_set_header X-Forwarded-Uri \"\";     # these three would come from the visitor\n    proxy_set_header X-Forwarded-Method \"\";\n    proxy_set_header X-Original-URL \"\";\n    proxy_connect_timeout 1s;\n    proxy_read_timeout 3s;\n    error_page 502 504 = @tameng_down;\n}\nlocation @tameng_down { return 204; }  # stay online without Tameng",
+   "note": "Needs \"auth_listen\": \"{asks}\" in the configuration of Tameng. nginx cannot show a puzzle, so doubtful visitors are only slowed down."
+  },
+  {
+   "name": "Traefik",
+   "code": "http:\n  middlewares:\n    tameng:\n      forwardAuth:\n        address: \"http://{asks}\"\n  routers:\n    website:\n      middlewares: [tameng]  # and the rest as before",
+   "note": "Needs \"auth_listen\" in the configuration of Tameng. If Tameng is down, Traefik refuses all requests."
+  },
+  {
+   "name": "Caddy",
+   "code": "www.example.com {\n    forward_auth {asks} {\n        uri /\n    }\n    reverse_proxy {upstream}\n}",
+   "note": "Needs \"auth_listen\" in the configuration of Tameng. If Tameng is down, Caddy refuses all requests."
+  },
+  {
+   "name": "Only logs",
+   "code": "tameng watch\n# or name them, and keep a block list for a firewall:\ntameng watch -list /var/lib/tameng/blocked.nft -format nftables /var/log/nginx/access.log journald",
+   "note": "Without file names Tameng looks for the usual logs of web servers, logins and the firewall."
+  }
+ ]
+}

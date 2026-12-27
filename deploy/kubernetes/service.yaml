@@ -1,0 +1,40 @@
+# Point your Ingress at this service instead of at the application.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tameng
+  labels: { app: tameng }
+spec:
+  selector: { app: tameng }
+  # Every replica learns traffic and ownership on its own, so a visitor should
+  # stay with one of them.
+  sessionAffinity: ClientIP
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# The dashboard has no Ingress on purpose:
+#   kubectl port-forward statefulset/tameng 9797
+apiVersion: v1
+kind: Service
+metadata:
+  name: tameng-admin
+  labels: { app: tameng }
+spec:
+  clusterIP: None
+  selector: { app: tameng }
+  ports:
+    - { name: admin, port: 9797, targetPort: admin }
+---
+# One name for all replicas. They use it to share their blocks, see "peers" in
+# tameng.json. Messages are encrypted with TAMENG_PEER_KEY.
+apiVersion: v1
+kind: Service
+metadata:
+  name: tameng-peers
+  labels: { app: tameng }
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app: tameng }
+  ports:
+    - { name: peers, port: 9798, targetPort: peers }
