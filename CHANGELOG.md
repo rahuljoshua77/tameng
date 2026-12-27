@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.4
+
+### Gateway
+
+- The address, device and request that `capture` kept now stand in the rows of the table of an incident, next to the time and the request, instead of a panel of their own. Fixed a list that was printed as `[object HTMLElement]`
+
 ## v0.1.3
 
 ### Gateway
