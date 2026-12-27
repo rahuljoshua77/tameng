@@ -130,6 +130,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		return map[string]bool{"ok": true}, s.Brain.Resolve(r.PathValue("id"), *in.Attack)
 	})
+	api("GET /api/incidents/{id}/capture", s.capture)
 	api("GET /api/blocks", func(*http.Request) (any, error) { return s.Brain.Enforce.List(), nil })
 	api("POST /api/blocks", s.block)
 	api("DELETE /api/blocks/{key}", func(r *http.Request) (any, error) {

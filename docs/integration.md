@@ -405,6 +405,7 @@ api -X PATCH http://127.0.0.1:9797/api/config -d '{"trusted_proxies":["10.0.0.0/
 | `GET /api/campaigns` | Visitors that seem to be one attacker, what ties them together, and how far they came |
 | `GET /api/exposures` | What your own site reveals: credentials in scripts, source maps, functions without a login |
 | `POST /api/decoys` | `{"place": "android-app"}` makes a [decoy credential](autonomous-attackers.md#what-you-can-do) |
+| `GET /api/incidents/{id}/capture` | What [capture](configuration.md#capture-for-follow-up) kept of the requests of an incident: address, device and request. Every call is logged |
 | `POST /api/incidents/{id}/resolve` | `{"attack": true}`, or `false` for a false positive |
 | `GET`, `POST /api/blocks` | List blocks, or add one: `address` or `account`, `minutes`, `reason` |
 | `DELETE /api/blocks/{key}` | Lift a block |
