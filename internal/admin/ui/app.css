@@ -340,8 +340,7 @@ pre { margin: 0 0 8px; padding: 11px 13px; border: 1px solid #333; overflow-x: a
   #login > svg { left: 40vw; }
 }
 
-/* captured requests of an incident */
-.capture { border-top: 1px solid var(--line); padding: 10px 0; }
-.capture details { margin-top: 8px; }
-.capture summary { cursor: pointer; color: var(--soft); }
-.capture dd { margin: 0; overflow-wrap: anywhere; }
+/* captured address, device and request in the rows of an incident */
+.captures td { vertical-align: top; }
+.captures summary { cursor: pointer; color: var(--soft); }
+.captures dd { margin: 0; overflow-wrap: anywhere; }
