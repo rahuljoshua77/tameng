@@ -94,6 +94,31 @@ function gauge(v) {
   return h("div", { class: "gauge", title: pct(v) }, fill, LIMITS.map(([x]) => { const m = h("s", {}); m.style.left = x * 100 + "%"; return m; }));
 }
 
+// What the gateway kept of the requests of an incident. It is fetched, and
+// logged, only when somebody asks. While it is open the page does not redraw.
+const SUMMARY = (k) => k === "address" || k === "connected from" || k === "x-forwarded-for" || k.startsWith("device") || k === "request";
+function captured(id) {
+  const box = h("div", { class: "captures" });
+  const closed = () => { delete box.dataset.still; box.replaceChildren(h("button", { type: "button", class: "do quiet", click: open }, "Show address, device and request")); };
+  async function open() {
+    let r;
+    try { r = await api(`/api/incidents/${encodeURIComponent(id)}/capture`); } catch (e) { box.replaceChildren(h("p", { class: "breach" }, e.message), h("button", { type: "button", class: "do quiet", click: closed }, "Back")); return; }
+    box.dataset.still = "";
+    const note = r.items.length ? null : r.enabled
+      ? "Nothing was captured for this incident. It may have started before capture was switched on."
+      : 'Capture is off. Set "capture": {"enabled": true} where Tameng is configured and restart it. Requests from then on are kept.';
+    box.replaceChildren(
+      h("p", { class: "soft" }, note || `${count(r.items.length, "request")}. Opening this was written to the log. The page does not update while it is open.`),
+      r.items.map((it) => h("section", { class: "capture" },
+        h("p", {}, hour(it.time, true), " ", mono(it.ref), " ", soft(`${it.route}, status ${it.status}`)),
+        h("dl", { class: "about" }, it.fields.filter(([k]) => SUMMARY(k)).flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, mono(v))])),
+        h("details", {}, h("summary", {}, "Browser, headers and body"), h("dl", { class: "about" }, it.fields.filter(([k]) => !SUMMARY(k)).flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, mono(v))]))))),
+      h("button", { type: "button", class: "do quiet", click: closed }, "Hide"));
+  }
+  closed();
+  return box;
+}
+
 function incident(i, ctx, grouped) {
   const m = ctx.method(i.method), steps = i.trail || [], bola = i.methods.bola && i.session;
   const resolve = (attack, msg) => () => ctx.act(() => api(`/api/incidents/${i.id}/resolve`, "POST", { attack }), msg);
@@ -115,6 +140,7 @@ function incident(i, ctx, grouped) {
         steps.length > 1 && trail(steps),
         before > 0 && h("p", { class: "soft" }, `${count(before, "request")} in between ${before === 1 ? "is" : "are"} not shown.`),
         table(["Time", "Request", "Strongest evidence", "#Score", "Result", "Reference"], steps.map((s) => { const r = outcome(s); return [hour(s.time, true), mono(s.route), mono(s.rule || "–"), pct(s.score), h("span", { class: "result" }, swatch(r.cls), r.name), mono(s.ref)]; }))),
+      panel("Captured requests", { note: "address, device and request, kept encrypted until you open them", cls: "full" }, captured(i.id)),
       panel("Evidence", { note: "a visitor is blocked after two kinds of evidence, one decisive proof or repeated refusals", cls: "full" },
         table(["What was seen", "Where", "Rule", "#Times", "#Confidence", ""], facts.map((f) => [mono(f.evidence || "(empty)"), f.where, h("span", {}, mono(f.rule), f.decisive && [h("br"), soft("decisive")]), num(f.count), pct(f.confidence), gauge(f.confidence)]))),
       (i.triage || i.skeptic) && panel("Second opinion", { note: "two AI models from different vendors", cls: "full" }, i.panel && h("p", { class: "body" }, PANEL[i.panel]), h("div", { class: "voices" }, voice(i.triage, "Analyst"), voice(i.skeptic, "Skeptic"))),

@@ -178,9 +178,30 @@ func (j *Journal) Close() {
 	<-j.done
 }
 
+// Dir is where the daily files are.
+func (j *Journal) Dir() string {
+	if j == nil {
+		return ""
+	}
+	return j.dir
+}
+
 // Read prints a day's entries with decrypted evidence, for investigations. A
-// line that a crash or a full disk has cut off does not hide the others.
+// line that a crash or a full disk has cut off does not hide the others. What
+// was captured follows the evidence.
 func Read(path string, p *core.Privacy, emit func(Entry, string)) error {
+	return Scan(path, p, "", func(e Entry, evidence, capture string) {
+		if capture != "" {
+			evidence += "\n--- captured ---\n" + capture
+		}
+		emit(e, evidence)
+	})
+}
+
+// Scan is Read with the evidence and the capture kept apart. Only lines that
+// contain hint are decoded, so that looking for one incident does not cost a
+// full parse of a large day; the caller still checks what it gets.
+func Scan(path string, p *core.Privacy, hint string, emit func(e Entry, evidence, capture string)) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -188,30 +209,28 @@ func Read(path string, p *core.Privacy, emit func(Entry, string)) error {
 	defer f.Close()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
+	open := func(sealed string) string {
+		if sealed == "" {
+			return ""
+		}
+		plain, err := p.Open(sealed)
+		if err != nil {
+			return "(cannot be decrypted: different key?)"
+		}
+		return plain
+	}
 	broken := 0
 	for sc.Scan() {
-		var e Entry
-		if len(sc.Bytes()) == 0 {
+		line := sc.Bytes()
+		if len(line) == 0 || hint != "" && !strings.Contains(string(line), hint) {
 			continue
 		}
-		if json.Unmarshal(sc.Bytes(), &e) != nil {
+		var e Entry
+		if json.Unmarshal(line, &e) != nil {
 			broken++
 			continue
 		}
-		plain := ""
-		if e.Evidence != "" {
-			if plain, err = p.Open(e.Evidence); err != nil {
-				plain = "(cannot be decrypted: different key?)"
-			}
-		}
-		if e.Capture != "" {
-			c, err := p.Open(e.Capture)
-			if err != nil {
-				c = "(cannot be decrypted: different key?)"
-			}
-			plain += "\n--- captured ---\n" + c
-		}
-		emit(e, plain)
+		emit(e, open(e.Evidence), open(e.Capture))
 	}
 	if err := sc.Err(); err != nil || broken == 0 {
 		return err

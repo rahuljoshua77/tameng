@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.2
+
+### Gateway
+
+- The dashboard shows what `capture` kept (address, device and request) on the page of an incident, under **Captured requests**. It is decrypted only when you press the button, and every look is logged
+
 ## v0.1.1
 
 ### Gateway
