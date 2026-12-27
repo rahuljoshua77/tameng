@@ -18,8 +18,6 @@
 
 ![Machines, websites, networks and clouds report to Tameng. It collects, detects, connects and responds. Incidents go to people, decisions to gateways, firewalls and agents](docs/images/platform.svg)
 
-> **Status: ready to try, not yet proven in production.** Everything described here exists and is tested, with ten attack scenarios from the log line to the block, under load, with crashes, and in the browser. It has not yet run at a real company for weeks, and several integrations were tested against simulated services only. [Status](docs/platform/status.md) lists what is verified, what is not, and what is missing.
-
 ## Three parts, one binary
 
 | | What it does | Start it |
