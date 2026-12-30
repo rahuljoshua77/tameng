@@ -88,6 +88,7 @@ type Guard struct {
 	Series   Series
 	unlisted atomic.Pointer[string]
 	known    atomic.Pointer[inspect.RuleSet]
+	rates    *inspect.Limiter // counts for the rules that have a limit
 	suspects atomic.Pointer[netSet]
 	feedMu   sync.Mutex
 	feeds    feeds
@@ -143,7 +144,7 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 	if err != nil {
 		return nil, err
 	}
-	g := &Guard{priv: priv, brain: b, log: log, now: now, started: now(), Idle: defaultIdle,
+	g := &Guard{priv: priv, brain: b, log: log, now: now, rates: inspect.NewLimiter(now), started: now(), Idle: defaultIdle,
 		Upstream: heal.NewBreaker(now, 5, 5*time.Second, 15*time.Second, 30*time.Second)}
 	g.sleep = func(ctx context.Context, d time.Duration) {
 		t := time.NewTimer(d)
@@ -441,7 +442,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case refuse:
-		st.status = http.StatusForbidden
+		st.status = refusalCode(w.Header(), j.signals)
 		dropCookies(w.Header(), r.Host, j.signals)
 		g.page(w, r, st.status, st.ref)
 	case !g.Upstream.Allow():

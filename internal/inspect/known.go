@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/rahuljoshua77/tameng/internal/core"
 )
@@ -24,7 +25,19 @@ type Known struct {
 	Method     string      `json:"method,omitempty"`     // attack method, "nday" when empty
 	Confidence float64     `json:"confidence,omitempty"` // 0.85 when empty; from 0.75 the request is refused, from 0.9 the visitor is blocked
 	When       []Condition `json:"when,omitempty"`       // all of them must hold
+	Limit      *Limit      `json:"limit,omitempty"`      // the rule only speaks above this rate
 	Off        bool        `json:"off,omitempty"`        // switches off the built-in rule with this id
+}
+
+// A Limit turns a rule into a rate limit for the requests it describes. Each
+// match is counted for the visitor, and the rule speaks only once there were more
+// than Max matches within the window.
+type Limit struct {
+	Max int    `json:"max"`          // matching requests that are allowed within the window
+	Per string `json:"per"`          // the window, from "1s" to "24h"
+	By  string `json:"by,omitempty"` // who is counted: "client" (default) or "address"
+
+	window time.Duration
 }
 
 // A Condition holds when one value of the request fits everything it says.
@@ -74,16 +87,24 @@ func (k *Known) compile() error {
 		return fmt.Errorf("id %q: use 3 to 60 letters, digits, dots, dashes or underscores", k.ID)
 	}
 	if k.Off {
-		if len(k.When) > 0 {
+		if len(k.When) > 0 || k.Limit != nil {
 			return bad(`"off" removes a built-in rule and has no conditions`)
 		}
 		return nil
+	}
+	if k.Limit != nil {
+		if err := k.Limit.compile(); err != nil {
+			return bad("limit: %v", err)
+		}
 	}
 	if strings.TrimSpace(k.Title) == "" {
 		return bad("say in the title what the rule is for")
 	}
 	if k.Method == "" {
 		k.Method = "nday"
+		if k.Limit != nil {
+			k.Method = "rate-burst"
+		}
 	}
 	if _, ok := core.MethodByID(k.Method); !ok {
 		return bad("unknown method %q, see docs/attack-map.md", k.Method)
@@ -301,8 +322,28 @@ func needOfAny(expr string) *need {
 	return needOf(expr)
 }
 
-// Attacks reports which of the rules fit a request.
-func (s *RuleSet) Attacks(q *Request) (out []core.Signal) {
+// Attacks reports which of the rules fit a request. A rule with a limit needs to
+// know who sent the request, so it is left out here; see AttacksBy.
+func (s *RuleSet) Attacks(q *Request) []core.Signal { return s.attacks(q, nil) }
+
+// AttacksBy is Attacks with the rate limits. Every request that fits a rule with
+// a limit is counted for the client, or for the address when the rule says so,
+// and the rule speaks once the count is over the limit. An empty client is not
+// counted at all.
+func (s *RuleSet) AttacksBy(q *Request, l *Limiter, client, address string) []core.Signal {
+	if l == nil || client == "" {
+		return s.attacks(q, nil)
+	}
+	return s.attacks(q, func(k *Known) (int, time.Duration, bool) {
+		who := client
+		if k.Limit.By == "address" {
+			who = address
+		}
+		return l.Hit(k.ID, who, k.Limit)
+	})
+}
+
+func (s *RuleSet) attacks(q *Request, count func(*Known) (n int, wait time.Duration, over bool)) (out []core.Signal) {
 	v := view{q: q, raw: lowerPath(q.RawPath)}
 	// First the words of all rules in the whole request at once. Hardly any
 	// ordinary request contains the words of a rule.
@@ -327,10 +368,24 @@ func (s *RuleSet) Attacks(q *Request) (out []core.Signal) {
 				where, ev = w, e
 			}
 		}
-		if where != "" {
-			out = append(out, core.Signal{Rule: "known." + k.ID, Method: k.Method, Family: core.FamSignature, Confidence: k.Confidence,
-				Decisive: k.Confidence >= .9, Where: where, Evidence: core.Evidence(ev)})
+		if where == "" {
+			continue
 		}
+		sig := core.Signal{Rule: "known." + k.ID, Method: k.Method, Family: core.FamSignature, Confidence: k.Confidence,
+			Decisive: k.Confidence >= .9, Where: where, Evidence: core.Evidence(ev)}
+		if k.Limit != nil {
+			if count == nil {
+				continue
+			}
+			n, wait, over := count(k)
+			if !over {
+				continue
+			}
+			// A rate says nothing about what the request contains.
+			sig.Family, sig.Retry = core.FamBehaviour, max(1, int(wait.Round(time.Second)/time.Second))
+			sig.Evidence = core.Evidence(fmt.Sprintf("%d requests within %s, the limit is %d", n, k.Limit.Per, k.Limit.Max))
+		}
+		out = append(out, sig)
 	}
 	return out
 }

@@ -37,6 +37,7 @@ type Signal struct {
 	Where      string  `json:"where"`
 	Evidence   string  `json:"evidence"` // redacted before it is stored here
 	Decisive   bool    `json:"decisive,omitempty"`
+	Retry      int     `json:"-"` // seconds until a visitor who sent too many requests may try again; 0 for any other signal
 }
 
 // Method is one attack technique that Tameng knows.

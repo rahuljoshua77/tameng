@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Gateway
+
+- Rules can carry a `limit` (`max`, `per`, `by`) and become a rate limit for one endpoint: a login, a code by SMS, an export. Above the limit the request is refused with 429 and `Retry-After`, or slowed down or recorded, depending on the confidence of the rule. See `docs/rules.md`
+
 ## v0.1.4
 
 ### Gateway
