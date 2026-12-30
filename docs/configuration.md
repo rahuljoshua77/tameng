@@ -33,6 +33,11 @@ There are three ways to configure Tameng, and they can be combined:
 | `capture.enabled` | `false` | Keeps the address, the device and the request of every request that was judged suspicious, in the log, [encrypted](#capture-for-follow-up). Needs a restart |
 | `capture.device_headers` | `["X-Device-Id"]` | Headers in which your application sends a device id |
 | `capture.body_bytes` | `2048` | How much of the body is kept; `0` for none, at most `65536` |
+| `maze.enabled` | `false` | Answers an automated attacker with an endless site of invented pages instead of a refusal, see [the maze](maze.md). Needs a restart |
+| `maze.hold_minutes` | `60` | A visitor in the maze that is quiet for this long is let out |
+| `maze.delay_ms` | `200` | Pause before each page of the maze, `0` for none |
+| `maze.max_delay_seconds` | `5` | The longest that a "time-based" hole of the maze keeps a request |
+| `maze.spare_agents` | `["ARTEX-Assessment/"]` | Prefixes of the User-Agent of assessments that you ordered. They are refused as before and never enter the maze |
 | `capture.plaintext` | `false` | Keeps the capture readable in the log file instead of encrypted, for example to search it or to send it to a SIEM |
 | `decoys` | `true` | Answer probes for secret files with invented credentials |
 | `decoy_paths` | none | Addresses that your application does not have, such as `/internal/export-v2`. Hide them in an app or a script. Whoever opens one has [taken it apart](autonomous-attackers.md#what-you-can-do) |
