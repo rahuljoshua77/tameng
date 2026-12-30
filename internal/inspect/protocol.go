@@ -25,8 +25,9 @@ type Options struct {
 	GraphQLMaxAlias int         `json:"graphql_max_alias"`
 	GraphQLMaxBatch int         `json:"graphql_max_batch"`
 	Exceptions      []Exception `json:"exceptions"`
-	ProxyHeaders    []string    `json:"proxy_headers"` // headers such as X-Original-URL that the proxy in front really sets
-	TrustedPeer     bool        `json:"-"`             // the TCP peer is one of our own proxies
+	ProxyHeaders    []string    `json:"proxy_headers"`   // headers such as X-Original-URL that the proxy in front really sets
+	AnonymousPaths  []string    `json:"anonymous_paths"` // addresses that answer without a login on purpose, and everything below them
+	TrustedPeer     bool        `json:"-"`               // the TCP peer is one of our own proxies
 }
 
 // An Exception keeps some methods quiet in one place, for example "xss" in the

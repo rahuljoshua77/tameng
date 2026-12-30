@@ -25,6 +25,7 @@ There are three ways to configure Tameng, and they can be combined:
 | `data_dir` | `data` | State, logs and generated secrets |
 | `retention_days` | `30` | Days before a log file is deleted; `0` keeps them |
 | `trusted_proxies` | none | Addresses whose `X-Forwarded-For` is believed |
+| `client_ip_header` | none | A header in which a trusted proxy writes the address of the visitor, such as `CF-Connecting-IP` or `True-Client-IP`. It is read instead of `X-Forwarded-For`, and only from a peer in `trusted_proxies`, so the proxy must overwrite it and never pass on the one of the visitor. Needs a restart |
 | `allow_networks` | none | `{"cidr", "reason"}`; exempt from behaviour checks, for example a support office. Payload checks stay on |
 | `session_cookies` | common names | Cookies that identify a session |
 | `inspect_bytes` | `262144` | How much of a request body is read and inspected before the request is forwarded, and how much of an answer is inspected. The rest of a larger request is inspected while it streams to the application |
@@ -63,6 +64,7 @@ Name `trusted_proxies` as narrowly as the proxy actually is, not a whole private
 | `webhook_hosts` | any public host | When set, URLs in requests must point to one of these |
 | `jwt_algorithms` | any except `none` | When set, tokens with another algorithm are refused. List `none` only if the application really uses unsigned tokens |
 | `graphql_max_depth`, `graphql_max_alias`, `graphql_max_batch` | `0` | `0` uses the built-in limits: 20 levels, 30 names for one field in a mutation and 150 in a query, 20 operations at once |
+| `anonymous_paths` | none | Addresses that answer without a login on purpose, and everything below them. Tameng points out an address that names itself internal (`/internal/`, `/admin/`, `/debug/` and similar) when it answers a visitor who sent no credential at all; list here what is meant to be public |
 | `proxy_headers` | none | Headers that the proxy in front of Tameng really sets and the application reads, such as `X-Original-URL`. Without this Tameng removes them, because most proxies hand on what a visitor sends |
 | `exceptions` | none | Methods to keep quiet in one place, see below |
 

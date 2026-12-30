@@ -6,7 +6,7 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 <!-- begin rules, written by make docs -->
 
-97 rules raise alerts and carry 215 tests. 29 more only select events for them. Together they touch 87 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+108 rules raise alerts and carry 241 tests. 39 more only select events for them. Together they touch 93 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -25,12 +25,28 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 | Rule | What it notices | Severity | Confidence | ATT&CK |
 |---|---|---|---:|---|
+| `aws-function-harvest` | **Settings of many functions are read.** One account read the settings of six or more different functions within ten minutes. The environment variables of a function often hold keys and passwords. | medium | 0.45 | T1552 |
+| `aws-image-pull-burst` | **Images of many repositories are pulled.** One account pulled images from five or more different repositories within ten minutes. Images hold code and often secrets in their layers. | medium | 0.45 | T1530 |
 | `aws-logging-changed` | **Logging of an AWS account was changed.** The settings of a CloudTrail trail were changed, but it still sees the calls that change something. Log files that go to another bucket are missing elsewhere. | medium | 0.50 | T1685.002 |
 | `aws-logging-stopped` | **Logging of an AWS account was stopped.** CloudTrail, GuardDuty, Config or flow logs were stopped or deleted, or a trail was changed so that it no longer sees everything. | critical | 0.75 | T1685.002 |
 | `aws-open-to-world` | **Access opened to the whole internet.** A security group, a bucket or another resource was opened for everybody. | medium | 0.60 | T1686.001, T1537 |
 | `aws-permission-probing` | **Account in AWS tries out what it may do.** Many different calls of one account were refused within a few minutes. Somebody who has found a key does this to see what it is good for. | high | 0.75 | T1580, T1069.003 |
 | `aws-persistence` | **New access key or rights in an AWS account.** An access key, a login or a policy with all rights was created for a user. | medium | 0.50 | T1098.001, T1098.003 |
 | `aws-root-login` | **Login as root of an AWS account.** Somebody logged in with the root user, which has every right and should be locked away. | high | 0.75 | T1078.004 |
+| `aws-secrets-read` | **Many secrets of an AWS account are read.** One account read eight or more different secrets within ten minutes. An application reads its own few; somebody who has found a key reads all of them. | medium | 0.50 | T1555.006 |
+
+## Cloud (Google Cloud)
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `gcp-disk-swap` | **Disk was attached to a machine and taken off again.** A disk was attached to a machine and detached within ten minutes. Long enough to read selected files from it, short enough to leave little behind. | medium | 0.40 | T1578 |
+| `gcp-logging-impaired` | **Logging of a Google Cloud project was changed.** A sink that carries the audit log elsewhere was deleted or changed, or an exclusion that hides entries was made. What is not logged cannot be investigated. | high | 0.65 | T1685.002 |
+| `gcp-open-to-world` | **Access in Google Cloud opened to the whole internet.** A firewall rule lets the whole internet in, or a resource was opened to everybody. | medium | 0.60 | T1686.001, T1537 |
+| `gcp-permission-probing` | **Account in Google Cloud tries out what it may do.** Many different calls of one account were refused within a few minutes. Somebody who has found a key does this to see what it is good for. | high | 0.75 | T1580, T1069.003 |
+| `gcp-secret-read-burst` | **Many secrets of a Google Cloud project are read.** One account read eight or more different secrets within ten minutes. An application reads its own few; somebody who has found a key reads all of them. | medium | 0.50 | T1555.006 |
+| `gcp-service-account-key` | **New key for a service account in Google Cloud.** A key that never expires was made for a service account, or one that somebody made elsewhere was uploaded. It is the usual way back in. | medium | 0.50 | T1098.001 |
+| `gcp-short-lived-machine` | **Machine in Google Cloud lived for a few minutes.** A machine was created and deleted again within twenty minutes. Somebody who has got in tries out what the account may do, and leaves no machine behind. | medium | 0.40 | T1578.002, T1578.003 |
+| `gcp-token-minting` | **Tokens of many service accounts are made from one address.** One address asked for tokens of five or more different service accounts within ten minutes. Somebody who holds a key that may impersonate accounts tries them all. | high | 0.70 | T1528, T1078.004 |
 
 ## Containers
 

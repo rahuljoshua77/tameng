@@ -211,6 +211,7 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	if learned.Unguarded != "" {
 		g.Expose("without login "+learned.Unguarded, learned.Unguarded, "This function has answered somebody who was not logged in. Everybody before was. If it is not meant for the public, a check is missing.")
 	}
+	g.openInternal(st, j, refused)
 	if learned.Opened != "" {
 		text := "Several people open each other's records on " + learned.Opened + ", so Tameng no longer refuses that and only stops whoever collects them in bulk. If these records belong to one person each, somebody is reading what is not theirs."
 		slog.Warn("records are no longer taken for private", "route", learned.Opened)

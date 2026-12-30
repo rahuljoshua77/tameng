@@ -70,6 +70,7 @@ type Config struct {
 	DataDir         string           `json:"data_dir"`
 	RetentionDays   int              `json:"retention_days"`
 	TrustedProxies  []string         `json:"trusted_proxies"`
+	ClientIPHeader  string           `json:"client_ip_header"` // header in which a trusted proxy writes the address of the visitor, such as CF-Connecting-IP
 	AllowNetworks   []Allow          `json:"allow_networks"`
 	SessionCookies  []string         `json:"session_cookies"`
 	InspectBytes    int              `json:"inspect_bytes"`
@@ -105,7 +106,7 @@ func Default() Config {
 		RetentionDays: 30, Decoys: true, DecoyPaths: []string{}, InspectBytes: 256 << 10, MaxBodyBytes: 20 << 20, UpstreamTimeout: 60, PIILimit: 50,
 		TrustedProxies: []string{}, AllowNetworks: []Allow{},
 		SessionCookies: []string{"session", "sessionid", "sid", "connect.sid", "PHPSESSID", "laravel_session", "auth_token", "access_token"},
-		App:            inspect.Options{OwnHosts: []string{}, JWTAlgorithms: []string{}, WebhookHosts: []string{}, ProxyHeaders: []string{}, Exceptions: []inspect.Exception{}},
+		App:            inspect.Options{OwnHosts: []string{}, JWTAlgorithms: []string{}, WebhookHosts: []string{}, ProxyHeaders: []string{}, AnonymousPaths: []string{}, Exceptions: []inspect.Exception{}},
 		AI:             ai.Config{Enabled: true, AuditMinutes: 15, DailyBudgetUSD: 2},
 		Notify:         notify.Config{MinLevel: "P2", Format: "json"},
 		Brain:          brain.Config{Assets: []brain.Asset{}},
@@ -355,6 +356,9 @@ func (c *Config) Validate() error {
 		if len(a) < 4 {
 			bad("maze.spare_agents %q: use at least four characters, or every visitor would be spared", a)
 		}
+	}
+	if h := c.ClientIPHeader; h != "" && (len(c.TrustedProxies) == 0 || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) })) {
+		bad("client_ip_header %q: name a header, and name the proxies that set it in trusted_proxies", h)
 	}
 	for _, h := range c.Capture.DeviceHeaders {
 		if h == "" || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) }) {
