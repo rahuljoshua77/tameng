@@ -94,6 +94,15 @@ The regression tests of the [OWASP Core Rule Set](https://github.com/coreruleset
 | CRS harmless texts refused | 5.1% of 1,120 | 8.2% of 575 | **6.6%** of 545 |
 | CrowdSec exploit requests refused | 45.5% of 409 | 84.6% of 266 | **72.0%** of 143 |
 
+The same with [`app.strict_paths`](configuration.md) for the whole site, measured in December 2026 with the tests of that day:
+
+| | Half *a*, used for tuning | Half *b*, never read |
+|---|---|---|
+| CRS attack fragments refused | 81.1% of 2,037 | **47.7%** of 2,174 |
+| CRS harmless texts refused | 17.4% of 575 | **19.6%** of 545 |
+
+So strict paths refuse almost twice as many fragments, and three times as many harmless texts of this kind. Use them where nobody writes freely.
+
 **CRS refuses more of these fragments, and that is a real difference.** Many of them are single words or beginnings of an attack that Tameng only records, because they also occur in ordinary text. Others are gaps. The price of the changes is visible too: more harmless test texts are refused than before.
 
 | Set | Result |

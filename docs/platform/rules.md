@@ -124,6 +124,10 @@ These are built in:
 | `falco` | Falco alerts in JSON format |
 | `kubernetes-audit` | Kubernetes API server audit log |
 | `cloudtrail` | AWS CloudTrail records |
+| `github-audit` | GitHub audit log of an organisation or enterprise |
+| `azure` | Azure activity log, Microsoft Entra sign-ins and directory changes |
+| `okta` | Okta System Log |
+| `google-workspace` | Google Workspace activities |
 | `gcp-audit` | Google Cloud audit logs, as exported by Cloud Logging |
 | `osquery` | osquery results, differential and snapshot |
 | `docker-events` | Docker engine events (docker events --format json) |
@@ -132,7 +136,7 @@ These are built in:
 | `tameng-gateway` | Decisions of the Tameng gateway |
 | `tameng-agent` | Observations of the Tameng agent |
 | `auditd` | Linux audit records |
-| `web-access` | Access logs of nginx, Apache, Caddy and Traefik |
+| `web-access` | Access logs of nginx, Apache, Caddy, Traefik, HAProxy, Envoy, Istio, Kong and IIS, and of Cloudflare, CloudFront, Akamai and the load balancers of AWS, Azure and Google Cloud |
 | `nginx-error` | Error log of nginx |
 | `apache-error` | Error log of Apache 2.4 |
 | `postgresql` | PostgreSQL server log |

@@ -34,6 +34,8 @@ type Config struct {
 	Channels    []string     `json:"windows_channels"`
 	Integrity   Integrity    `json:"integrity"`
 	Processes   bool         `json:"processes"`
+	Setup       bool         `json:"setup"` // check how the machine is set up, every few hours
+	Packages    Packages     `json:"packages"`
 	Connections bool         `json:"connections"`
 	Docker      string       `json:"docker_socket"` // empty = not watched
 	Allow       []string     `json:"allow"`         // measures that the server may ask for
@@ -54,7 +56,7 @@ var measures = []string{"block_ip", "kill_process", "lock_user", "isolate_host"}
 // DefaultConfig fits the operating system. Files that do not exist are no
 // problem; they are read as soon as they appear.
 func DefaultConfig() Config {
-	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
+	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Setup: true, Packages: Packages{Watch: true}, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
 	switch runtime.GOOS {
 	case "linux":
 		c.Docker = "/var/run/docker.sock"
@@ -131,6 +133,9 @@ func (c *Config) check() error {
 	}
 	if c.SpoolMB < 16 || c.SpoolMB > 100_000 {
 		return errors.New(`"spool_mb" lies between 16 and 100000`)
+	}
+	if err := c.Packages.check(); err != nil {
+		return err
 	}
 	if c.Integrity.Seconds < 5 {
 		return errors.New(`"every_seconds" is at least 5`)

@@ -31,7 +31,7 @@ ADDRESS       VERDICT  WHAT                               REQUESTS  LAST SEEN   
 203.0.113.40  watch    Port scan                          5         12-26 15:38  scan.ports: tried 11 closed ports
 ```
 
-`-list plain` prints the addresses alone, `nginx`, `nftables` or `json` in those formats.
+`-list plain` prints the addresses alone, the other [formats](#hand-the-blocks-to-a-firewall) in theirs.
 
 ## Follow the logs of a machine
 
@@ -58,9 +58,13 @@ For a permanent service, name them in the configuration:
 | Source | Lines |
 |---|---|
 | nginx, Apache, Caddy, Traefik | combined and common format, with or without the host in front; the JSON formats of Caddy and Traefik, and JSON logs of nginx with the usual names |
-| sshd | failed and successful logins |
-| Dovecot, Postfix, vsftpd | failed and successful logins |
-| UFW, iptables, nftables | refused TCP connections |
+| HAProxy, Envoy, Istio, Kong, IIS | their usual access logs; Envoy, Istio and Kong also as JSON |
+| Cloudflare, CloudFront, Akamai | Logpush of requests and firewall events, standard logs, DataStream 2 |
+| Load balancers of AWS, Azure and Google Cloud | access logs of ALB, Application Gateway, Front Door and Cloud Load Balancing |
+| sshd, Dropbear | failed and successful logins |
+| Dovecot, Postfix, Exim, Courier, vsftpd, ProFTPD, Pure-FTPd | failed logins |
+| OpenVPN, Asterisk, Gitea, Forgejo, Proxmox, Webmin, phpMyAdmin, WordPress, Vaultwarden | failed logins, from the system log |
+| UFW, iptables, nftables, pfSense, OPNsense, Cisco ASA, FortiGate | refused TCP connections |
 | Any of these by syslog | RFC 3164 and RFC 5424 over UDP |
 
 Lines that say nothing about a visitor are skipped. The Rules page shows for every log when it last said something, and why it cannot be read.
@@ -71,7 +75,7 @@ One attack in a log is no reason: the request is over, and a single pattern can 
 
 A port scan is only recorded. The first packet of a connection can carry any sender, so whoever sends a dozen of them in the name of somebody else would get that address blocked. It counts neither for nor against the visitor who really has the address.
 
-Requests are only taken from lines that a web server wrote. In the system log that means the names `nginx`, `apache`, `apache2`, `httpd`, `caddy` and `traefik`: every other program there may repeat what a visitor typed.
+Requests are only taken from lines that a web server wrote. In the system log that means the names `nginx`, `apache`, `apache2`, `httpd`, `caddy`, `traefik`, `envoy`, `istio-proxy`, `kong` and `haproxy`: every other program there may repeat what a visitor typed.
 
 UDP senders can claim any address, so `logs.syslog` accepts only loopback and private addresses. Protect that port, because whoever can write to it can get others blocked. For the same reason, prefer `real_ip` settings in your web server to a log that contains what visitors claim.
 
@@ -87,6 +91,9 @@ The file is replaced as a whole within five seconds after a change, and only the
 |---|---|
 | `plain` | One address in each line: ipset, HAProxy, a CDN, your own script |
 | `nginx` | `deny` lines to `include` in a server; nginx needs a reload after a change |
+| `apache` | `Require not ip` lines to `Include` inside `<RequireAll>` |
+| `haproxy` | For `http-request deny if { src -f FILE }` |
+| `ipset` | Two sets, `tameng4` and `tameng6`, for `ipset restore` |
 | `nftables` | A complete table, `inet tameng`, that drops the addresses |
 | `json` | With the end of each block and the method |
 
@@ -96,8 +103,27 @@ The file is replaced as a whole within five seconds after a change, and only the
 - Blocks end by themselves, and disappear from the file.
 - **Privacy.** Tameng otherwise stores pseudonyms only. With a block list it keeps the addresses of blocked visitors, encrypted in its state and readable in that file. An address can be personal data, so have your legal or compliance team agree first.
 
+Firewalls that fetch lists by themselves, such as those of Palo Alto, Fortinet and OPNsense, take the `plain` file. Publish it with your web server, for the address of the firewall only.
+
+## Hand the blocks to a CDN or cloud
+
+Whoever is blocked should not even reach the machine:
+
+```json
+{ "connectors": [
+    { "type": "cloudflare", "account": "0123...", "list": "4567..." },
+    { "type": "aws-waf", "region": "ap-southeast-1", "scope": "REGIONAL",
+      "ipv4": { "name": "tameng4", "id": "..." }, "ipv6": { "name": "tameng6", "id": "..." } } ] }
+```
+
+- **Cloudflare:** create an IP list, and a rule that blocks what is in it: `ip.src in $tameng`. The token needs *Account Filter Lists: Edit* and nothing else.
+- **AWS WAF:** create the IP sets, and a rule in the web ACL that blocks them. The account needs `wafv2:GetIPSet` and `wafv2:UpdateIPSet` for these two. For CloudFront use the region `us-east-1` and the scope `CLOUDFRONT`.
+- **The whole list is replaced**, so give Tameng a list of its own. Changes arrive within 30 seconds, at most 10,000 addresses.
+- The same addresses are left out as in a file, and the same applies to privacy: blocked addresses leave your network and are stored by that provider.
+- **After setting it up**, block a test address such as `192.0.2.1` on the dashboard and look whether it appears in the list of the provider within 30 seconds. If it does not, the log of Tameng says what the provider answered.
+
 ## Wazuh, Splunk and other SIEMs
 
 Every decision is one line of JSON in `data_dir/journal/events-DATE.jsonl`, with pseudonyms instead of addresses. [`deploy/wazuh/tameng_rules.xml`](../deploy/wazuh/tameng_rules.xml) turns them into alerts and shows the lines for the agent. The rules follow the documentation of Wazuh and have not been run in a Wazuh installation yet.
 
-Tameng watches what comes in over the network. It does not check files, processes or packages on the machines, which is what the Wazuh agent does. The two fit together.
+The gateway watches what comes in over the network. Files, processes, packages and the setup of a machine are the work of the [Tameng agent](platform/getting-started.md), or of Wazuh if you have it.

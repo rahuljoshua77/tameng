@@ -162,6 +162,7 @@ func serve(cfg config.Config, path string) error {
 		func() { b.Run(bg, time.Duration(cfg.AI.AuditMinutes)*time.Minute) },
 		func() { b.Notify.Run(bg) },
 		func() { g.Watch(bg, 5*time.Second) },
+		func() { g.Fetch(bg) },
 		func() { others.Run(bg) },
 		func() { server.Run(bg) },
 		func() { g.Logs.Run(bg, cfg.Logs) },

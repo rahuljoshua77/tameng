@@ -47,7 +47,9 @@ What works, how that is known, and what is missing. The four groups are meant li
 |---|---|
 | Sigma | Everything that can be decided on a stream. Rules of SigmaHQ need fields that Tameng maps, which is the case for common Windows, Sysmon, web server and process events, not for all products |
 | Scenarios of CrowdSec | Can be expressed as correlations. Its YAML files are not read |
-| Cloud | AWS CloudTrail. Azure and Google Cloud only as general JSON, without rules |
+| Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each |
+| Setup of a machine | About 30 checks on Linux, 4 on macOS, none on Windows. Common advice, not the text of a standard |
+| Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen |
 | Databases | The logs of PostgreSQL and MySQL. No connection to a database |
 | Endpoint | Looks every few seconds. What lives shorter needs auditd, Sysmon or Falco |
 | Measures on machines | Linux only. Windows and macOS are only watched |
@@ -62,7 +64,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 - Division by department or customer
 - E-mail as a channel
 - Encryption of stored events (use an encrypted disk)
-- Inspection of packets, a kernel sensor, a malware scanner, a scan for vulnerable packages
+- Inspection of packets, a kernel sensor, a malware scanner
 - Models that learn by themselves. What is unusual is decided by simple statistics that an alert can explain
 
 ## Before a production use

@@ -9,6 +9,16 @@
 
 ### Gateway
 
+- [Waiting room and sign-in](docs/doors.md): `waiting_room` lets only so many visitors in at once, and `sign_in` asks for a name and a password before a part of the site
+- `rule_channels`: signed rules that others publish between two versions, fetched every hour. `tameng channel-key` and `tameng sign-rules` make them
+- `suspect_lists` also takes `https` addresses, and `crowdsec` reads the decisions of a CrowdSec installation, with the reports of its community
+- `connectors`: hands the blocked addresses to an IP list of Cloudflare or to IP sets of AWS WAF. New formats for `blocklists`: `apache`, `haproxy`, `ipset`
+- Bodies are inspected behind Traefik (`forwardBody`) and Envoy (`ext_authz`) as well
+- Tameng runs inside other programs: package `embed` for Go, module `caddy` for Caddy
+- `app.strict_paths`: parts of the site where even a fragment of an attack is refused
+- Reads the access logs of HAProxy, Envoy, Istio, Kong, IIS, Cloudflare, CloudFront, Akamai and the load balancers of AWS, Azure and Google Cloud, the failed logins of 14 more services, and pfSense, Cisco ASA and FortiGate
+- The puzzle is harder for a visitor with more against them, and does not open in a browser that says that a program steers it
+- `tameng readiness` says what enforce mode would have refused so far, and which of it looks like a mistake
 - The `limit` of a rule refuses with 429 and nothing else. A visitor who kept on asking was blocked after a few refusals, and with them others behind the same address
 - The `limit` of a rule goes on working when somebody floods the gateway with invented visitors
 - Headers that say who a visitor is, such as `X-Forwarded-User`, `Remote-User` or `X-Forwarded-Client-Cert`, no longer reach the application from somebody who is not in `trusted_proxies`. **If a login proxy stands in front of Tameng, name it in `trusted_proxies` before you update.** From a trusted proxy they pass, with one report unless `app.proxy_headers` names them
@@ -24,6 +34,8 @@
 
 ### Platform
 
+- The agent checks how a machine is set up, reports changes of packages, and can ask OSV for holes in them. `tameng agent audit` does it once, without a server
+- Decoders and rules for GitHub, Azure, Microsoft Entra, Okta and Google Workspace. Their logins count for the rules about guessing and spraying
 - New decoder `gcp-audit` for the audit log of Google Cloud as Cloud Logging exports it
 - New rules for Google Cloud: tokens of many service accounts from one address, new service account keys, machines that live for minutes, disks attached and taken off, access opened to everybody, logging changed, many secrets read, and an account that tries out what it may do
 - New rules for AWS: many secrets, images or function settings read within ten minutes

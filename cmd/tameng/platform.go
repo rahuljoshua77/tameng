@@ -47,6 +47,9 @@ const agentUsage = `tameng agent: watches this machine and reports to the server
                                              dashboard (Endpoints, Add a machine)
   tameng agent run [-config FILE]            run it
   tameng agent check [-config FILE]          validate the configuration
+  tameng agent audit [-vulnerabilities URL]  look once at how this machine is set up,
+                                             without a server; with https://api.osv.dev
+                                             also at holes in installed packages
 `
 
 const rulesUsage = `tameng rules: work with detection rules in the Sigma format.
@@ -171,9 +174,13 @@ func runAgent(args []string) error {
 	path := fs.String("config", os.Getenv("TAMENG_AGENT_CONFIG"), "configuration file")
 	url := fs.String("server", "", "address of the server")
 	print := fs.String("fingerprint", "", "fingerprint of its certificate")
+	root := fs.String("root", "/", "audit only: where the files of the machine are")
+	osv := fs.String("vulnerabilities", "", "audit only: also ask this service about the installed packages, for example https://api.osv.dev")
 	_ = fs.Parse(args)
 	switch cmd {
 	case "run", "join", "check":
+	case "audit":
+		return audit(*root, *osv)
 	case "help", "-h", "--help":
 		fmt.Print(agentUsage)
 		return nil

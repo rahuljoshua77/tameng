@@ -31,6 +31,8 @@ const (
 	passCookie = "tameng_pass"
 	passTime   = 12 * time.Hour
 	puzzleBits = 16 // 65,000 attempts on average
+	puzzleMost = 18 // four times as many, for a visitor with more against them
+	robotPass  = "robot"
 )
 
 var puzzlePolicy = func() string {
@@ -46,7 +48,16 @@ const puzzleCSS = `body{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margi
 // token is what the browser gets: when it ends, and a seal over that and the
 // visitor.
 func (g *Guard) token(client string, until time.Time) string {
+	return g.tokenOf(client, until, puzzleBits)
+}
+
+// tokenOf makes a puzzle that is twice as much work for each bit. The number is
+// sealed with the rest, so nobody can choose an easier one.
+func (g *Guard) tokenOf(client string, until time.Time, bits int) string {
 	end := strconv.FormatInt(until.Unix(), 36)
+	if bits != puzzleBits {
+		end += "-" + strconv.Itoa(bits)
+	}
 	return end + "." + strings.TrimPrefix(g.priv.Pseudonym("p", client+"|"+end), "p_") + strings.TrimPrefix(g.priv.Pseudonym("q", client+"|"+end), "q_")
 }
 
@@ -57,19 +68,26 @@ func (g *Guard) solved(client, cookie string) bool {
 		return false
 	}
 	end, _, _ := strings.Cut(cookie, ".")
+	end, level, _ := strings.Cut(end, "-")
+	bits := puzzleBits
+	if level != "" {
+		if bits, _ = strconv.Atoi(level); bits < puzzleBits || bits > puzzleMost {
+			return false
+		}
+	}
 	unix, err := strconv.ParseInt(end, 36, 64)
-	if until := time.Unix(unix, 0); err != nil || g.now().After(until) || until.After(g.now().Add(passTime+time.Minute)) || cookie[:i] != g.token(client, until) {
+	if until := time.Unix(unix, 0); err != nil || g.now().After(until) || until.After(g.now().Add(passTime+time.Minute)) || cookie[:i] != g.tokenOf(client, until, bits) {
 		return false
 	}
 	sum := sha256.Sum256([]byte(cookie))
-	return binary.BigEndian.Uint32(sum[:4])>>(32-puzzleBits) == 0
+	return binary.BigEndian.Uint32(sum[:4])>>(32-bits) == 0
 }
 
 // takePass reads our own cookie and removes it, so that neither the rules nor
 // the application see it.
 func (g *Guard) takePass(r *http.Request, st *state) {
 	lines := r.Header["Cookie"]
-	if len(lines) == 0 || !strings.Contains(strings.Join(lines, ";"), passCookie) {
+	if len(lines) == 0 || !strings.Contains(strings.Join(lines, ";"), "tameng_") {
 		return
 	}
 	var rest []string
@@ -78,6 +96,15 @@ func (g *Guard) takePass(r *http.Request, st *state) {
 			c = strings.TrimSpace(c)
 			if v, ok := strings.CutPrefix(c, passCookie+"="); ok {
 				st.passed = st.passed || g.solved(st.who.Client, v)
+				st.robot = st.robot || v == robotPass
+			} else if v, ok := strings.CutPrefix(c, placeCookie+"="); ok {
+				st.place = v
+			} else if v, ok := strings.CutPrefix(c, userCookie+"="); ok {
+				if name, over := g.signedIn(st, v); over {
+					st.known = name
+				} else {
+					st.user, st.known = name, name
+				}
 			} else if c != "" {
 				rest = append(rest, c)
 			}
@@ -120,6 +147,13 @@ func (g *Guard) challenge(w http.ResponseWriter, r *http.Request, st *state, j j
 	case st.set.puzzle != "always" || j.pre.Trusted:
 		return false
 	}
+	bits := puzzleBits
+	if st.listed {
+		bits++
+	}
+	if j.pre.Risk >= .5 || onlySwarm(j) {
+		bits++
+	}
 	g.Count.Challenged.Add(1)
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
@@ -129,7 +163,7 @@ func (g *Guard) challenge(w http.ResponseWriter, r *http.Request, st *state, j j
 	h.Set("X-Request-Id", st.ref)
 	w.WriteHeader(http.StatusForbidden)
 	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Checking your browser</title><style>%s</style><body data-token="%s" data-bits="%d"><p id="state">Checking your browser. The page opens by itself in a moment.</p><noscript><p>This check needs JavaScript. Please switch it on and reload the page.</p></noscript><p>Code: <code>%s</code></p><script>%s</script></body></html>`,
-		puzzleCSS, g.token(st.who.Client, g.now().Add(passTime)), puzzleBits, st.ref, puzzleJS)
+		puzzleCSS, g.tokenOf(st.who.Client, g.now().Add(passTime), bits), bits, st.ref, puzzleJS)
 	return true
 }
 

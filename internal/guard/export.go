@@ -13,6 +13,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/config"
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/decide"
+	"github.com/rahuljoshua77/tameng/internal/edge"
 )
 
 // exports writes the blocked addresses to files, for programs that can refuse a
@@ -23,6 +24,7 @@ type exports struct {
 	written map[string]string // file -> content
 	trouble map[string]string
 	count   int
+	edge    *edge.Hub // services that get the addresses as well
 }
 
 func (x *exports) use(files []config.Export) {
@@ -36,7 +38,7 @@ func (x *exports) use(files []config.Export) {
 func (x *exports) wanted() bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	return len(x.files) > 0
+	return len(x.files) > 0 || x.edge != nil
 }
 
 // Sealed encrypts an address so that it can be exported later. It returns ""
@@ -120,6 +122,25 @@ func Render(list []Banned, format string) string {
 		b.WriteString("# Written by Tameng. Do not edit.\n")
 		for _, x := range list {
 			fmt.Fprintf(&b, "deny %s;\n", name(x))
+		}
+	case "apache": // Include it inside a <RequireAll> block
+		b.WriteString("# Written by Tameng. Do not edit.\nRequire all granted\n")
+		for _, x := range list {
+			fmt.Fprintf(&b, "Require not ip %s\n", name(x))
+		}
+	case "haproxy": // http-request deny if { src -f FILE }
+		b.WriteString("# Written by Tameng. Do not edit.\n")
+		for _, x := range list {
+			b.WriteString(name(x) + "\n")
+		}
+	case "ipset": // ipset restore < FILE
+		for _, f := range [][2]string{{"tameng4", "inet"}, {"tameng6", "inet6"}} {
+			fmt.Fprintf(&b, "create %s hash:net family %s maxelem 1000000 -exist\nflush %s\n", f[0], f[1], f[0])
+			for _, x := range list {
+				if x.Network.Addr().Is4() == (f[1] == "inet") {
+					fmt.Fprintf(&b, "add %s %s\n", f[0], name(x))
+				}
+			}
 		}
 	case "nftables":
 		var v4, v6 []string

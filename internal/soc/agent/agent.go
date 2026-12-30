@@ -475,6 +475,12 @@ func (a *Agent) Run(ctx context.Context) error {
 			parts["connections"] = a.watchConnections
 		}
 	}
+	if a.conf.Setup {
+		parts["setup"] = a.watchSetup
+	}
+	if a.conf.Packages.Watch {
+		parts["packages"] = a.watchPackages
+	}
 	if a.conf.Docker != "" {
 		parts["docker"] = a.watchDocker
 	}

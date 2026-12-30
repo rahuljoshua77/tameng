@@ -167,3 +167,15 @@ func (l *Limiter) evict() {
 	}
 	delete(l.seen, least)
 }
+
+// NewLimit makes a limit in code.
+func NewLimit(most int, per time.Duration) *Limit {
+	return &Limit{Max: most, Per: per.String(), By: "client", window: per}
+}
+
+// Forget starts the count of somebody again.
+func (l *Limiter) Forget(rule, who string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.seen, limitKey{rule, who})
+}

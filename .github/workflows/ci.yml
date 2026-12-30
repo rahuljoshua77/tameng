@@ -49,6 +49,8 @@ jobs:
           systemd-analyze verify --man=no deploy/systemd/*.service deploy/firewall/* 2>&1 | grep -v 'is not executable' | (! grep -i 'unknown\|failed to parse')
       - name: The installer is valid shell
         run: shellcheck scripts/install.sh
+      - name: The module for Caddy
+        run: cd caddy && go vet ./... && go test ./...
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 

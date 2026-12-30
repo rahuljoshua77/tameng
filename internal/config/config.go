@@ -81,11 +81,14 @@ type Config struct {
 	DecoyPaths      []string         `json:"decoy_paths"` // addresses that exist only to be found, hidden in an app or a script
 	App             inspect.Options  `json:"app"`
 	RulesFile       string           `json:"rules_file"`    // own rules, see docs/rules.md; read again when it changes
-	SuspectLists    []string         `json:"suspect_lists"` // files with addresses that deserve suspicion
-	Logs            logs.Config      `json:"logs"`          // what other programs have seen
-	AuthListen      string           `json:"auth_listen"`   // answers nginx, Traefik or Caddy whether a request may pass; "" for off
-	Blocklists      []Export         `json:"blocklists"`    // files with blocked addresses, for a firewall or a web server
-	Challenge       string           `json:"challenge"`     // off | suspicious | always
+	SuspectLists    []string         `json:"suspect_lists"` // files, or https addresses, with addresses that deserve suspicion
+	RuleChannels    []RuleChannel    `json:"rule_channels"` // signed rules that others publish between two versions
+	CrowdSec        CrowdSec         `json:"crowdsec"`
+	Connectors      []Connector      `json:"connectors"`  // services in front that refuse the blocked addresses
+	Logs            logs.Config      `json:"logs"`        // what other programs have seen
+	AuthListen      string           `json:"auth_listen"` // answers nginx, Traefik or Caddy whether a request may pass; "" for off
+	Blocklists      []Export         `json:"blocklists"`  // files with blocked addresses, for a firewall or a web server
+	Challenge       string           `json:"challenge"`   // off | suspicious | always
 	VerifyCrawlers  bool             `json:"verify_crawlers"`
 	Peers           peers.Config     `json:"peers"`    // other Tamengs that share blocks with this one
 	Platform        platform.Config  `json:"platform"` // the Tameng server that collects the events of all machines
@@ -98,6 +101,8 @@ type Config struct {
 	Brain           brain.Config     `json:"brain"`
 	Capture         Capture          `json:"capture"`
 	Maze            Maze             `json:"maze"`
+	WaitingRoom     WaitingRoom      `json:"waiting_room"`
+	SignIn          SignIn           `json:"sign_in"`
 }
 
 // Default is a safe start: it only observes.
@@ -106,14 +111,15 @@ func Default() Config {
 		RetentionDays: 30, Decoys: true, DecoyPaths: []string{}, InspectBytes: 256 << 10, MaxBodyBytes: 20 << 20, UpstreamTimeout: 60, PIILimit: 50,
 		TrustedProxies: []string{}, AllowNetworks: []Allow{},
 		SessionCookies: []string{"session", "sessionid", "sid", "connect.sid", "PHPSESSID", "laravel_session", "auth_token", "access_token"},
-		App:            inspect.Options{OwnHosts: []string{}, JWTAlgorithms: []string{}, WebhookHosts: []string{}, ProxyHeaders: []string{}, AnonymousPaths: []string{}, Exceptions: []inspect.Exception{}},
+		App:            inspect.Options{OwnHosts: []string{}, JWTAlgorithms: []string{}, WebhookHosts: []string{}, ProxyHeaders: []string{}, AnonymousPaths: []string{}, StrictPaths: []string{}, Exceptions: []inspect.Exception{}},
 		AI:             ai.Config{Enabled: true, AuditMinutes: 15, DailyBudgetUSD: 2},
 		Notify:         notify.Config{MinLevel: "P2", Format: "json"},
 		Brain:          brain.Config{Assets: []brain.Asset{}},
-		SuspectLists:   []string{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
+		SuspectLists:   []string{}, RuleChannels: []RuleChannel{}, Connectors: []Connector{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
 		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true,
-		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
-		Maze:    Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}}}
+		Capture:     Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
+		Maze:        Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}},
+		WaitingRoom: WaitingRoom{Minutes: 10, Paths: []string{"/"}}, SignIn: SignIn{Paths: []string{}, Users: []SignInUser{}, Hours: 12}}
 	c.AI.Defaults()
 	return c
 }
@@ -122,7 +128,7 @@ func Default() Config {
 // file, TAMENG_UPSTREAM alone is enough to start.
 func Load(path string) (Config, error) {
 	c, err := readFile(path)
-	if errors.Is(err, os.ErrNotExist) && os.Getenv("TAMENG_UPSTREAM") != "" {
+	if path == "" || errors.Is(err, os.ErrNotExist) && os.Getenv("TAMENG_UPSTREAM") != "" {
 		err = nil
 	}
 	if err != nil {
@@ -137,6 +143,7 @@ func Load(path string) (Config, error) {
 	c.Notify.URL, c.Notify.Secret = os.Getenv("TAMENG_WEBHOOK_URL"), os.Getenv("TAMENG_WEBHOOK_SECRET")
 	c.Peers.Key = os.Getenv("TAMENG_PEER_KEY")
 	c.Platform.Key = os.Getenv("TAMENG_PLATFORM_KEY")
+	c.CrowdSec.Key = os.Getenv("TAMENG_CROWDSEC_BOUNCER_KEY")
 	c.Brain.StatePath = filepath.Join(c.DataDir, "state.json")
 	return c, c.Validate()
 }
@@ -299,6 +306,8 @@ func (c *Config) Validate() error {
 	if err := c.Platform.Validate(); err != nil {
 		errs = append(errs, err)
 	}
+	c.checkSources(bad)
+	c.checkDoors(bad)
 	if err := c.Logs.Validate(); err != nil {
 		errs = append(errs, err)
 	}

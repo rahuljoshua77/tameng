@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,17 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/guard"
 	"github.com/rahuljoshua77/tameng/internal/heal"
 )
+
+// doorClocks lets a test move the clock of a gateway that door made.
+var doorClocks sync.Map
+
+func stepClock(g *guard.Guard, d time.Duration, t *testing.T) {
+	c, ok := doorClocks.Load(g)
+	if !ok {
+		t.Fatal("no clock")
+	}
+	c.(*Clock).Advance(d)
+}
 
 func door(t *testing.T, change func(*config.Config), app http.HandlerFunc) (*guard.Guard, *brain.Brain, func(ip, method, target, body string, h ...string) *httptest.ResponseRecorder) {
 	t.Helper()
@@ -34,6 +46,7 @@ func door(t *testing.T, change func(*config.Config), app http.HandlerFunc) (*gua
 		t.Fatal(err)
 	}
 	g.NoSleep()
+	doorClocks.Store(g, clock)
 	return g, b, func(ip, method, target, body string, h ...string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, target, strings.NewReader(body))
 		r.RemoteAddr = ip + ":40000"

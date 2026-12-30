@@ -6,7 +6,7 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 <!-- begin rules, written by make docs -->
 
-108 rules raise alerts and carry 241 tests. 39 more only select events for them. Together they touch 93 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+120 rules raise alerts and carry 267 tests. 41 more only select events for them. Together they touch 95 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -35,6 +35,14 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `aws-root-login` | **Login as root of an AWS account.** Somebody logged in with the root user, which has every right and should be locked away. | high | 0.75 | T1078.004 |
 | `aws-secrets-read` | **Many secrets of an AWS account are read.** One account read eight or more different secrets within ten minutes. An application reads its own few; somebody who has found a key reads all of them. | medium | 0.50 | T1555.006 |
 
+## Cloud (Azure)
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `azure-key-harvest` | **Keys of many resources are read in Azure.** One account read the keys of five or more different resources within ten minutes. The keys go on working after the account is locked. | high | 0.60 | T1555.006 |
+| `azure-logging-impaired` | **Logging in Azure was switched off.** The settings that send the logs of Azure elsewhere, or the alerts, were deleted. What is not logged cannot be investigated. | high | 0.65 | T1685.002 |
+| `azure-role-assigned` | **Rights given in Azure.** Somebody was given a role in Azure, or took the rights of a global administrator over all subscriptions. | medium | 0.45 | T1098.003 |
+
 ## Cloud (Google Cloud)
 
 | Rule | What it notices | Severity | Confidence | ATT&CK |
@@ -62,6 +70,15 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `database-destroyed` | **Database is emptied.** A table or database was dropped or emptied by a statement in the log. | medium | 0.45 | T1485 |
 | `database-injection-errors` | **Database reports many malformed statements.** The database refused many statements within a few minutes because they were not valid SQL. That is the trace of somebody who is trying SQL injection. | high | 0.65 | T1190 |
 | `database-os-access` | **Database runs programs or reads files.** A statement makes the database server run a program or read and write files of the system. | high | 0.80 | T1059, T1190, T1505.001 |
+
+## GitHub
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `github-mass-clone` | **Many repositories are downloaded.** One account downloaded twenty or more different repositories within ten minutes. That is what somebody does with a stolen token. | high | 0.65 | T1213.003 |
+| `github-new-access` | **New way into the repositories.** A key, a token, an app or a machine that runs workflows was added. Each of them gives access that outlives the login of whoever added it. | medium | 0.45 | T1098.001 |
+| `github-protection-off` | **Protection of a repository was switched off.** The rules for a branch, the search for secrets or the second factor for everybody were switched off. It opens the way for a change that nobody reviews. | high | 0.60 | T1685 |
+| `github-repo-public` | **Repository became public.** A repository that was private can now be read by everybody, with its whole history. | high | 0.60 | T1567.001 |
 
 ## Kubernetes
 
@@ -95,6 +112,12 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `linux-uid-zero` | **Second user with the rights of root.** A user with the number 0 was created. It has all rights of root under another name. | critical | 0.95 | T1136.001, T1078.003 |
 | `linux-user-created` | **New user.** A user was created on a machine. | low | 0.50 | T1136.001 |
 | `linux-webshell-file` | **Script in a directory of a web server.** A script file appeared in a directory for uploads, or anywhere below a web root while nobody was deploying. | medium | 0.50 | T1505.003 |
+
+## Login services
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `identity-weakened` | **Second factor or rights changed in the login service.** In Okta or Google Workspace, a second factor was removed, a policy was switched off, or somebody became administrator. | high | 0.50 | T1098.003 |
 
 ## Logins
 
@@ -136,6 +159,15 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `chain-break-in-host` | **Break-in followed by traces on the machine.** After a guessed login, the machine shows what intruders do next. | critical | 0.95 | T1078, T1059, T1110 |
 | `chain-scan-logins` | **Scan followed by an attack on logins.** The same address first looked around and then tried passwords. | high | 0.90 | T1595, T1110 |
 | `chain-web-to-host` | **Attack on a website followed by traces on the server.** A machine that serves a website was attacked over HTTP, and shortly after it shows what intruders do. | critical | 0.75 | T1190, T1059 |
+
+## Setup of machines
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `host-exposed` | **Machine is open to everybody.** Something is set up so that anybody who reaches the machine, or anybody on it, can take it over. An account without a password, a second root, readable password hashes, or Docker without a lock. | high | 0.75 | T1078.003 |
+| `host-weakened` | **Protection of a machine was taken away.** A setting that was safe before is not any more, for example the rights of a file, the login over SSH or a protection of the kernel. Intruders do this to stay, and administrators by mistake. | high | 0.65 | T1685 |
+| `package-attack-tool` | **Attack tool was installed as a package.** A program for scanning, guessing passwords or tunnelling was installed from the packages of the distribution. On a server it has no business. | medium | 0.60 | T1046 |
+| `package-vulnerable` | **Installed package has critical holes.** A package on a machine has published holes of the highest severity, and an update closes them. This needs packages.vulnerabilities in the configuration of the agent. | medium | 0.60 | T1190 |
 
 ## The platform itself
 

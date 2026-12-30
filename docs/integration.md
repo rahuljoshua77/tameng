@@ -170,6 +170,8 @@ http:
     tameng:
       forwardAuth:
         address: "http://127.0.0.1:9799"
+        forwardBody: true          # Traefik 3.3 or newer; without it, bodies are not inspected
+        maxBodySize: 1048576       # larger requests are refused by Traefik
   routers:
     website:
       middlewares: [tameng]  # and the rest as before
@@ -196,6 +198,26 @@ Needs "auth_listen" in the configuration of Tameng. If Tameng is down, Caddy ref
 </details>
 
 <details>
+<summary>Envoy, Istio and other gateways made of it</summary>
+
+```yaml
+http_filters:
+- name: envoy.filters.http.ext_authz
+  typed_config:
+    "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+    http_service:
+      server_uri: { uri: "http://tameng", cluster: tameng, timeout: 3s }
+      path_prefix: /envoy                      # exactly this
+    allowed_headers: { patterns: [{ safe_regex: { regex: ".*" } }] }
+    with_request_body: { max_request_bytes: 262144, allow_partial_message: true }
+    failure_mode_allow: true                   # stay online without Tameng
+```
+
+Needs "auth_listen" in the configuration of Tameng and a cluster `tameng` with that address. The body is inspected up to `max_request_bytes`.
+
+</details>
+
+<details>
 <summary>Only logs</summary>
 
 ```sh
@@ -208,9 +230,45 @@ Without file names Tameng looks for the usual logs of web servers, logins and th
 
 </details>
 
-Tameng then sees neither bodies nor answers. An attack in a form field goes unnoticed, and so does a leak, so use the full route where you can. Together with the [access log](logs.md) it also learns how the application answered, which is how it notices scans and guessed passwords.
+Tameng then sees no answers, so a leak goes unnoticed. Behind Traefik and Envoy it sees bodies as shown above, behind nginx and Caddy it does not, and an attack in a form field goes unnoticed. Use the full route where you can, or [run Tameng inside Caddy](#or-run-it-inside-the-server). Together with the [access log](logs.md) it also learns how the application answered, which is how it notices scans and guessed passwords.
 
-The nginx example was run against nginx 1.29, also with Tameng switched off. The Traefik and Caddy examples follow their documentation and have not been run yet. Only your own web server may reach this port, because Tameng believes what it says about the visitor.
+The nginx example was run against nginx 1.29, also with Tameng switched off. The Traefik example was run against Traefik 3 and the one for Envoy against Envoy 1.34, both with attacks in bodies. The Caddy example follows its documentation and has not been run yet. Only your own web server may reach this port, because Tameng believes what it says about the visitor.
+
+## Or run it inside the server
+
+There is then no second connection and no second port, and requests and answers are inspected in full.
+
+**In Caddy**, also in front of PHP or files:
+
+```sh
+git clone https://github.com/rahuljoshua77/tameng.git
+xcaddy build --with github.com/rahuljoshua77/tameng/caddy=./tameng/caddy --with github.com/rahuljoshua77/tameng=./tameng
+```
+
+```caddy
+{
+    order tameng first
+}
+www.example.com {
+    tameng {
+        config /etc/tameng/tameng.json
+    }
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+**In a Go program:**
+
+```go
+t, err := embed.New("tameng.json") // github.com/rahuljoshua77/tameng/embed
+if err != nil { log.Fatal(err) }
+defer t.Close()
+http.ListenAndServe(":8080", t.Protect(mux))
+```
+
+The settings `listen`, `upstream`, `tls_cert` and `platform` have no meaning there. `data_dir` belongs to this one program. `t.Dashboard()` is the page for operators; serve it on a loopback address. If Tameng fails, it fails with the program around it.
+
+nginx and Apache are written in C, so Tameng cannot run inside them. Let them ask, or put Tameng behind them.
 
 ## 2. Tell visitors apart
 

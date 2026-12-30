@@ -53,6 +53,11 @@ In front of a web application
   tameng decoy PLACE             make a credential that only a thief will use, to hide
                                  in an app or a script of your site
   tameng journal FILE            read a daily log and decrypt its evidence
+  tameng readiness [-days 14]    say what enforce mode would have refused so far, and
+                                 which of it looks like a mistake
+  tameng hash-password           prepare a password for sign_in
+  tameng channel-key FILE        make the keys for a channel of signed rules
+  tameng sign-rules FILE         sign a rule file for such a channel
   tameng health                  ask a running gateway whether it is ready
 
 On one machine, without a server
@@ -93,6 +98,7 @@ func main() {
 	fs := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	path := fs.String("config", "tameng.json", "configuration file")
 	play := fs.Bool("play", false, "demo only: play visitors and attacks")
+	days := fs.Int("days", 14, "readiness only: how far to look back")
 	adapt := fs.Bool("agents", false, "drill only: play attackers that adapt, without and with protection")
 	_ = fs.Parse(os.Args[2:])
 	if os.Getenv("TAMENG_LOG") == "json" {
@@ -138,6 +144,14 @@ func main() {
 		err = pseudonym(*path, fs.Arg(0))
 	case "decoy":
 		err = decoy(*path, fs.Arg(0))
+	case "hash-password":
+		err = hashPassword()
+	case "channel-key":
+		err = channelKey(fs.Arg(0))
+	case "sign-rules":
+		err = signRules(fs.Arg(0))
+	case "readiness":
+		err = readiness(*path, *days)
 	case "journal":
 		err = readJournal(*path, fs.Arg(0))
 	case "help", "-h", "--help":
@@ -404,7 +418,7 @@ func checkConfig(path string) error {
 	}
 	for _, l := range cfg.SuspectLists {
 		_, err := os.Stat(l)
-		note(err != nil, "the list of suspicious addresses "+l+" is missing. Tameng starts without it and reads it as soon as it exists.")
+		note(err != nil && !config.Remote(l), "the list of suspicious addresses "+l+" is missing. Tameng starts without it and reads it as soon as it exists.")
 	}
 	note(cfg.Peers.Listen != "" && os.Getenv("TAMENG_SECRET") == "", "TAMENG_SECRET is not set. Instances that share blocks need the same one.")
 	note(cfg.Notify.URL == "", "TAMENG_WEBHOOK_URL is not set, so nobody is told about incidents.")

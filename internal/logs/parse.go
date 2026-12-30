@@ -50,13 +50,22 @@ func Parse(line string) (Event, bool) {
 		return Event{}, false
 	}
 	if line[0] == '{' {
-		return parseJSON(line)
+		if e, ok := parseJSON(line); ok {
+			return e, true
+		}
+		return parseCloud(line)
+	}
+	if e, ok := parseFirewall(line); ok {
+		return e, true
 	}
 	// The system log says which program wrote the line, and that decides.
 	if reModern.MatchString(line) || reProgram.MatchString(line) {
 		return parseSystem(line)
 	}
-	return parseAccess(line)
+	if e, ok := parseAccess(line); ok {
+		return e, true
+	}
+	return parseOther(line)
 }
 
 // --- access logs
@@ -278,11 +287,11 @@ var services = []service{
 // reProgram finds the program behind the date and the name of the machine, as
 // syslog writes them (RFC 3164 and RFC 5424).
 var (
-	reProgram = re(`^(?:<\d{1,3}>)?(?:[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) \S+ ([\w./-]{1,60})(?:\[\d+\])?: (.*)$`)
+	reProgram = re(`^(?:<\d{1,3}>)?(?:[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) \S+ ([\w./()-]{1,80})(?:\[\d+\])?: (.*)$`)
 	reModern  = re(`^<\d{1,3}>1 (\S+) \S+ (\S+) \S+ \S+ (?:-|(?:\[(?:[^\]\\]|\\.)*\])+) ?(?:\x{FEFF})?(.*)$`)
 )
 
-var webServer = re(`^(?:nginx|apache2?|httpd|caddy|traefik)$`)
+var webServer = re(`^(?:nginx|apache2?|httpd|caddy|traefik|envoy|istio-proxy|kong)$`)
 
 func parseSystem(line string) (e Event, ok bool) {
 	program, message := "", ""
@@ -301,8 +310,21 @@ func parseSystem(line string) (e Event, ok bool) {
 			return a, true
 		}
 		if strings.HasPrefix(message, "{") {
-			return parseJSON(message)
+			if e, ok := parseJSON(message); ok {
+				return e, true
+			}
+			return parseCloud(message)
 		}
+		return parseOther(message)
+	}
+	if program == "haproxy" {
+		return haproxy(message)
+	}
+	if program == "filterlog" {
+		if m := rePF.FindStringSubmatch(message); m != nil {
+			return knocked(m[1], m[2])
+		}
+		return e, false
 	}
 	for i := range services {
 		s := &services[i]

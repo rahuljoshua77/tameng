@@ -117,14 +117,50 @@ The general limit (`rps` and `burst` in the [configuration](configuration.md)) i
 
 ## Suspicious addresses
 
-`suspect_lists` names files with addresses that others have reported:
+`suspect_lists` names files, or addresses on the web, with addresses that others have reported:
 
 ```json
-{ "suspect_lists": ["/var/lib/tameng/blocklist.txt"] }
+{ "suspect_lists": ["/var/lib/tameng/blocklist.txt", "https://www.spamhaus.org/drop/drop.txt"] }
 ```
 
-One address or network per line. Plain lists, Spamhaus DROP and the CSV export of CrowdSec all work. Tameng downloads nothing itself, so fetch the lists with a timer of your own, and check the licence of each list first.
+One address or network per line. Plain lists, Spamhaus DROP and the CSV export of CrowdSec all work. An address on the web is fetched every six hours. Nothing is sent there but the request itself. The last good copy is kept in `data_dir/remote`, so an outage or a page of errors changes nothing. Check the licence of each list first.
 
 **A listed address is never blocked for being listed.** It makes other evidence weigh more, and a page opened from it first shows a puzzle that a browser solves by itself. Set `challenge` to `"off"` if you do not want that. Visitors whom Tameng already knows as regular users are not affected. Mobile carriers and companies put thousands of people behind one address, and lists are often out of date by the time you read them.
 
 If a list becomes unreadable or suddenly empty, the entries already known stay in use.
+
+### CrowdSec
+
+[CrowdSec](https://www.crowdsec.net) collects reports of attackers from many thousands of installations, and has parsers for hundreds of programs. If it runs on your side, Tameng uses what it knows:
+
+```sh
+sudo cscli bouncers add tameng        # prints a key, for TAMENG_CROWDSEC_BOUNCER_KEY
+```
+
+```json
+{ "crowdsec": { "url": "http://127.0.0.1:8080" } }
+```
+
+Its decisions, those of the community included, are read every five minutes and treated like any other list: as a hint, never as a reason to block. Tried with CrowdSec from its own container image.
+
+## Rules between two versions
+
+A hole is published on Tuesday, and the next version of Tameng comes in three weeks. A rule channel closes the gap: somebody publishes a file with rules, and every gateway that names it has them within an hour.
+
+```json
+{ "rule_channels": [{ "url": "https://example.com/tameng/rules.json", "key": "+ZIcvX...TxQ=" }] }
+```
+
+- The file is **signed**. Whoever can change it but does not have the private key can neither add nor remove a rule, nor bring back an older issue.
+- It can add rules and replace built-in ones. It cannot switch a rule off, and your own `rules_file` comes first.
+- Each rule is tried on ordinary texts before it is used, and one that begins to hit regular users [loses its power to refuse](architecture.md), like any other.
+- If a file is wrong, the last good one stays in force. The Rules page shows the reason.
+
+To publish one, for your own installations or for others:
+
+```sh
+tameng channel-key channel.key                                        # once; prints the public key
+TAMENG_CHANNEL_KEY=$(cat channel.key) tameng sign-rules rules.json > signed.json
+```
+
+[`channel.yml`](../.github/workflows/channel.yml) does the same for [`channel/rules.json`](../channel/rules.json) in this repository. It is empty and not published yet: that needs a key of the maintainer.

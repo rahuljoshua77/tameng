@@ -28,6 +28,10 @@ type judgement struct {
 	elsewhere bool // a page of another site made the browser send the request
 }
 
+// strictly is what a fragment of an attack counts in app.strict_paths: enough to
+// refuse the request, not enough to block the visitor.
+const strictly = .8
+
 // judge gathers evidence. A bug in a detector must not take the site down, so a
 // panic is caught, counted and the request is let through.
 func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt bool) (j judgement) {
@@ -61,6 +65,19 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 	}
 	if st.disputed != "" {
 		sigs = append(sigs, core.Signal{Rule: "header.disputed", Method: "path-variant", Family: core.FamProtocol, Confidence: .8, Where: "header:X-Original-URI", Evidence: core.Evidence("a second address for the same request: " + st.disputed)})
+	}
+
+	if st.robot {
+		sigs = append(sigs, core.Signal{Rule: "tool.steered", Method: "scanner-tooling", Family: core.FamProtocol, Confidence: .6, Where: "actor", Evidence: "the browser says that a program steers it"})
+	}
+	if below(r, opt.StrictPaths) {
+		sigs = append(sigs, opt.Except(q.Path, inspect.Fragments(q))...)
+		for i := range sigs {
+			// Rules that the operator has set to record only stay that way.
+			if s := &sigs[i]; s.Family == core.FamSignature && s.Confidence >= decide.ObserveAt && s.Confidence < strictly && !strings.HasPrefix(s.Rule, "known.") {
+				s.Confidence = strictly
+			}
+		}
 	}
 
 	v = &behaviour.Visit{Client: st.who.Client, Address: st.who.Address, Session: st.who.Session, Token: st.token, Req: q, Staff: exempt, Account: g.subject(r, st.set.sessions), Print: st.print, Net: st.net}
@@ -198,6 +215,9 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	}
 	doubted := j.decision.Action == decide.Deny || j.decision.Action == decide.Block
 	out := behaviour.Outcome{Status: st.status, Score: j.decision.Fresh, Denied: refused, Excused: doubted && j.decision.Excused, Location: st.location, HTML: st.html, Declined: st.declined}
+	if st.own {
+		out.Status = 0
+	}
 	// Being too fast is no attack. The limit of a rule refuses the request, and
 	// nothing of it is held against the visitor, unless the rule itself blocks.
 	hasty := j.decision.Action == decide.Deny && tooMany(j.signals) > 0

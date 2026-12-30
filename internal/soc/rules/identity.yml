@@ -1,0 +1,119 @@
+title: Logging in Azure was switched off
+id: azure-logging-impaired
+description: The settings that send the logs of Azure elsewhere, or the alerts, were deleted. What is not logged cannot be investigated.
+tags: [attack.defense_impairment, attack.t1685.002]
+falsepositives: [Infrastructure that is being torn down]
+level: high
+logsource: {product: azure, service: activity}
+detection:
+  selection:
+    azure.operation|contains: [diagnosticSettings/delete, activityLogAlerts/delete, eventhubs/authorizationRules/delete, networkWatchers/flowLogs/delete]
+  ok: {event.outcome: success}
+  condition: selection and ok
+tameng:
+  confidence: 0.65
+  entity: [user.name, azure.operation]
+  response: [Ask who did it., If nobody planned it, put it back and take the account its rights.]
+  tests:
+    - name: deleted
+      fires: true
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/RESOURCEGROUPS/RG/PROVIDERS/X/Y","operationName":"MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/DELETE","category":"Administrative","resultType":"Success","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+    - name: written
+      fires: false
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/RESOURCEGROUPS/RG/PROVIDERS/X/Y","operationName":"MICROSOFT.INSIGHTS/DIAGNOSTICSETTINGS/WRITE","category":"Administrative","resultType":"Success","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+---
+title: Rights given in Azure
+id: azure-role-assigned
+description: Somebody was given a role in Azure, or took the rights of a global administrator over all subscriptions.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.003]
+falsepositives: [Administration, Infrastructure as code]
+level: medium
+logsource: {product: azure, service: activity}
+detection:
+  selection:
+    azure.operation|contains: [roleAssignments/write, elevateAccess/action]
+  ok: {event.outcome: success}
+  condition: selection and ok
+tameng:
+  confidence: 0.45
+  entity: [user.name, azure.operation]
+  response: [Ask who approved it., If nobody did, take it back and look at what the account has done.]
+  tests:
+    - name: a role
+      fires: true
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/RESOURCEGROUPS/RG/PROVIDERS/X/Y","operationName":"MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE","category":"Administrative","resultType":"Success","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+    - name: refused
+      fires: false
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/RESOURCEGROUPS/RG/PROVIDERS/X/Y","operationName":"MICROSOFT.AUTHORIZATION/ROLEASSIGNMENTS/WRITE","category":"Administrative","resultType":"Failure","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+---
+title: Keys of a resource read in Azure
+id: base-azure-keys
+name: azure_keys_read
+level: informational
+logsource: {product: azure, service: activity}
+detection:
+  selection: {azure.operation|contains: [listKeys/action, listCredentials/action, listAccountSas/action, publishxml/action]}
+  condition: selection
+---
+title: Keys of many resources are read in Azure
+id: azure-key-harvest
+description: One account read the keys of five or more different resources within ten minutes. The keys go on working after the account is locked.
+tags: [attack.credential_access, attack.t1555.006]
+falsepositives: [A tool that inventories the subscription]
+level: high
+correlation:
+  type: value_count
+  rules: azure_keys_read
+  group-by: [user.name]
+  timespan: 10m
+  condition: {field: azure.resource, gte: 5}
+tameng:
+  confidence: 0.6
+  response: [Ask the person., 'If it was not them, change the keys of these resources, not only the password.']
+  tests:
+    - name: six accounts
+      fires: true
+      repeat: 6
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/STORAGE/s{n}","operationName":"MICROSOFT.STORAGE/STORAGEACCOUNTS/LISTKEYS/ACTION","category":"Administrative","resultType":"Success","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+    - name: one account
+      fires: false
+      repeat: 6
+      lines:
+        - '{"time":"2026-12-01T08:00:00Z","resourceId":"/SUBSCRIPTIONS/0/STORAGE/s1","operationName":"MICROSOFT.STORAGE/STORAGEACCOUNTS/LISTKEYS/ACTION","category":"Administrative","resultType":"Success","callerIpAddress":"203.0.113.9","identity":{"claims":{"http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn":"alice@example.com"}}}'
+---
+title: Second factor or rights changed in the login service
+id: identity-weakened
+description: In Okta or Google Workspace, a second factor was removed, a policy was switched off, or somebody became administrator.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.003]
+falsepositives: [Support that helps somebody with a new telephone, administration]
+level: high
+detection:
+  okta:
+    okta.event: [user.mfa.factor.deactivate, user.mfa.factor.reset_all, policy.lifecycle.deactivate, policy.rule.deactivate, user.account.privilege.grant, group.privilege.grant]
+  workspace:
+    google_workspace.event: [ASSIGN_ROLE, UNENROLL_USER_FROM_STRONG_AUTH, ALLOW_STRONG_AUTHENTICATION, 2sv_disable]
+  ok: {event.outcome: success}
+  condition: ok and (okta or workspace)
+tameng:
+  confidence: 0.5
+  entity: [user.name, user.target.name]
+  response: [Ask the person whose account was changed, not by e-mail., If it was not planned, undo it and end the sessions of both accounts.]
+  tests:
+    - name: Okta
+      fires: true
+      lines:
+        - '{"eventType":"user.mfa.factor.reset_all","published":"2026-12-01T08:00:00Z","outcome":{"result":"SUCCESS"},"actor":{"alternateId":"alice@example.com"},"client":{"ipAddress":"203.0.113.9","userAgent":{"rawUserAgent":"x"}},"target":[{"alternateId":"bob@example.com"}]}'
+    - name: Workspace
+      fires: true
+      lines:
+        - '{"kind":"admin#reports#activity","id":{"time":"2026-12-01T08:00:00Z","applicationName":"admin"},"actor":{"email":"alice@example.com"},"ipAddress":"203.0.113.9","events":[{"name":"ASSIGN_ROLE","type":"x","parameters":[]}]}'
+    - name: a login
+      fires: false
+      lines:
+        - '{"eventType":"user.session.start","published":"2026-12-01T08:00:00Z","outcome":{"result":"SUCCESS"},"actor":{"alternateId":"alice@example.com"},"client":{"ipAddress":"203.0.113.9","userAgent":{"rawUserAgent":"x"}},"target":[{"alternateId":"bob@example.com"}]}'
+        - '{"kind":"admin#reports#activity","id":{"time":"2026-12-01T08:00:00Z","applicationName":"login"},"actor":{"email":"alice@example.com"},"ipAddress":"203.0.113.9","events":[{"name":"login_success","type":"x","parameters":[]}]}'

@@ -24,10 +24,12 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/config"
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/decide"
+	"github.com/rahuljoshua77/tameng/internal/edge"
 	"github.com/rahuljoshua77/tameng/internal/heal"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
 	"github.com/rahuljoshua77/tameng/internal/logs"
+	"github.com/rahuljoshua77/tameng/internal/remote"
 )
 
 // settings can change while running.
@@ -45,6 +47,8 @@ type settings struct {
 	traps    map[string]bool // paths that only somebody who took the site apart knows
 	capture  capture
 	maze     config.Maze
+	waiting  config.WaitingRoom
+	signIn   config.SignIn
 	clientIP string // header in which the proxy in front names the visitor, "" for X-Forwarded-For
 }
 
@@ -53,7 +57,7 @@ type Counters struct {
 	Requests, Allowed, Observed, Slowed, Denied, Blocked, Withheld, Decoys, Failures, Upstream5xx atomic.Int64
 	Challenged, Solved, Witnessed                                                                 atomic.Int64
 	Sessions, Identified, Logins                                                                  atomic.Int64 // for the setup page
-	Trapped, Mazed                                                                                atomic.Int64 // visitors caught in the maze, and the pages that they were given
+	Trapped, Mazed, Waited                                                                        atomic.Int64 // visitors caught in the maze, and the pages that they were given
 }
 
 // Seen is a judged request in readable form, for the Tameng server.
@@ -92,10 +96,13 @@ type Guard struct {
 	unlisted atomic.Pointer[string]
 	known    atomic.Pointer[inspect.RuleSet]
 	maze     mazeState
+	waiting  waitingRoom
+	checking chan struct{}    // passwords that are compared right now
 	rates    *inspect.Limiter // counts for the rules that have a limit
 	suspects atomic.Pointer[netSet]
 	feedMu   sync.Mutex
 	feeds    feeds
+	fetcher  *remote.Fetcher
 	started  time.Time
 	exports  exports
 	Logs     *logs.Reader // what other programs write, nil for nothing
@@ -148,7 +155,7 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 	if err != nil {
 		return nil, err
 	}
-	g := &Guard{priv: priv, brain: b, log: log, now: now, rates: inspect.NewLimiter(now), started: now(), Idle: defaultIdle,
+	g := &Guard{priv: priv, brain: b, log: log, now: now, rates: inspect.NewLimiter(now), checking: make(chan struct{}, 2), started: now(), Idle: defaultIdle,
 		Upstream: heal.NewBreaker(now, 5, 5*time.Second, 15*time.Second, 30*time.Second)}
 	g.sleep = func(ctx context.Context, d time.Duration) {
 		t := time.NewTimer(d)
@@ -183,6 +190,10 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 			}
 			believable(r.Out.Header, st, r.In.Host, scheme(r.In, st.peerTrusted))
 			dropAliases(r.Out.Header)
+			r.Out.Header.Del(UserHeader)
+			if st.user != "" {
+				r.Out.Header.Set(UserHeader, st.user)
+			}
 			r.Out.Trailer = nil // read after the decision, and hardly any application expects them
 			r.Out.Header.Set("X-Forwarded-For", st.ip)
 			r.Out.Header.Set("X-Forwarded-Host", r.In.Host)
@@ -253,7 +264,7 @@ func believable(h http.Header, st *state, host, scheme string) {
 
 // ours are headers that an application believes because the gateway sets them.
 var ours = func() map[string]bool {
-	m := map[string]bool{"X-Forwarded-Host": true, "X-Request-Id": true, AccountHeader: true,
+	m := map[string]bool{"X-Forwarded-Host": true, "X-Request-Id": true, AccountHeader: true, UserHeader: true,
 		"Content-Type": true, "Content-Length": true, "Transfer-Encoding": true, "Host": true}
 	for _, h := range inspect.StripFromUntrusted() {
 		m[h] = true
@@ -276,7 +287,7 @@ func dropAliases(h http.Header) {
 
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
-	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze, clientIP: cfg.ClientIPHeader}
+	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze, clientIP: cfg.ClientIPHeader, waiting: cfg.WaitingRoom, signIn: cfg.SignIn}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -294,8 +305,11 @@ func (g *Guard) Apply(cfg config.Config) error {
 		}
 		s.allow = append(s.allow, x)
 	}
-	if err := g.follow(cfg.RulesFile, cfg.SuspectLists); err != nil {
+	if err := g.follow(cfg); err != nil {
 		return err
+	}
+	if g.exports.edge == nil {
+		g.exports.edge = edge.New(cfg.Connectors)
 	}
 	g.exports.use(cfg.Blocklists)
 	g.set.Store(s)
@@ -330,6 +344,11 @@ type state struct {
 	answer      []byte // the beginning of an answer that was held back for inspection
 	login       bool   // an attempt to log in, wherever it happened
 	passed      bool   // the browser has solved a puzzle
+	robot       bool   // the browser says that a program steers it
+	place       string // in the waiting room
+	user        string // who has signed in at the gateway
+	known       string // the same, or who had until the time was over
+	own         bool   // the gateway answered, and nobody knows what the application would have said
 	crawler     int8   // 1: really a search engine, -1: only pretends to be one
 	exempt      bool   // from a network that the operator allowed
 	hearsay     bool   // the sender may be forged
@@ -383,7 +402,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.mazeServe(w, r, st, h, n)
 		return
 	}
-	if g.stopped(w, r, st) {
+	if g.stopped(w, r, st) || g.waits(w, r, st) || g.signs(w, r, st) {
 		return
 	}
 
@@ -437,6 +456,10 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d := j.decision
 	refuse := false
 	if g.challenge(w, r, st, j) {
+		g.finish(st, j, false)
+		return
+	}
+	if !(s.enforce && (d.Action == decide.Deny || d.Action == decide.Block)) && g.asksToSignIn(w, r, st) {
 		g.finish(st, j, false)
 		return
 	}

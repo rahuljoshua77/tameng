@@ -111,7 +111,7 @@ tameng protect -enforce http://127.0.0.1:3000   # refuses attacks
 | [Autonomous attackers](docs/autonomous-attackers.md) | How far programs get that plan with a language model, and what you can do |
 | [Deployment](docs/deployment.md) and [configuration](docs/configuration.md) | Docker, Kubernetes, systemd, every setting |
 | [Logs and firewalls](docs/logs.md) | Protect a single machine without a server |
-| [Next to other gateways](docs/comparison.md) | What ModSecurity, Coraza, SafeLine and CrowdSec do better |
+| [Waiting room and sign-in](docs/doors.md) | When too many come at once, and a second door for administrators |
 
 ### AI panel
 
@@ -167,8 +167,8 @@ All of these are the author's own measurements, not an independent test.
 ## Work in progress
 
 - **One server.** No cluster and no automatic takeover. While the server is down, agents and gateways keep their events, but nothing is detected.
-- **It reads sensors, it does not replace them.** No packet inspection, no kernel sensor, no malware scanner, no scan for vulnerable packages. Suricata, Zeek, Falco, Sysmon and auditd fit in.
-- **Cloud** means AWS CloudTrail. Azure and Google Cloud can be delivered as JSON, but have no rules.
+- **It reads sensors, it does not replace them.** No packet inspection, no kernel sensor, no malware scanner. Suricata, Zeek, Falco, Sysmon and auditd fit in.
+- **Cloud** means the audit logs of AWS, Google Cloud, Azure, GitHub, Okta and Google Workspace. Only their documented formats were tried, not live accounts.
 - **No single sign-on** (OIDC, SAML, LDAP), no e-mail, no division by department.
 - Searching for a text reads the events one after the other.
 - The gateway does not replace protection against network floods, does not read WebSocket messages, and refuses bodies compressed with Brotli or Zstandard. [All of its limits](docs/architecture.md#what-it-cannot-do).

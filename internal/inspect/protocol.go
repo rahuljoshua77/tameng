@@ -27,6 +27,7 @@ type Options struct {
 	Exceptions      []Exception `json:"exceptions"`
 	ProxyHeaders    []string    `json:"proxy_headers"`   // headers such as X-Original-URL that the proxy in front really sets
 	AnonymousPaths  []string    `json:"anonymous_paths"` // addresses that answer without a login on purpose, and everything below them
+	StrictPaths     []string    `json:"strict_paths"`    // here even a fragment of an attack is refused, and more harmless texts with it
 	TrustedPeer     bool        `json:"-"`               // the TCP peer is one of our own proxies
 }
 
