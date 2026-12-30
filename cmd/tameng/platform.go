@@ -50,6 +50,7 @@ const agentUsage = `tameng agent: watches this machine and reports to the server
   tameng agent audit [-vulnerabilities URL]  look once at how this machine is set up,
                                              without a server; with https://api.osv.dev
                                              also at holes in installed packages
+  tameng agent scan [-rules FILES] PATH...   look once for malware, without a server
 `
 
 const rulesUsage = `tameng rules: work with detection rules in the Sigma format.
@@ -182,6 +183,8 @@ func runAgent(args []string) error {
 	case "run", "join", "check":
 	case "scan":
 		return scan(fs.Args(), *rules)
+	case agent.GatekeeperCommand: // the agent starts it for malware.prevent
+		return agent.Gatekeeper(os.Stdin, os.Stdout)
 	case "audit":
 		return audit(*root, *osv)
 	case "help", "-h", "--help":

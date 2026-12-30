@@ -84,6 +84,7 @@ func TestAStrangerCannotLockAnAccount(t *testing.T) {
 func TestTheSecondFactorOpensACrowdedName(t *testing.T) {
 	x := proxied(t)
 	admin := x.admin()
+	freshCode()
 	var out struct{ Secret string }
 	admin.must("POST", "/me/totp", nil, &out)
 	code := func(off int64) string {
@@ -109,6 +110,9 @@ func TestTheSecondFactorOpensACrowdedName(t *testing.T) {
 }
 
 func TestAnswersDoNotTellWhichNamesExist(t *testing.T) {
+	if testing.Short() { // make race: there it takes minutes, in which the limits give way again
+		t.Skip("needs passwords to be checked fast")
+	}
 	x := proxied(t)
 	x.admin()
 	see := func(name, net string) (out []string) {
