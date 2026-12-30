@@ -100,7 +100,9 @@ func (t *Tracker) After(v *Visit, route string, o Outcome) (e Effect) {
 		}
 		t.learnPath(v.Req.Path)
 		if a.risk < .3 {
-			t.route(route).learn(v.Client, v.Address, v.Req.Fields)
+			seen := t.route(route)
+			seen.learn(v.Client, v.Address, v.Req.Fields)
+			seen.learnBody(bodyKind(v.Req))
 			for _, rec := range v.records {
 				t.learnOwner(a, rec, v)
 			}

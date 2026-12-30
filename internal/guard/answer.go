@@ -9,10 +9,12 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/rahuljoshua77/tameng/internal/core"
+	"github.com/rahuljoshua77/tameng/internal/decide"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 )
 
@@ -235,10 +237,32 @@ func message(code int) string {
 		return "This request could not be processed. If you think this is a mistake, contact support and mention the code below."
 	case http.StatusRequestEntityTooLarge:
 		return "The data is too large."
+	case http.StatusTooManyRequests:
+		return "Too many requests. Please wait a moment and try again."
 	case http.StatusBadRequest, http.StatusRequestTimeout:
 		return "The request could not be read."
 	}
 	return "The service is temporarily unavailable. Please try again shortly."
+}
+
+// refusalCode is 429 with a Retry-After when the visitor was refused only for
+// sending too many requests, and 403 for any other reason.
+func refusalCode(h http.Header, sigs []core.Signal) int {
+	retry := 0
+	for _, s := range sigs {
+		switch {
+		case s.Confidence < decide.ObserveAt:
+		case s.Retry > 0:
+			retry = max(retry, s.Retry)
+		case s.Rule != "rate.burst":
+			return http.StatusForbidden
+		}
+	}
+	if retry == 0 {
+		return http.StatusForbidden
+	}
+	h.Set("Retry-After", strconv.Itoa(retry))
+	return http.StatusTooManyRequests
 }
 
 // dropCookies asks the browser to forget the cookies that caused a refusal.

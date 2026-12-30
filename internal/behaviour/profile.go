@@ -3,6 +3,7 @@
 package behaviour
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -87,6 +88,7 @@ type routeStat struct {
 	shelves map[string]*shelf // by the field that names the record, "" for the path
 	known   int               // answers to visitors whose account the application named
 	nobody  int               // answers to visitors without a login
+	bodies  map[string]int    // clean requests by kind of body: json, xml, form...
 }
 
 // A shelf holds what is known about the records that one part of a request
@@ -422,6 +424,87 @@ func (r *routeStat) learn(actor, network string, fields []inspect.Field) {
 					p.negative.add(network, 3)
 				}
 			}
+		}
+	}
+}
+
+// bodyKind says what a request carries in its body, or "" for a request that
+// has no body or does not say what it is.
+func bodyKind(q *inspect.Request) string {
+	switch q.Method {
+	case "GET", "HEAD", "OPTIONS", "TRACE":
+		return ""
+	}
+	ct, _, _ := strings.Cut(strings.ToLower(q.Header.Get("Content-Type")), ";")
+	switch ct = strings.TrimSpace(ct); {
+	case ct == "":
+		return ""
+	case ct == "application/json" || ct == "text/json" || strings.HasSuffix(ct, "+json"):
+		return "json"
+	case strings.Contains(ct, "xml"):
+		return "xml"
+	case ct == "application/x-www-form-urlencoded":
+		return "form"
+	case strings.HasPrefix(ct, "multipart/"):
+		return "multipart"
+	case strings.HasPrefix(ct, "text/"):
+		return "text"
+	}
+	return "other"
+}
+
+func (r *routeStat) learnBody(kind string) {
+	if kind == "" || len(r.bodies) >= 8 && r.bodies[kind] == 0 {
+		return
+	}
+	if r.bodies == nil {
+		r.bodies = map[string]int{}
+	}
+	r.bodies[kind]++
+}
+
+// oddBody reports a kind of body that this route practically never gets, and the
+// one it always gets. Browsers and apps do not change the type of a body. A tool
+// that wants to get past a filter written for JSON, or to reach an XML parser
+// that the application keeps for something else, does.
+func (r *routeStat) oddBody(kind string) (usual string, odd bool) {
+	total, top := 0, 0
+	for k, n := range r.bodies {
+		total += n
+		if n > top {
+			usual, top = k, n
+		}
+	}
+	return usual, total >= 30 && top*100 >= total*95 && usual != kind && r.bodies[kind]*100 <= total
+}
+
+// shapeSignals notices a request that is built differently from all the others
+// of its route. Alone it only says that something is new, so the confidence is
+// low: it makes other evidence weigh more.
+func (t *Tracker) shapeSignals(r *routeStat, v *Visit, route string, add func(core.Signal)) {
+	if kind := bodyKind(v.Req); kind != "" && r.mature() {
+		if usual, odd := r.oddBody(kind); odd {
+			conf, method := .4, "evasion"
+			if kind == "xml" {
+				conf, method = .5, "xxe"
+			}
+			add(bsig("profile.content-type", method, core.FamProfile, conf, "header:Content-Type", fmt.Sprintf("%s body, always %s before", kind, usual)))
+		}
+	}
+	// A path that has only ever been used with another method. The request is
+	// new, so the route of its own is not known: look at its neighbours.
+	m := v.Req.Method
+	if m != "POST" && m != "PUT" && m != "PATCH" && m != "DELETE" {
+		return
+	}
+	if own := t.routes[route]; own != nil && own.n >= 2 {
+		return
+	}
+	path, _ := strings.CutPrefix(route, m+" ")
+	for _, o := range [...]string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
+		if s := t.routes[o+" "+path]; o != m && s != nil && s.mature() {
+			add(bsig("profile.method-swap", "bfla", core.FamProfile, .4, "method", fmt.Sprintf("%s here, only %s before", m, o)))
+			return
 		}
 	}
 }

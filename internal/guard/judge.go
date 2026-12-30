@@ -47,7 +47,12 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 	q := inspect.Read(r, body, truncated, opt)
 	defer q.Done()
 	st.path = q.Path
-	sigs := opt.Except(q.Path, slices.Concat(inspect.Signatures(q), inspect.Protocol(q, opt), g.known.Load().Attacks(q)))
+	// Nobody is counted against a limit who is let in by the operator, or whose address may be forged.
+	client, address := st.who.Client, st.who.Address
+	if exempt || st.hearsay {
+		client, address = "", ""
+	}
+	sigs := opt.Except(q.Path, slices.Concat(inspect.Signatures(q), inspect.Protocol(q, opt), g.known.Load().AttacksBy(q, g.rates, client, address)))
 	if s, decoy, ok := g.canaryUsed(q, r); ok {
 		sigs, st.decoy = append(sigs, s), decoy
 	}

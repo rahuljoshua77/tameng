@@ -52,6 +52,7 @@ Tameng reads the file again within five seconds of a change. If the new version 
 | `when` | 1 to 8 conditions. All of them must hold |
 | `confidence` | 0.35 to 0.97. Below 0.6 the request is only recorded, from 0.75 it is refused, and from 0.9 the visitor is blocked as well. Default: 0.85 |
 | `method` | A method from the [attack map](attack-map.md). It decides the severity and the advice. Default: `nday` |
+| `limit` | Turns the rule into a rate limit, see [below](#limit-the-rate-of-an-endpoint). The rule then speaks only when the visitor sends more matching requests than this allows |
 | `off` | `true` switches off the built-in rule with this `id`. Leave out everything else |
 
 ## Conditions
@@ -69,6 +70,40 @@ Tameng reads the file again within five seconds of a change. If the new version 
 - To replace a built-in rule, write one with the same `id`.
 
 Start a new rule with a confidence of 0.4 and look at what it records. Raise it when only attacks appear.
+
+## Limit the rate of an endpoint
+
+The general limit (`rps` and `burst` in the [configuration](configuration.md)) is the same for every path and only slows a visitor down. For one endpoint that is too little: a login or a code by SMS should allow a few requests a minute, a page of search results many. Add `limit` to a rule and it counts the requests it describes:
+
+```json
+[
+  {
+    "id": "login-rate",
+    "title": "Login: more than 10 attempts a minute",
+    "when": [{"in": "path", "match": "^/api/login"}, {"in": "method", "match": "^post$"}],
+    "limit": {"max": 10, "per": "1m"}
+  },
+  {
+    "id": "sms-code",
+    "title": "Codes by SMS: 5 an hour for one address",
+    "when": [{"in": "path", "match": "^/api/otp/send"}],
+    "limit": {"max": 5, "per": "1h", "by": "address"},
+    "confidence": 0.92
+  }
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `max` | Matching requests that are allowed within the window, 1 to 1,000,000 |
+| `per` | The window, from `1s` to `24h` |
+| `by` | `client` (default): an address with one browser or program. `address`: all clients of one address, which also stops somebody who changes the browser with every request. Use it for endpoints that people do not share, because an office or a mobile carrier is one address |
+
+- The count slides: ten requests at the end of one minute and ten at the start of the next are twenty within seconds, and count as such. Requests that are refused count as well, so whoever keeps on sending stays out until they stop.
+- `confidence` says what follows, as for every rule. The default, 0.85, refuses the request with **429 Too Many Requests** and a `Retry-After` header; the visitor is not blocked and may come back at once when the window allows it. Below 0.75 the request is only slowed down or recorded, from 0.9 the visitor is blocked as well. The method is `rate-burst` unless you name another.
+- A limit counts each endpoint on its own. A rule that fits many paths counts them together; write one rule for each endpoint that needs its own limit.
+- Networks in `allow_networks` are not counted. The counts live in memory: a restart clears them, and reading a changed rule file does not.
+- The [platform](platform/rules.md) can count per endpoint as well, over the log of the web server: a correlation of type `event_count` with `group-by: [source.ip, url.path]`.
 
 ## Suspicious addresses
 

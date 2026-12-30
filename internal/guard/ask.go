@@ -71,7 +71,7 @@ func (g *Guard) Ask() http.Handler {
 		}
 		w.Header().Set("X-Tameng-Ref", st.ref)
 		if refuse {
-			st.status = http.StatusForbidden
+			st.status = refusalCode(w.Header(), j.signals)
 			g.page(w, in, st.status, st.ref)
 		} else {
 			w.WriteHeader(http.StatusOK)
