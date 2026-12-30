@@ -85,6 +85,9 @@ Without files the server makes a certificate at the first start and prints its f
 | `integrity.every_seconds` | `60` | | |
 | `integrity.root` | none | | In a container: where the files of the machine are mounted, such as `/host` |
 | `processes`, `connections` | `true` | | Look at new processes, and at listening ports and connections |
+| `setup` | `true` | | Check every six hours how the machine is set up: accounts, SSH, rights of files, kernel, open services. Each check is reported once, and again when it changes. `tameng agent audit` shows it at once, without a server |
+| `packages.watch` | `true` | | Report packages that are installed, updated or removed |
+| `packages.vulnerabilities` | none | | The address of a service with the API of OSV, such as `https://api.osv.dev`. Once a day the agent asks it for holes that an update closes. **The names and versions of your packages are sent there** |
 | `docker_socket` | `/var/run/docker.sock` | | Empty means not watched. Access to this socket is as good as root |
 | `windows_channels` | on Windows: Security, System, Sysmon, PowerShell, Defender | | Event log channels |
 | `allow` | nothing | `TAMENG_AGENT_ALLOW` | What the server may ask for: `block_ip`, `kill_process`, `lock_user`, `isolate_host` |

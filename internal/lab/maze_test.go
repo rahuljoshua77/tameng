@@ -1,6 +1,7 @@
 package lab
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -130,5 +131,97 @@ func TestMazeCatchesOnlyWhoGivesItselfAway(t *testing.T) {
 	off, _ := start(false)
 	if code, _ := ask(off, "198.51.100.33", browser, decoy); code != http.StatusForbidden {
 		t.Errorf("without the maze: %d", code)
+	}
+}
+
+// Another site, or a link, can make the browser of a customer send anything. That
+// must never put the customer in the maze, and whatever the maze repeats must not
+// run on the address of the real site.
+func TestMazeCannotBeTurnedAgainstCustomers(t *testing.T) {
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.env" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = w.Write([]byte("real application"))
+	}))
+	defer up.Close()
+	clock := &Clock{t: time.Date(2026, 1, 5, 8, 0, 0, 0, time.UTC)}
+	cfg := config.Default()
+	cfg.Upstream, cfg.Mode, cfg.DecoyPaths, cfg.Maze.Enabled = up.URL, "enforce", []string{"/backup-2024-old"}, true
+	priv, _ := core.NewPrivacy([]byte("lab-only-secret-lab-only-secret-0000"))
+	track, _ := behaviour.New(cfg.Behaviour, clock.Now)
+	g, err := guard.New(cfg, priv, brain.New(brain.Config{}, clock.Now, track, nil, nil, heal.Benign()), nil, clock.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.NoSleep()
+	ask := func(ip, method, target, body string, h ...string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		r.RemoteAddr = ip + ":40000"
+		r.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Firefox/133.0")
+		r.Header.Set("Accept", "text/html")
+		for i := 0; i+1 < len(h); i += 2 {
+			r.Header.Set(h[i], h[i+1])
+		}
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, r)
+		return w
+	}
+	for i, h := range [][]string{
+		{"Sec-Fetch-Site", "cross-site", "Sec-Fetch-Mode", "no-cors"},
+		{"Sec-Fetch-Site", "none", "Sec-Fetch-Mode", "navigate"},
+		{"Cookie", "session=customer"},
+	} {
+		ip := "198.51.100." + strconv.Itoa(50+i)
+		for _, p := range []string{"/.env", "/backup-2024-old"} {
+			ask(ip, "GET", p, "", h...)
+		}
+		if w := ask(ip, "GET", "/", ""); w.Body.String() != "real application" {
+			t.Errorf("%v: a customer is in the maze", h)
+		}
+	}
+	if n := g.Count.Trapped.Load(); n != 0 {
+		t.Fatalf("%d customers were caught", n)
+	}
+
+	const bot = "198.51.100.60"
+	ask(bot, "GET", "/backup-2024-old", "")
+	w := ask(bot, "GET", "/search?q=%3Cscript%3Ealert(1)%3C/script%3E", "")
+	if csp := w.Header().Get("Content-Security-Policy"); !strings.Contains(w.Body.String(), "<script>") || !strings.Contains(csp, "sandbox") || strings.Contains(csp, "allow-scripts") {
+		t.Errorf("a page that repeats a script can run it: %q", csp)
+	}
+	// Somebody with a session who shares the address and the browser gets the real site.
+	if w := ask(bot, "GET", "/", "", "Cookie", "session=neighbour"); w.Body.String() != "real application" {
+		t.Error("a customer who looks like the attacker is in the maze")
+	}
+	if w := ask(bot, "GET", "/", "", "Authorization", "Bearer aaa.bbb.ccc"); w.Body.String() != "real application" {
+		t.Error("a customer with a token who looks like the attacker is in the maze")
+	}
+	// Its own token, also with changed claims, keeps the attacker inside.
+	var in struct{ Token string }
+	_ = json.Unmarshal(ask(bot, "POST", "/api/v3/auth/login", `{"username":"admin","password":"admin"}`).Body.Bytes(), &in)
+	parts := strings.Split(in.Token, ".")
+	if len(parts) != 3 {
+		t.Fatalf("no token from the login of the maze: %q", in.Token)
+	}
+	for _, token := range []string{in.Token, parts[0] + ".eyJzdWIiOiI3In0." + parts[2], "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0."} {
+		if w := ask(bot, "GET", "/admin/users", "", "Authorization", "Bearer "+token); w.Code != http.StatusOK || w.Body.String() == "real application" {
+			t.Errorf("the attacker got out with %s: %d", token, w.Code)
+		}
+	}
+	// The attacker decides what is written, so what is remembered has an end.
+	for i := range 300 {
+		ask(bot, "PUT", "/api/v3/users/"+strconv.Itoa(1+i%40), `{"k`+strconv.Itoa(i)+`":"`+strings.Repeat("A", 90)+`","long`+strconv.Itoa(i)+`":"`+strings.Repeat("B", 5000)+`"}`)
+	}
+	if n := ask(bot, "GET", "/api/v3/users/1", "").Body.Len(); n > 6000 {
+		t.Errorf("one record grew to %d bytes", n)
+	}
+	// One address with a new name each time does not fill the maze.
+	for i := range 80 {
+		ask("198.51.100.61", "GET", "/backup-2024-old", "", "User-Agent", "agent-"+strconv.Itoa(i))
+	}
+	if n := g.Count.Trapped.Load(); n > 1+50 {
+		t.Errorf("%d visitors from one address", n-1)
 	}
 }

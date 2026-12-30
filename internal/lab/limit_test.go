@@ -59,6 +59,17 @@ func TestRateLimitOfOneEndpoint(t *testing.T) {
 	if w := ask(other, "/api/login"); w.Code != http.StatusOK {
 		t.Errorf("another visitor: %d", w.Code)
 	}
+	// Whoever keeps on asking stays out, but is no attacker: neither the visitor nor
+	// the others behind the same address are blocked for it.
+	for range 60 {
+		if w := ask(me, "/api/login"); w.Code != http.StatusTooManyRequests {
+			t.Fatalf("an impatient visitor: %d", w.Code)
+		}
+		clock.Advance(time.Second)
+	}
+	if w := ask(me, "/api/profile"); w.Code != http.StatusOK {
+		t.Errorf("an impatient visitor is blocked everywhere: %d", w.Code)
+	}
 	clock.Advance(3 * time.Minute)
 	if w := ask(me, "/api/login"); w.Code != http.StatusOK {
 		t.Errorf("after the window: %d", w.Code)

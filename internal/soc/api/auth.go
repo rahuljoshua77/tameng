@@ -2,13 +2,10 @@ package api
 
 import (
 	"crypto/hmac"
-	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha1"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
-	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -18,11 +15,11 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/soc/event"
 	"github.com/rahuljoshua77/tameng/internal/soc/store"
 )
@@ -30,41 +27,17 @@ import (
 const (
 	sessionLife = 12 * time.Hour
 	sessionIdle = 2 * time.Hour
-	iterations  = 600_000 // what OWASP recommends for PBKDF2 with SHA-256
 	minPassword = 12
 )
 
 // HashPassword prepares a password for the database.
-func HashPassword(password string) (string, error) {
-	salt := make([]byte, 16)
-	if _, err := rand.Read(salt); err != nil {
-		return "", err
-	}
-	return hashWith(password, salt, iterations)
-}
+func HashPassword(password string) (string, error) { return core.HashPassword(password) }
 
 func hashWith(password string, salt []byte, n int) (string, error) {
-	k, err := pbkdf2.Key(sha256.New, password, salt, n, 32)
-	if err != nil {
-		return "", err
-	}
-	e := base64.RawStdEncoding
-	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", n, e.EncodeToString(salt), e.EncodeToString(k)), nil
+	return core.HashPasswordWith(password, salt, n)
 }
 
-func checkPassword(stored, password string) bool {
-	p := strings.Split(stored, "$")
-	if len(p) != 4 || p[0] != "pbkdf2-sha256" {
-		return false
-	}
-	n, err := strconv.Atoi(p[1])
-	salt, err2 := base64.RawStdEncoding.DecodeString(p[2])
-	if err != nil || err2 != nil || n < 1 || n > 10_000_000 {
-		return false
-	}
-	have, err := hashWith(password, salt, n)
-	return err == nil && subtle.ConstantTimeCompare([]byte(have), []byte(stored)) == 1
-}
+func checkPassword(stored, password string) bool { return core.CheckPassword(stored, password) }
 
 // GoodPassword says what is wrong with a new password. Length counts for more
 // than the kinds of characters.

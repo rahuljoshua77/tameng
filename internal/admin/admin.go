@@ -472,7 +472,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 		name string
 		v    int64
 	}{{"requests", c.Requests.Load()}, {"allowed", c.Allowed.Load()}, {"observed", c.Observed.Load()}, {"slowed", c.Slowed.Load()}, {"denied", c.Denied.Load()},
-		{"blocked", c.Blocked.Load()}, {"responses_withheld", c.Withheld.Load()}, {"decoys_served", c.Decoys.Load()}, {"maze_visitors", c.Trapped.Load()}, {"maze_pages", c.Mazed.Load()}, {"log_events", c.Witnessed.Load()}, {"challenges", c.Challenged.Load()}, {"inspection_failures", c.Failures.Load()},
+		{"blocked", c.Blocked.Load()}, {"responses_withheld", c.Withheld.Load()}, {"decoys_served", c.Decoys.Load()}, {"maze_visitors", c.Trapped.Load()}, {"maze_pages", c.Mazed.Load()}, {"waiting_room_pages", c.Waited.Load()}, {"log_events", c.Witnessed.Load()}, {"challenges", c.Challenged.Load()}, {"inspection_failures", c.Failures.Load()},
 		{"upstream_5xx", c.Upstream5xx.Load()}, {"journal_dropped", s.Log.Dropped.Load()}} {
 		fmt.Fprintf(w, "# TYPE tameng_%s_total counter\ntameng_%s_total %d\n", m.name, m.name, m.v)
 	}

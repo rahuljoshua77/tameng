@@ -40,6 +40,7 @@ var (
 	split = flag.Bool("new-visitor", false, "after a refusal the next request comes from somebody else, so that only causes count and not their consequences")
 	rules = flag.Bool("rules", false, "list the rules behind the refusals")
 	level = flag.Int("level", 4, "for tests: the highest paranoia level of the rules whose tests are used")
+	hard  = flag.Bool("strict", false, "for tests: with app.strict_paths for the whole site")
 	show  = flag.Bool("show", false, "for tests: list every test with the wrong outcome")
 )
 

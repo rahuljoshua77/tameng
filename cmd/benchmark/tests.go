@@ -119,6 +119,9 @@ func replay(t test) (stopped, seen bool, why string) {
 	}
 	cfg := config.Default()
 	cfg.Upstream, cfg.Mode, cfg.App.OwnHosts = "http://site.invalid", "enforce", []string{"www.example.com", "localhost"}
+	if *hard {
+		cfg.App.StrictPaths = []string{"/"}
+	}
 	if err := g.Guard.Apply(cfg); err != nil {
 		panic(err)
 	}

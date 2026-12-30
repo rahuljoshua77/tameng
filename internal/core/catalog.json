@@ -232,6 +232,27 @@
   "status": "covered"
  },
  {
+  "id": "session-theft",
+  "name": "Use of a stolen session",
+  "stage": "exploit",
+  "severity": 8,
+  "attack": [
+   "T1539",
+   "T1550.004"
+  ],
+  "cwe": [
+   "CWE-613",
+   "CWE-384"
+  ],
+  "wstg": [
+   "WSTG-SESS-09"
+  ],
+  "attacker": "Copies the session cookie or token of somebody, from malware on their machine, a script on a page or a log, and is logged in without a password or a second factor.",
+  "defence": "Records when a session is used by another browser in another network while its own browser is still active. It is not refused for that alone.",
+  "fix": "HttpOnly cookies, short sessions, tokens that are bound to the device, and a new login before anything important.",
+  "status": "covered"
+ },
+ {
   "id": "oauth-redirect",
   "name": "redirect_uri manipulation",
   "stage": "exploit",
@@ -675,7 +696,7 @@
   "wstg": [
    "WSTG-APIT-06"
   ],
-  "attacker": "Rotates X-Forwarded-For to pass a limiter, or sends X-Original-URL to pass an ACL.",
+  "attacker": "Rotates X-Forwarded-For to pass a limiter, sends X-Original-URL to pass an ACL, or says who it is with X-Forwarded-User.",
   "defence": "Removes these headers when the peer is not trusted, and counts how often they change.",
   "fix": "Trust headers from your own proxy only.",
   "status": "covered"

@@ -35,7 +35,8 @@ type Known struct {
 type Limit struct {
 	Max int    `json:"max"`          // matching requests that are allowed within the window
 	Per string `json:"per"`          // the window, from "1s" to "24h"
-	By  string `json:"by,omitempty"` // who is counted: "client" (default) or "address"
+	By  string `json:"by,omitempty"` // who is counted: "client" (default), "address" or "value"
+	Of  string `json:"of,omitempty"` // with "value": the field whose values are counted, whoever sends them
 
 	window time.Duration
 }
@@ -95,6 +96,9 @@ func (k *Known) compile() error {
 	if k.Limit != nil {
 		if err := k.Limit.compile(); err != nil {
 			return bad("limit: %v", err)
+		}
+		if k.Limit.By == "value" && k.Confidence >= .9 {
+			return bad(`a limit by "value" cannot block: it would hit whoever comes next, and that may be the owner of the value. Use a confidence below 0.9`)
 		}
 	}
 	if strings.TrimSpace(k.Title) == "" {
@@ -334,12 +338,19 @@ func (s *RuleSet) AttacksBy(q *Request, l *Limiter, client, address string) []co
 	if l == nil || client == "" {
 		return s.attacks(q, nil)
 	}
-	return s.attacks(q, func(k *Known) (int, time.Duration, bool) {
-		who := client
-		if k.Limit.By == "address" {
-			who = address
+	return s.attacks(q, func(k *Known) (n int, wait time.Duration, over bool) {
+		switch k.Limit.By {
+		case "address":
+			return l.Hit(k.ID, address, k.Limit)
+		case "value":
+			for _, v := range k.Limit.values(q) {
+				if m, w, o := l.Hit(k.ID, l.hash(v), k.Limit); m >= n {
+					n, wait, over = m, max(wait, w), over || o
+				}
+			}
+			return n, wait, over
 		}
-		return l.Hit(k.ID, who, k.Limit)
+		return l.Hit(k.ID, client, k.Limit)
 	})
 }
 

@@ -97,24 +97,70 @@ The general limit (`rps` and `burst` in the [configuration](configuration.md)) i
 |---|---|
 | `max` | Matching requests that are allowed within the window, 1 to 1,000,000 |
 | `per` | The window, from `1s` to `24h` |
-| `by` | `client` (default): an address with one browser or program. `address`: all clients of one address, which also stops somebody who changes the browser with every request. Use it for endpoints that people do not share, because an office or a mobile carrier is one address |
+| `by` | `client` (default): an address with one browser or program. `address`: all clients of one address, which also stops somebody who changes the browser with every request. Use it for endpoints that people do not share, because an office or a mobile carrier is one address. `value`: one value of the field that `of` names, whoever sends it |
+| `of` | With `value`: the name of the field, such as `phone`, or `.phone` at any depth |
 
+- **Codes by SMS and passwords need `value`.** An attacker with a thousand addresses stays below every limit for one of them, but there is only one telephone that they flood and one account that they guess:
+
+  ```json
+  { "id": "otp-target", "title": "Codes for one telephone: 5 an hour",
+    "when": [{"in": "path", "match": "^/api/otp/send"}],
+    "limit": {"max": 5, "per": "1h", "by": "value", "of": "phone"} }
+  ```
+
+  Spellings of one telephone number count as one, with or without a country code, spaces and dashes, and so do `name+1@` and `name+2@`. The values are kept in memory as hashes only. The owner of the number has to wait as well, so choose a limit that a person does not reach, and such a rule cannot block.
 - The count slides: ten requests at the end of one minute and ten at the start of the next are twenty within seconds, and count as such. Requests that are refused count as well, so whoever keeps on sending stays out until they stop.
-- `confidence` says what follows, as for every rule. The default, 0.85, refuses the request with **429 Too Many Requests** and a `Retry-After` header; the visitor is not blocked and may come back at once when the window allows it. Below 0.75 the request is only slowed down or recorded, from 0.9 the visitor is blocked as well. The method is `rate-burst` unless you name another.
+- `confidence` says what follows, as for every rule. The default, 0.85, refuses the request with **429 Too Many Requests** and a `Retry-After` header. The visitor is not blocked, however often they try, and may come back when the window allows it. Below 0.75 the request is only slowed down or recorded, from 0.9 the visitor is blocked as well. The method is `rate-burst` unless you name another.
 - A limit counts each endpoint on its own. A rule that fits many paths counts them together; write one rule for each endpoint that needs its own limit.
 - Networks in `allow_networks` are not counted. The counts live in memory: a restart clears them, and reading a changed rule file does not.
 - The [platform](platform/rules.md) can count per endpoint as well, over the log of the web server: a correlation of type `event_count` with `group-by: [source.ip, url.path]`.
 
 ## Suspicious addresses
 
-`suspect_lists` names files with addresses that others have reported:
+`suspect_lists` names files, or addresses on the web, with addresses that others have reported:
 
 ```json
-{ "suspect_lists": ["/var/lib/tameng/blocklist.txt"] }
+{ "suspect_lists": ["/var/lib/tameng/blocklist.txt", "https://www.spamhaus.org/drop/drop.txt"] }
 ```
 
-One address or network per line. Plain lists, Spamhaus DROP and the CSV export of CrowdSec all work. Tameng downloads nothing itself, so fetch the lists with a timer of your own, and check the licence of each list first.
+One address or network per line. Plain lists, Spamhaus DROP and the CSV export of CrowdSec all work. An address on the web is fetched every six hours. Nothing is sent there but the request itself. The last good copy is kept in `data_dir/remote`, so an outage or a page of errors changes nothing. Check the licence of each list first.
 
 **A listed address is never blocked for being listed.** It makes other evidence weigh more, and a page opened from it first shows a puzzle that a browser solves by itself. Set `challenge` to `"off"` if you do not want that. Visitors whom Tameng already knows as regular users are not affected. Mobile carriers and companies put thousands of people behind one address, and lists are often out of date by the time you read them.
 
 If a list becomes unreadable or suddenly empty, the entries already known stay in use.
+
+### CrowdSec
+
+[CrowdSec](https://www.crowdsec.net) collects reports of attackers from many thousands of installations, and has parsers for hundreds of programs. If it runs on your side, Tameng uses what it knows:
+
+```sh
+sudo cscli bouncers add tameng        # prints a key, for TAMENG_CROWDSEC_BOUNCER_KEY
+```
+
+```json
+{ "crowdsec": { "url": "http://127.0.0.1:8080" } }
+```
+
+Its decisions, those of the community included, are read every five minutes and treated like any other list: as a hint, never as a reason to block. Tried with CrowdSec from its own container image.
+
+## Rules between two versions
+
+A hole is published on Tuesday, and the next version of Tameng comes in three weeks. A rule channel closes the gap: somebody publishes a file with rules, and every gateway that names it has them within an hour.
+
+```json
+{ "rule_channels": [{ "url": "https://example.com/tameng/rules.json", "key": "+ZIcvX...TxQ=" }] }
+```
+
+- The file is **signed**. Whoever can change it but does not have the private key can neither add nor remove a rule, nor bring back an older issue.
+- It can add rules and replace built-in ones. It cannot switch a rule off, and your own `rules_file` comes first.
+- Each rule is tried on ordinary texts before it is used, and one that begins to hit regular users [loses its power to refuse](architecture.md), like any other.
+- If a file is wrong, the last good one stays in force. The Rules page shows the reason.
+
+To publish one, for your own installations or for others:
+
+```sh
+tameng channel-key channel.key                                        # once; prints the public key
+TAMENG_CHANNEL_KEY=$(cat channel.key) tameng sign-rules rules.json > signed.json
+```
+
+[`channel.yml`](../.github/workflows/channel.yml) does the same for [`channel/rules.json`](../channel/rules.json) in this repository. It is empty and not published yet: that needs a key of the maintainer.

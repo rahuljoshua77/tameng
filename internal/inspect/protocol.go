@@ -27,6 +27,7 @@ type Options struct {
 	Exceptions      []Exception `json:"exceptions"`
 	ProxyHeaders    []string    `json:"proxy_headers"`   // headers such as X-Original-URL that the proxy in front really sets
 	AnonymousPaths  []string    `json:"anonymous_paths"` // addresses that answer without a login on purpose, and everything below them
+	StrictPaths     []string    `json:"strict_paths"`    // here even a fragment of an attack is refused, and more harmless texts with it
 	TrustedPeer     bool        `json:"-"`               // the TCP peer is one of our own proxies
 }
 
@@ -195,11 +196,40 @@ var (
 		"Cf-Connecting-Ip", "X-Custom-Ip-Authorization", "X-Remote-Ip", "X-Remote-Addr", "X-Cluster-Client-Ip", "X-Forwarded-Prefix"}
 )
 
+// identityHeaders say who the visitor is, or that a proxy has checked it. A login
+// proxy, a service mesh or an API gateway sets them and the application believes
+// them, so whoever can send one is whoever they like. The names belong to such
+// products; a header that apps of their own send, such as X-User-Id, is not here.
+var identityHeaders = []string{
+	"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Name", "X-Remote-User", "X-Remote-Group", "X-Webauth-User",
+	"X-Forwarded-User", "X-Forwarded-Email", "X-Forwarded-Groups", "X-Forwarded-Preferred-Username", "X-Forwarded-Access-Token",
+	"X-Auth-Request-User", "X-Auth-Request-Email", "X-Auth-Request-Groups", "X-Auth-Request-Preferred-Username", "X-Auth-Request-Access-Token",
+	"X-Goog-Authenticated-User-Email", "X-Goog-Authenticated-User-Id", "Cf-Access-Authenticated-User-Email",
+	"X-Amzn-Oidc-Identity", "X-Amzn-Oidc-Data", "X-Amzn-Oidc-Accesstoken", "X-Ms-Client-Principal", "X-Ms-Client-Principal-Name", "X-Ms-Client-Principal-Id",
+	"X-Authentik-Username", "X-Authentik-Email", "X-Authentik-Groups",
+	"X-Consumer-Id", "X-Consumer-Username", "X-Consumer-Custom-Id", "X-Credential-Identifier", "X-Authenticated-Userid",
+	"X-Ssl-Client-Verify", "X-Ssl-Client-Dn", "X-Ssl-Client-S-Dn", "X-Ssl-Client-Cert", "Ssl-Client-Verify", "Ssl-Client-Subject-Dn", "Ssl-Client-Cert",
+	"X-Client-Verify", "X-Client-Dn", "X-Client-Cert", "X-Forwarded-Client-Cert",
+}
+
+// meshHeaders do the same for the place that a request comes from.
+var meshHeaders = []string{"X-Envoy-External-Address", "X-Envoy-Internal", "X-Envoy-Original-Path"}
+
+// Identity returns the first header that names an identity, or "".
+func Identity(h http.Header) string {
+	for _, name := range identityHeaders {
+		if h.Get(name) != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // StripFromUntrusted lists headers the gateway removes unless a trusted proxy
 // sent them.
 func StripFromUntrusted() []string {
 	// Next.js believes the last one to come from itself (CVE-2025-29927).
-	return append([]string{"X-Forwarded-For", "X-Forwarded-Proto", "X-Middleware-Subrequest"}, proxyOnly...)
+	return append([]string{"X-Forwarded-For", "X-Forwarded-Proto", "X-Middleware-Subrequest"}, slices.Concat(proxyOnly, identityHeaders, meshHeaders)...)
 }
 
 var (
@@ -263,6 +293,11 @@ func headerSignals(q *Request, opt Options) []core.Signal {
 		out = append(out, sig("tool.no-useragent", "scanner-tooling", core.FamProtocol, .12, "header:User-Agent", "no User-Agent"))
 	}
 	if !opt.TrustedPeer {
+		if h := Identity(q.Header); h != "" {
+			// Not enough to refuse: it may be a login proxy of the operator that is
+			// missing in trusted_proxies. The application does not get it.
+			out = append(out, sig("header.identity", "xff-spoof", core.FamProtocol, .55, "header:"+h, "says who the visitor is, as only a login proxy may"))
+		}
 		for _, h := range proxyOnly {
 			v := q.Header.Get(h)
 			if v == "" {

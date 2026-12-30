@@ -33,6 +33,13 @@ func gcpAudit(in *Input) (*event.Event, bool, error) {
 	if log := o.str("logName"); log != "" {
 		e.Set("gcp.log", log[strings.LastIndexAny(log, "/F")+1:]) // cloudaudit.googleapis.com%2Factivity -> activity
 	}
+	// Workspace sends its logins the same way.
+	if e.Get("serviceName") == "login.googleapis.com" {
+		switch m := e.Action[strings.LastIndexByte(e.Action, '.')+1:]; m {
+		case "loginSuccess", "loginFailure":
+			signedIn(e, m == "loginSuccess", "")
+		}
+	}
 	if p, ok := o.at("protoPayload.request").(map[string]any); ok {
 		flatten(e, "request", p, 80)
 	}

@@ -15,7 +15,9 @@ Only a visitor that no customer resembles, and only in `enforce` mode:
 - it opened an address from `decoy_paths`, or used a decoy credential (see [Hide a decoy](autonomous-attackers.md#what-you-can-do))
 - or it was refused for the way of a program: scanning, guessing paths or parameters, probing with payloads, asking for secret files or the API documentation, scraping
 
-Never in the maze: visitors that Tameng knows as regular users, networks in `allow_networks`, search engines that are verified, and assessments that identify themselves with a User-Agent from `maze.spare_agents` (default `ARTEX-Assessment/`, the label that ARTEX sends when an engagement asks for one). They are treated as before.
+Others can make the browser of a customer send a request, with a page of their own or with a link. So a request that comes from another site never counts, and one that opens an address counts only for what takes many requests, such as guessing paths.
+
+Never in the maze: anybody who sends a session cookie or a token that the maze has not handed out, addresses that several regular users share, visitors that Tameng knows as regular users, networks in `allow_networks`, search engines that are verified, and assessments that identify themselves with a User-Agent from `maze.spare_agents` (default `ARTEX-Assessment/`, the label that ARTEX sends when an engagement asks for one). They are treated as before.
 
 A visitor leaves when it has been quiet for `maze.hold_minutes`. Nobody is blocked for it: the incident says what gave the visitor away and that it was kept.
 
@@ -45,7 +47,9 @@ Nothing in the maze comes from a person. Addresses end in `example.com`, telepho
 
 - No request of a visitor in the maze reaches your application.
 - Pages are small and cheap to make. The pause before each page (`maze.delay_ms`) and the waits of time-based holes are held by at most 256 requests at the same time; beyond that the pause is skipped, so the maze cannot be used to starve the gateway.
-- At most 10,000 visitors are held. When it is full, new ones are refused as before.
+- At most 10,000 visitors are held, 50 of them from one address. When it is full, new ones are refused as before.
+- What a visitor changes is remembered within limits: 16 records of 16 short fields for each visitor, 20,000 records for all.
+- Every page carries a `Content-Security-Policy` with `sandbox`. The maze repeats scripts on the address of your real site, and this keeps them from running if a customer ever ends up there. An attacker that confirms cross-site scripting in a real browser will see that nothing runs.
 - Counters: `maze_visitors` and `maze_pages` at `/metrics`.
 
 ## Before you turn it on

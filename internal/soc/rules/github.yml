@@ -1,0 +1,111 @@
+title: Protection of a repository was switched off
+id: github-protection-off
+description: The rules for a branch, the search for secrets or the second factor for everybody were switched off. It opens the way for a change that nobody reviews.
+tags: [attack.defense_impairment, attack.t1685]
+falsepositives: [Administration]
+level: high
+logsource: {product: github, service: audit}
+detection:
+  selection:
+    event.action: [protected_branch.destroy, repository_ruleset.destroy, repository_vulnerability_alerts.disable, repository_secret_scanning.disable, repository_secret_scanning_push_protection.disable, org.disable_two_factor_requirement, org.disable_saml, protected_branch.policy_override]
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [github.org, github.repo, user.name]
+  response: [Ask who did it and why., Look at what was pushed since, and switch it on again.]
+  tests:
+    - name: a branch
+      fires: true
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"protected_branch.destroy","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app"}'
+    - name: a new rule
+      fires: false
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"protected_branch.create","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app"}'
+---
+title: Repository became public
+id: github-repo-public
+description: A repository that was private can now be read by everybody, with its whole history.
+tags: [attack.exfiltration, attack.t1567.001]
+falsepositives: [A project that is published on purpose]
+level: high
+logsource: {product: github, service: audit}
+detection:
+  selection:
+    event.action: [repo.access, repo.create]
+    github.visibility: public
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [github.repo]
+  response: [Ask who published it., If nobody meant to, make it private and treat every secret in its history as known.]
+  tests:
+    - name: public
+      fires: true
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"repo.access","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app","visibility":"public"}'
+    - name: private
+      fires: false
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"repo.access","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app","visibility":"private"}'
+---
+title: New way into the repositories
+id: github-new-access
+description: A key, a token, an app or a machine that runs workflows was added. Each of them gives access that outlives the login of whoever added it.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.001]
+falsepositives: [Administration]
+level: medium
+logsource: {product: github, service: audit}
+detection:
+  selection:
+    event.action: [public_key.create, deploy_key.create, personal_access_token.access_granted, integration_installation.create, oauth_authorization.create, repo.register_self_hosted_runner, org.register_self_hosted_runner, enterprise.register_self_hosted_runner, hook.create]
+  condition: selection
+tameng:
+  confidence: 0.45
+  entity: [github.org, user.name, event.action]
+  response: [Ask the person whether they did it., If not, remove it and end all their sessions.]
+  tests:
+    - name: a runner
+      fires: true
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"org.register_self_hosted_runner","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2"}'
+    - name: a pull request
+      fires: false
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"pull_request.create","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app"}'
+---
+title: Repository downloaded from GitHub
+id: base-github-clone
+name: github_clone
+level: informational
+logsource: {product: github, service: audit}
+detection:
+  selection: {event.action: [git.clone, git.fetch, repo.download_zip]}
+  condition: selection
+---
+title: Many repositories are downloaded
+id: github-mass-clone
+description: One account downloaded twenty or more different repositories within ten minutes. That is what somebody does with a stolen token.
+tags: [attack.collection, attack.t1213.003]
+falsepositives: [A new machine of a developer, a backup]
+level: high
+correlation:
+  type: value_count
+  rules: github_clone
+  group-by: [user.name]
+  timespan: 10m
+  condition: {field: github.repo, gte: 20}
+tameng:
+  confidence: 0.65
+  response: [Ask the person., If it was not them, withdraw their tokens and keys, and change every secret in these repositories.]
+  tests:
+    - name: twenty five
+      fires: true
+      repeat: 25
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"git.clone","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/r{n}"}'
+    - name: one of them
+      fires: false
+      repeat: 25
+      lines:
+        - '{"@timestamp":1798099200000,"_document_id":"x","action":"git.clone","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app"}'

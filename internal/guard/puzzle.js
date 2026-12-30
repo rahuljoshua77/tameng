@@ -34,6 +34,12 @@
     }
     return S[0];
   };
+  // A browser says so itself when a program steers it. That is easy to hide, and
+  // most programs do not take the trouble.
+  if (navigator.webdriver) {
+    document.cookie = "tameng_pass=robot; path=/; max-age=600; samesite=lax";
+    return say("This page does not open in an automated browser.");
+  }
   let n = 0;
   const work = () => {
     for (const end = performance.now() + 40; performance.now() < end;) {

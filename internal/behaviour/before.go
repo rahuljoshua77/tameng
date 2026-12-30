@@ -107,8 +107,20 @@ func (t *Tracker) Before(v *Visit) Pre {
 	p := Pre{Route: route, Trusted: a.trusted(now), Types: map[string]string{}}
 	p.Risk = a.risk * decay(now.Sub(a.last), riskHalf)
 	add := func(s core.Signal) { p.Signals = append(p.Signals, s) }
+	session := v.Session
 	if t.share(v, now) {
 		v.Session = ""
+	}
+	if session != "" {
+		if a.carries == nil {
+			a.carries = set{}
+		}
+		a.carries.add(session, carrier)
+	}
+	if v.moved && v.Session != "" && !v.Staff && len(a.carries) < carrier && (!v.Token || v.Account != "") {
+		// Recorded, and hardly more: some people do use one login in two places, and
+		// a customer would be the one who is refused.
+		add(bsig("session.moved", "session-theft", core.FamBehaviour, .4, "session", "used by another browser in another network while the first one is still active"))
 	}
 
 	// Rate: a token bucket that only slows down. Pictures and scripts cost little,

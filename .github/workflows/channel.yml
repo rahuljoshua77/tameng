@@ -1,0 +1,42 @@
+# Publishes channel/rules.json, signed, whenever it changes on main. Gateways that
+# name it in rule_channels have the new rules within an hour, without a new version.
+#
+# Once: tameng channel-key channel.key, then put the content of channel.key into the
+# secret TAMENG_CHANNEL_KEY and the public key into docs/rules.md.
+name: Rule channel
+
+on:
+  push:
+    branches: [main]
+    paths: [channel/rules.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: channel
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: make build && ./bin/tameng check-rules channel/rules.json
+      - env:
+          TAMENG_CHANNEL_KEY: ${{ secrets.TAMENG_CHANNEL_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$TAMENG_CHANNEL_KEY" ]; then echo "::notice::The secret TAMENG_CHANNEL_KEY is not set, so nothing is published."; exit 0; fi
+          ./bin/tameng sign-rules channel/rules.json > rules.json
+          gh release view channel --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create channel --repo "$GITHUB_REPOSITORY" --prerelease --title "Rule channel" --notes "Signed rules between two versions, see docs/rules.md. Not a version of Tameng."
+          gh release upload channel rules.json --clobber --repo "$GITHUB_REPOSITORY"

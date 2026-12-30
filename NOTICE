@@ -11,12 +11,3 @@ permission of The MITRE Corporation.
 The program contains the libraries modernc.org/sqlite (BSD-3-Clause) and
 go.yaml.in/yaml/v3 (MIT and Apache-2.0) with those that they need. All licence
 texts are in cmd/tameng/licenses.txt and printed by "tameng licenses".
-
-The platform was designed with the public documentation of Wazuh, CrowdSec,
-Falco, Suricata, Zeek, osquery and Sigma. No code or rule of them was copied.
-Samples of Loghub were used to test the decoders and are not part of this
-repository.
-
-The regression tests of the OWASP Core Rule Set (Apache-2.0) and the exploit
-requests of the CrowdSec hub (MIT) were used to measure Tameng and to find its
-gaps. No rule or test file of those projects is part of this repository.

@@ -46,9 +46,14 @@ There are three ways to configure Tameng, and they can be combined:
 | `verify_crawlers` | `true` | Ask the name server whether a visitor who claims to be Googlebot, Bingbot, Applebot, YandexBot, Baiduspider, PetalBot or Amazonbot is genuine. Genuine ones may follow dead links, false ones are refused. Without an answer nothing changes |
 | `logs.files` | none | [Logs to follow](logs.md); `journald` stands for the system log |
 | `logs.syslog` | none | UDP address that takes system log messages, for example `127.0.0.1:5514`; loopback or private only |
-| `blocklists` | none | `{"file", "format"}`; [files with the blocked addresses](logs.md#hand-the-blocks-to-a-firewall) for a firewall. Formats: `plain`, `nginx`, `nftables`, `json` |
+| `blocklists` | none | `{"file", "format"}`; [files with the blocked addresses](logs.md#hand-the-blocks-to-a-firewall) for a firewall. Formats: `plain`, `nginx`, `apache`, `haproxy`, `ipset`, `nftables`, `json` |
+| `connectors` | none | [Services in front](logs.md#hand-the-blocks-to-a-cdn-or-cloud) that refuse the blocked addresses: `cloudflare`, `aws-waf`. Needs a restart |
 | `rules_file` | none | [Your own rules](rules.md) for known vulnerabilities and anything else you want to refuse or record |
-| `suspect_lists` | none | Files with [suspicious addresses](rules.md#suspicious-addresses). They raise suspicion and never block on their own |
+| `suspect_lists` | none | Files or `https` addresses with [suspicious addresses](rules.md#suspicious-addresses). They raise suspicion and never block on their own |
+| `crowdsec.url` | none | The local API of [CrowdSec](rules.md#crowdsec), such as `http://127.0.0.1:8080`. Its decisions count as suspicious addresses. Needs a restart |
+| `rule_channels` | none | `{"url", "key"}`; [signed rules](rules.md#rules-between-two-versions) that are fetched every hour. Needs a restart |
+| `waiting_room` | off | [Lets only so many visitors in at once](doors.md#waiting-room). Needs a restart |
+| `sign_in` | off | [A name and a password before a part of the site](doors.md#sign-in). Needs a restart |
 | `peers.listen` | none | Address on which other instances reach this one, for example `10.0.0.1:9798` |
 | `peers.urls` | none | The other instances, for example `http://10.0.0.2:9798`. A name with several addresses means all of them. See [More than one instance](deployment.md#more-than-one-instance) |
 
@@ -64,6 +69,7 @@ Name `trusted_proxies` as narrowly as the proxy actually is, not a whole private
 | `webhook_hosts` | any public host | When set, URLs in requests must point to one of these |
 | `jwt_algorithms` | any except `none` | When set, tokens with another algorithm are refused. List `none` only if the application really uses unsigned tokens |
 | `graphql_max_depth`, `graphql_max_alias`, `graphql_max_batch` | `0` | `0` uses the built-in limits: 20 levels, 30 names for one field in a mutation and 150 in a query, 20 operations at once |
+| `strict_paths` | none | Parts of the site, and everything below them, where even a fragment of an attack is refused, such as a bare command or `' or 1`. Meant for pages of administrators and for APIs with fixed values, not for free text: [it refuses more harmless texts too](benchmark.md#tests-of-other-projects) |
 | `anonymous_paths` | none | Addresses that answer without a login on purpose, and everything below them. Tameng points out an address that names itself internal (`/internal/`, `/admin/`, `/debug/` and similar) when it answers a visitor who sent no credential at all; list here what is meant to be public |
 | `proxy_headers` | none | Headers that the proxy in front of Tameng really sets and the application reads, such as `X-Original-URL`. Without this Tameng removes them, because most proxies hand on what a visitor sends |
 | `exceptions` | none | Methods to keep quiet in one place, see below |
@@ -131,6 +137,9 @@ The address comes from `TAMENG_WEBHOOK_URL`. See [Webhook](integration.md#webhoo
 | `TAMENG_WEBHOOK_URL`, `TAMENG_WEBHOOK_SECRET` | Where to send incidents, and the key that signs them |
 | `TAMENG_LOG` | `json` for structured logs |
 | `OPENROUTER_API_KEY` | Turns the AI panel on. Never stored |
+| `TAMENG_CROWDSEC_BOUNCER_KEY` | Key of a bouncer, from `cscli bouncers add tameng` |
+| `TAMENG_CLOUDFLARE_TOKEN` | Token that may edit account filter lists, and nothing else |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | For `aws-waf`: an account that may only read and update the named IP sets |
 | `TAMENG_SECRET` | Key for pseudonyms and encryption, at least 32 characters. Generated when empty. **If you lose it, old evidence cannot be read** |
 | `TAMENG_ADMIN_TOKEN` | Dashboard token, at least 24 characters. Generated when empty |
 | `TAMENG_ADMIN_EXPOSE` | `yes` allows a non-loopback dashboard inside a container. Restrict the port yourself |
@@ -155,6 +164,9 @@ The address comes from `TAMENG_WEBHOOK_URL`. See [Webhook](integration.md#webhoo
 | `coverage` | Print the attack map as Markdown |
 | `decoy PLACE` | Make a credential that only a thief will use, to hide in an app or a script |
 | `pseudonym IP` | Find the pseudonym of an address during an investigation |
+| `readiness` | Say what enforce mode would have refused in the last days, and which of it looks like a mistake |
+| `hash-password` | Prepare a password for `sign_in` |
+| `channel-key FILE`, `sign-rules FILE` | Make the keys for a channel of rules, and sign its rules |
 | `journal FILE` | Read a log file with decrypted evidence |
 | `health` | Ask a running gateway whether it is ready; for container health checks |
 | `version` | Print the version |

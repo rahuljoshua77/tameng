@@ -42,7 +42,7 @@ func (g *Guard) openInternal(st *state, j judgement, refused bool) {
 	if st.status < 200 || st.status > 299 || q.Method == http.MethodOptions || q.Method == http.MethodHead {
 		return
 	}
-	if !reInternalPath.MatchString(q.Path) || reOpenByDesign.MatchString(q.Path) || carriesCredential(q.Header) || j.visit.Session != "" || j.visit.User != "" {
+	if !reInternalPath.MatchString(q.Path) || reOpenByDesign.MatchString(q.Path) || carriesCredential(q.Header) || j.visit.Session != "" || j.visit.User != "" || st.user != "" {
 		return
 	}
 	for _, p := range st.set.app.AnonymousPaths {

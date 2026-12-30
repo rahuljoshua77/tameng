@@ -82,7 +82,7 @@ func cell(s string) string {
 
 // section names the groups of rules whose prefix does not say enough.
 var section = map[string]string{
-	"aws": "Cloud (AWS)", "gcp": "Cloud (Google Cloud)", "ssh": "Logins", "login": "Logins", "intel": "Threat intelligence",
+	"aws": "Cloud (AWS)", "gcp": "Cloud (Google Cloud)", "azure": "Cloud (Azure)", "github": "GitHub", "identity": "Login services", "host": "Setup of machines", "package": "Setup of machines", "ssh": "Logins", "login": "Logins", "intel": "Threat intelligence",
 	"docker": "Containers", "falco": "Containers", "privileged": "Any machine", "kubernetes": "Kubernetes",
 	"crypto": "Any machine", "chain": "Sequences over several sources", "health": "The platform itself",
 }

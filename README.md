@@ -94,7 +94,7 @@ The [catalogue](docs/platform/rule-catalogue.md) has all rules with their ATT&CK
 
 ## The gateway
 
-A reverse proxy for web applications that remembers. It inspects requests the way an application reads them, learns who owns which records, notices scans that take days, and corrects its own mistakes. 50 methods of autonomous penetration-testing agents are [catalogued](docs/attack-map.md). The [checklist of such an agent](docs/drill.md) and [ten attackers that adapt to every answer](docs/autonomous-attackers.md) run against it with every change.
+A reverse proxy for web applications that remembers. It inspects requests the way an application reads them, learns who owns which records, notices scans that take days, and corrects its own mistakes. 51 methods of autonomous penetration-testing agents are [catalogued](docs/attack-map.md). The [checklist of such an agent](docs/drill.md) and [ten attackers that adapt to every answer](docs/autonomous-attackers.md) run against it with every change.
 
 ```sh
 tameng protect http://127.0.0.1:3000            # only observes
@@ -111,7 +111,7 @@ tameng protect -enforce http://127.0.0.1:3000   # refuses attacks
 | [Autonomous attackers](docs/autonomous-attackers.md) | How far programs get that plan with a language model, and what you can do |
 | [Deployment](docs/deployment.md) and [configuration](docs/configuration.md) | Docker, Kubernetes, systemd, every setting |
 | [Logs and firewalls](docs/logs.md) | Protect a single machine without a server |
-| [Next to other gateways](docs/comparison.md) | What ModSecurity, Coraza, SafeLine and CrowdSec do better |
+| [Waiting room and sign-in](docs/doors.md) | When too many come at once, and a second door for administrators |
 
 ### AI panel
 
@@ -167,8 +167,8 @@ All of these are the author's own measurements, not an independent test.
 ## Work in progress
 
 - **One server.** No cluster and no automatic takeover. While the server is down, agents and gateways keep their events, but nothing is detected.
-- **It reads sensors, it does not replace them.** No packet inspection, no kernel sensor, no malware scanner, no scan for vulnerable packages. Suricata, Zeek, Falco, Sysmon and auditd fit in.
-- **Cloud** means AWS CloudTrail. Azure and Google Cloud can be delivered as JSON, but have no rules.
+- **It reads sensors, it does not replace them.** No packet inspection, no kernel sensor, no malware scanner. Suricata, Zeek, Falco, Sysmon and auditd fit in.
+- **Cloud** means the audit logs of AWS, Google Cloud, Azure, GitHub, Okta and Google Workspace. Only their documented formats were tried, not live accounts.
 - **No single sign-on** (OIDC, SAML, LDAP), no e-mail, no division by department.
 - Searching for a text reads the events one after the other.
 - The gateway does not replace protection against network floods, does not read WebSocket messages, and refuses bodies compressed with Brotli or Zstandard. [All of its limits](docs/architecture.md#what-it-cannot-do).
@@ -195,15 +195,11 @@ The platform stores real addresses and user names, because nobody could repair a
 | Gateway | |
 |---|---|
 | [Dashboard tour](docs/dashboard.md) | Every page, with pictures |
-| [Attack map](docs/attack-map.md) | 50 methods, their status and permanent fixes |
+| [Attack map](docs/attack-map.md) | 51 methods, their status and permanent fixes |
 | [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, suspicious addresses |
 | [Benchmark](docs/benchmark.md) | Detection and false alarms on public data |
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
-
-## Acknowledgements
-
-Tameng is an independent defence. The regression tests of the [OWASP Core Rule Set](https://github.com/coreruleset/coreruleset) and the exploit requests of the [CrowdSec hub](https://github.com/crowdsecurity/hub) showed where it had gaps; its rules were written independently. Built with the help of [Claude Code](https://claude.com/claude-code).
 
 ## License
 

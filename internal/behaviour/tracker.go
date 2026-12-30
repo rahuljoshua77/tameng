@@ -98,6 +98,7 @@ type actor struct {
 	scan, priv  cusum
 	login       cusum
 	seen        set
+	carries     set // sessions, up to a few
 	novel, hits int // pages that nobody knew and that were missing; pages that worked
 	xff, fps    set
 	claims      int // requests with an address of their own in X-Forwarded-For
@@ -214,6 +215,8 @@ type Visit struct {
 	Probes   []string // rules that the content of the request touched, strongest first
 	Oddities []string // the same for its structure, such as text that is encoded twice
 	Req      *inspect.Request
+	Token    bool     // the session stands in a header, where apps send one key for everybody
+	moved    bool     // the session belongs to another browser in another network
 	habit    bool     // touches only rules that this visitor touched before
 	records  []record // what the request opens
 }
@@ -374,6 +377,11 @@ type crowd struct {
 	nets         [crowdNets]uint32
 	nPrint, nNet uint8
 	before       bool // it was shared on the day before
+
+	home   uint32    // the browser that uses it...
+	steady int       // ...and for how many requests in a row
+	last   time.Time // when it did
+	thief  [2]uint32 // another browser in another network that began to use it meanwhile
 }
 
 const (
@@ -403,6 +411,7 @@ func (t *Tracker) share(v *Visit, now time.Time) bool {
 	if now.Sub(c.since) > 24*time.Hour {
 		*c = crowd{since: now, before: c.shared() && now.Sub(c.since) < 48*time.Hour}
 	}
+	v.moved = c.moves(v, now)
 	if n := c.nPrint; n < crowdPrints && !slices.Contains(c.prints[:n], v.Print) {
 		c.prints[n] = v.Print
 		c.nPrint++
@@ -412,6 +421,35 @@ func (t *Tracker) share(v *Visit, now time.Time) bool {
 		c.nNet++
 	}
 	return c.shared()
+}
+
+const (
+	steadyFrom = 10               // requests after which a session belongs to a browser
+	meanwhile  = 10 * time.Minute // in which that browser was still in use
+	carrier    = 5                // sessions that one client sends before it is taken for a server of the application
+)
+
+// moves reports whether a session is used by a new browser in a new network while
+// the browser that it belongs to is still in use. A phone that leaves the house
+// changes the network and keeps the browser, an update changes the browser and
+// keeps the network. Both at once, within minutes, is what a copied cookie looks
+// like.
+func (c *crowd) moves(v *Visit, now time.Time) bool {
+	switch {
+	case v.Print == c.home || c.home == 0:
+		c.home, c.last = v.Print, now
+		c.steady++
+		return false
+	case c.thief == [2]uint32{v.Print, v.Net}:
+		return true
+	case c.steady < steadyFrom:
+		c.home, c.steady, c.last = v.Print, 1, now
+		return false
+	case now.Sub(c.last) > meanwhile || slices.Contains(c.prints[:c.nPrint], v.Print) || slices.Contains(c.nets[:c.nNet], v.Net):
+		return false
+	}
+	c.thief = [2]uint32{v.Print, v.Net}
+	return true
 }
 
 // SharedSession reports whether many people send this session value.

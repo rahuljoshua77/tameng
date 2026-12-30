@@ -86,13 +86,18 @@
   },
   {
    "name": "Traefik",
-   "code": "http:\n  middlewares:\n    tameng:\n      forwardAuth:\n        address: \"http://{asks}\"\n  routers:\n    website:\n      middlewares: [tameng]  # and the rest as before",
+   "code": "http:\n  middlewares:\n    tameng:\n      forwardAuth:\n        address: \"http://{asks}\"\n        forwardBody: true          # Traefik 3.3 or newer; without it, bodies are not inspected\n        maxBodySize: 1048576       # larger requests are refused by Traefik\n  routers:\n    website:\n      middlewares: [tameng]  # and the rest as before",
    "note": "Needs \"auth_listen\" in the configuration of Tameng. If Tameng is down, Traefik refuses all requests."
   },
   {
    "name": "Caddy",
    "code": "www.example.com {\n    forward_auth {asks} {\n        uri /\n    }\n    reverse_proxy {upstream}\n}",
    "note": "Needs \"auth_listen\" in the configuration of Tameng. If Tameng is down, Caddy refuses all requests."
+  },
+  {
+   "name": "Envoy",
+   "code": "http_filters:\n- name: envoy.filters.http.ext_authz\n  typed_config:\n    \"@type\": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz\n    http_service:\n      server_uri: { uri: \"http://tameng\", cluster: tameng, timeout: 3s }\n      path_prefix: /envoy                      # exactly this\n    allowed_headers: { patterns: [{ safe_regex: { regex: \".*\" } }] }\n    with_request_body: { max_request_bytes: 262144, allow_partial_message: true }\n    failure_mode_allow: true                   # stay online without Tameng",
+   "note": "Needs \"auth_listen\" in the configuration of Tameng and a cluster tameng with that address."
   },
   {
    "name": "Only logs",

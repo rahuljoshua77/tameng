@@ -97,6 +97,7 @@ func (g *Guard) response(resp *http.Response) error {
 		st.took = time.Since(st.sent)
 	}
 	st.html = strings.HasPrefix(strings.ToLower(resp.Header.Get("Content-Type")), "text/html")
+	g.weakAnswer(resp, st)
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		if u, err := resp.Location(); err == nil {
 			st.location = u.RequestURI()
@@ -245,19 +246,25 @@ func message(code int) string {
 	return "The service is temporarily unavailable. Please try again shortly."
 }
 
-// refusalCode is 429 with a Retry-After when the visitor was refused only for
-// sending too many requests, and 403 for any other reason.
-func refusalCode(h http.Header, sigs []core.Signal) int {
-	retry := 0
+// tooMany returns the seconds to wait when nothing speaks against a request but
+// the limit of a rule, and 0 otherwise.
+func tooMany(sigs []core.Signal) (retry int) {
 	for _, s := range sigs {
 		switch {
 		case s.Confidence < decide.ObserveAt:
 		case s.Retry > 0:
 			retry = max(retry, s.Retry)
 		case s.Rule != "rate.burst":
-			return http.StatusForbidden
+			return 0
 		}
 	}
+	return retry
+}
+
+// refusalCode is 429 with a Retry-After when the visitor was refused only for
+// sending too many requests, and 403 for any other reason.
+func refusalCode(h http.Header, sigs []core.Signal) int {
+	retry := tooMany(sigs)
 	if retry == 0 {
 		return http.StatusForbidden
 	}

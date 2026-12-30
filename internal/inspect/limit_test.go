@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -87,15 +88,47 @@ func TestLimitIsSlidingNotFixed(t *testing.T) {
 
 func TestLimitIsChecked(t *testing.T) {
 	for name, bad := range map[string]string{
-		"no maximum":        `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"per":"1m"}}]`,
-		"no window":         `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3}}]`,
-		"a window of 0.1s":  `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"100ms"}}]`,
-		"a week":            `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"168h"}}]`,
-		"who is a stranger": `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"1m","by":"everybody"}}]`,
-		"off with a limit":  `[{"id":"CVE-2017-9841","off":true,"limit":{"max":3,"per":"1m"}}]`,
+		"no maximum":                `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"per":"1m"}}]`,
+		"no window":                 `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3}}]`,
+		"a window of 0.1s":          `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"100ms"}}]`,
+		"a week":                    `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"168h"}}]`,
+		"who is a stranger":         `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"1m","by":"everybody"}}]`,
+		"a value without its field": `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"1m","by":"value"}}]`,
+		"a field without value":     `[{"id":"abc","title":"x","when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"1m","of":"phone"}}]`,
+		"a value that blocks":       `[{"id":"abc","title":"x","confidence":0.95,"when":[{"in":"path","match":"^/login"}],"limit":{"max":3,"per":"1m","by":"value","of":"phone"}}]`,
+		"off with a limit":          `[{"id":"CVE-2017-9841","off":true,"limit":{"max":3,"per":"1m"}}]`,
 	} {
 		if _, err := ParseKnown([]byte(bad)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+// Invented visitors cannot make the limiter forget about the real ones.
+func TestLimitSurvivesAFlood(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	l := NewLimiter(func() time.Time { return now })
+	lim := &Limit{Max: 5, Per: "24h"}
+	if err := lim.compile(); err != nil {
+		t.Fatal(err)
+	}
+	for range 6 {
+		l.Hit("r", "early", lim)
+	}
+	for i := range limiterRoom + 50_000 {
+		l.Hit("r", "invented"+strconv.Itoa(i), lim)
+	}
+	if len(l.seen) > limiterRoom {
+		t.Errorf("%d entries", len(l.seen))
+	}
+	if _, _, over := l.Hit("r", "early", lim); !over {
+		t.Error("somebody over the limit was forgotten")
+	}
+	over := false
+	for range 6 {
+		_, _, over = l.Hit("r", "late", lim)
+	}
+	if !over {
+		t.Error("nobody new is counted once the limiter is full")
 	}
 }

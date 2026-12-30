@@ -1,0 +1,77 @@
+title: Protection of a machine was taken away
+id: host-weakened
+description: A setting that was safe before is not any more, for example the rights of a file, the login over SSH or a protection of the kernel. Intruders do this to stay, and administrators by mistake.
+tags: [attack.defense_impairment, attack.t1685]
+falsepositives: [A change that was planned]
+level: high
+logsource: {product: tameng, service: setup}
+detection:
+  selection:
+    event.action: check-failed
+    check.before: passed
+  small: {check.severity: low}
+  condition: selection and not small
+tameng:
+  confidence: 0.65
+  entity: [host.name, check.id]
+  response: [Look at who was logged in when it changed., The field check.fix says how to put it right.]
+  tests:
+    - {name: root may log in, fires: true, events: [{event.category: configuration, event.action: check-failed, check.id: ssh-root, check.severity: high, check.before: passed, host.name: app-1, log.product: tameng, log.service: setup}]}
+    - {name: it was never safe, fires: false, events: [{event.category: configuration, event.action: check-failed, check.id: ssh-root, check.severity: high, check.before: "", host.name: app-1, log.product: tameng, log.service: setup}]}
+    - {name: put right, fires: false, events: [{event.category: configuration, event.action: check-passed, check.id: ssh-root, check.severity: high, check.before: failed, host.name: app-1, log.product: tameng, log.service: setup}]}
+---
+title: Machine is open to everybody
+id: host-exposed
+description: Something is set up so that anybody who reaches the machine, or anybody on it, can take it over. An account without a password, a second root, readable password hashes, or Docker without a lock.
+tags: [attack.initial_access, attack.persistence, attack.t1078.003]
+falsepositives: [A test machine without anything on it]
+level: high
+logsource: {product: tameng, service: setup}
+detection:
+  selection: {event.action: check-failed, check.severity: critical}
+  condition: selection
+tameng:
+  confidence: 0.75
+  entity: [host.name, check.id]
+  response: [Close it now. The field check.fix says how., Then look for logins and programs that nobody knows.]
+  tests:
+    - {name: no password, fires: true, events: [{event.category: configuration, event.action: check-failed, check.id: account-no-password, check.severity: critical, check.before: "", host.name: app-1, log.product: tameng, log.service: setup}]}
+    - {name: a low one, fires: false, events: [{event.category: configuration, event.action: check-failed, check.id: ssh-tries, check.severity: low, check.before: "", host.name: app-1, log.product: tameng, log.service: setup}]}
+---
+title: Installed package has critical holes
+id: package-vulnerable
+description: A package on a machine has published holes of the highest severity, and an update closes them. This needs packages.vulnerabilities in the configuration of the agent.
+tags: [attack.initial_access, attack.t1190]
+falsepositives: [A package that is installed and not used, 'A distribution that has closed the hole in its own version, when the advisory does not know']
+level: medium
+logsource: {product: tameng, service: packages}
+detection:
+  selection: {event.action: package-vulnerable, vulnerability.severity: critical}
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [host.name, package.name]
+  response: [Install the version in package.fixed_version or a newer one., 'If the program is reachable from outside, look for traces of an attack first.']
+  tests:
+    - {name: critical, fires: true, events: [{event.category: configuration, event.action: package-vulnerable, package.name: openssl, vulnerability.severity: critical, host.name: app-1, log.product: tameng, log.service: packages}]}
+    - {name: medium, fires: false, events: [{event.category: configuration, event.action: package-vulnerable, package.name: openssl, vulnerability.severity: medium, host.name: app-1, log.product: tameng, log.service: packages}]}
+---
+title: Attack tool was installed as a package
+id: package-attack-tool
+description: A program for scanning, guessing passwords or tunnelling was installed from the packages of the distribution. On a server it has no business.
+tags: [attack.discovery, attack.t1046]
+falsepositives: [An administrator who looks for a fault, a machine for tests]
+level: medium
+logsource: {product: tameng, service: packages}
+detection:
+  selection:
+    event.action: package-installed
+    package.name: [nmap, masscan, zmap, hydra, john, hashcat, sqlmap, nikto, ncrack, medusa, proxychains, proxychains4, proxychains-ng, socat, chisel, tor, dsniff, ettercap-text-only, responder, xmrig]
+  condition: selection
+tameng:
+  confidence: 0.6
+  entity: [host.name, package.name]
+  response: [Ask who installed it., 'If nobody did, look at who was root at that moment.']
+  tests:
+    - {name: nmap, fires: true, events: [{event.category: configuration, event.action: package-installed, package.name: nmap, vulnerability.severity: "", host.name: app-1, log.product: tameng, log.service: packages}]}
+    - {name: vim, fires: false, events: [{event.category: configuration, event.action: package-installed, package.name: vim, vulnerability.severity: "", host.name: app-1, log.product: tameng, log.service: packages}]}
