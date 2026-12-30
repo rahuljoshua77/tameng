@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/netip"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -33,7 +34,7 @@ type Kind struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	About     string `json:"about"`
-	Target    string `json:"target"` // ip, network, user, session, host, process or text
+	Target    string `json:"target"` // ip, network, user, session, host, process, file or text
 	Where     string `json:"where"`  // list, agent or webhook
 	Undo      bool   `json:"undo"`
 	Automatic bool   `json:"automatic"` // may a policy do it without a person
@@ -48,6 +49,7 @@ var Kinds = []Kind{
 	{"lock_user", "Lock a user on a machine", "The agent locks the user of the operating system and ends its sessions.", "user", "agent", true, false},
 	{"kill_process", "Stop a process", "The agent stops a process, if number, program and start time still fit.", "process", "agent", false, false},
 	{"isolate_host", "Isolate a machine", "The agent allows connections to the Tameng server only.", "host", "agent", true, false},
+	{"quarantine_file", "Put a file into quarantine", "The agent moves a file away that it has found to be malicious, if its content is still the same.", "file", "agent", true, false},
 	{"webhook", "Call a webhook", "Sends the incident to a channel of the kind webhook, for anything else that should happen.", "text", "webhook", false, true},
 }
 
@@ -188,6 +190,8 @@ func (r *Refused) Error() string { return r.Reason }
 
 func refuse(f string, a ...any) error { return &Refused{fmt.Sprintf(f, a...)} }
 
+var fileTarget = regexp.MustCompile(`^[0-9a-f]{64} (?:/|[A-Za-z]:\\)[^\x00\r\n]+$`)
+
 // Clean brings a target into one form.
 func Clean(kind, target string) (string, error) {
 	k := KindByID(kind)
@@ -212,6 +216,11 @@ func Clean(kind, target string) (string, error) {
 			return "", refuse("a network of this size contains too many people; /16 and /32 are the largest that can be blocked")
 		}
 		return p.String(), nil
+	case "file":
+		if !fileTarget.MatchString(target) || len(target) > 2000 {
+			return "", refuse("the target is a checksum and the path of the file")
+		}
+		return target, nil
 	}
 	if target == "" || len(target) > 300 || strings.ContainsAny(target, "\x00\r\n") {
 		return "", refuse("the target is missing or not valid")

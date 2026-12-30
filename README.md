@@ -167,7 +167,7 @@ All of these are the author's own measurements, not an independent test.
 ## Work in progress
 
 - **One server.** No cluster and no automatic takeover. While the server is down, agents and gateways keep their events, but nothing is detected.
-- **It reads sensors, it does not replace them.** No packet inspection, no kernel sensor, no malware scanner. Suricata, Zeek, Falco, Sysmon and auditd fit in.
+- **It reads sensors, it does not replace them.** No packet inspection and no kernel sensor. Suricata, Zeek, Falco, Sysmon and auditd fit in.
 - **Cloud** means the audit logs of AWS, Google Cloud, Azure, GitHub, Okta and Google Workspace. Only their documented formats were tried, not live accounts.
 - **No single sign-on** (OIDC, SAML, LDAP), no e-mail, no division by department.
 - Searching for a text reads the events one after the other.
@@ -188,7 +188,7 @@ The platform stores real addresses and user names, because nobody could repair a
 | [Configuration](docs/platform/configuration.md) and [deployment](docs/platform/deployment.md) | Every setting; systemd, Docker, Kubernetes, sizing |
 | [Operations](docs/platform/operations.md) and [security](docs/platform/security.md) | Backup, upgrades, troubleshooting; roles, hardening, personal data |
 | [Rules](docs/platform/rules.md) and [catalogue](docs/platform/rule-catalogue.md) | Writing and tuning; what is built in |
-| [Threat intelligence](docs/platform/threat-intelligence.md) and [response](docs/platform/response.md) | Feeds and their weight; measures, policies, limits |
+| [Threat intelligence](docs/platform/threat-intelligence.md), [malware](docs/platform/malware.md) and [response](docs/platform/response.md) | Feeds and their weight; files and programs; measures, policies, limits |
 | [API](docs/platform/api.md) | All routes |
 | [Performance](docs/platform/performance.md) and [status](docs/platform/status.md) | What was measured; what is verified and what is not |
 

@@ -15,6 +15,7 @@ What happens after an attack was found. The order is always the same: a rule rai
 | Lock a user on a machine (`lock_user`) | The agent locks the user of the operating system and ends its sessions. | yes | no |
 | Stop a process (`kill_process`) | The agent stops a process, if number, program and start time still fit. | no | no |
 | Isolate a machine (`isolate_host`) | The agent allows connections to the Tameng server only. | yes | no |
+| Put a file into quarantine (`quarantine_file`) | The agent moves a file away that it has found to be malicious, if its content is still the same. | yes | no |
 | Call a webhook (`webhook`) | Sends the incident to a channel of the kind webhook, for anything else that should happen. | no | yes |
 
 <!-- end measures -->
@@ -70,6 +71,7 @@ An agent carries out only what `allow` in its own configuration names. The defau
 | `lock_user` | Locks the password and lets the account expire, which also stops keys; ends the sessions | **Undo** |
 | `kill_process` | Ends a process if number, start time and program still fit | Not possible |
 | `isolate_host` | Allows connections to the Tameng server only | **Undo**. Stays after a restart of the machine and of the agent |
+| `quarantine_file` | Moves a file that the agent found to be malicious into its data directory, where it cannot run, if the checksum still fits. Files of the system itself are refused | **Undo** puts it back with its rights and owner |
 
 These work on Linux. On Windows and macOS an agent only watches.
 

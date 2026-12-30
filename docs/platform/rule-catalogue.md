@@ -6,7 +6,7 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 <!-- begin rules, written by make docs -->
 
-120 rules raise alerts and carry 267 tests. 41 more only select events for them. Together they touch 95 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+123 rules raise alerts and carry 274 tests. 41 more only select events for them. Together they touch 96 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -138,6 +138,14 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `ssh-brute-force` | **SSH brute force.** One address failed to log in over SSH many times within a few minutes. | medium | 0.85 | T1110.001 |
 | `ssh-brute-force-slow` | **Slow SSH brute force.** One address keeps failing to log in over SSH, slowly enough to stay below limits for a few minutes. | medium | 0.70 | T1110.001 |
 | `ssh-root-password` | **Login as root over SSH with a password.** Somebody logged in directly as root with a password. That works only when the server allows both, and leaves no trace of who it was. | low | 0.60 | T1078.003, T1021.004 |
+
+## Malware
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `malware-file` | **Malicious file.** A file lies on a machine that a rule of the agent takes for malware, such as a web shell. With malware.prevent it was also kept from starting. | high | 0.80 | T1505.003 |
+| `malware-started` | **Malware is running.** A program was started that a rule of the agent takes for malware. The rule and what it means are in the event. | critical | 0.85 | T1204.002 |
+| `malware-suspicious` | **File that somebody should look at.** A rule of the agent found something that attackers use and administrators too, such as a tool for tunnels or a packed program. | medium | 0.50 | T1572 |
 
 ## Network
 

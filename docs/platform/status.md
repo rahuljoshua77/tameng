@@ -25,6 +25,8 @@ What works, how that is known, and what is missing. The four groups are meant li
 | Backup, restart, recovery, refusal of a newer database, start with own rules that no longer work | `TestBackupAndRestart`, `TestMigrationsAreGuarded`, `TestStartWithBrokenOwnRules` |
 | Dashboard: all 17 pages, about 55 actions in a real browser, three widths | Headless Chrome against the running server; no errors in the console |
 | Gateway and server: findings go there, blocks come back, also after the server was away | `TestGatewayAndServer`, `TestServerIsAway` |
+| Malware: the rules | `TestSamples` has at least one example for every rule. `TestLikeYARA` compares the engine with YARA itself on thousands of random rules |
+| Malware: files while they are written, programs kept from starting, quarantine and back | `TestOnAccess` with a real kernel, `TestMalware` |
 | Speed under load | [Performance](performance.md) |
 
 ## Not fully verified
@@ -64,7 +66,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 - Division by department or customer
 - E-mail as a channel
 - Encryption of stored events (use an encrypted disk)
-- Inspection of packets, a kernel sensor, a malware scanner
+- Inspection of packets, a kernel sensor
 - Models that learn by themselves. What is unusual is decided by simple statistics that an alert can explain
 
 ## Before a production use

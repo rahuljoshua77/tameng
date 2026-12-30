@@ -272,22 +272,39 @@ func TestLimitForEachHour(t *testing.T) {
 	}
 }
 
+func TestFileTargets(t *testing.T) {
+	sum := strings.Repeat("0a", 32)
+	for target, good := range map[string]bool{
+		sum + " /var/www/a b.php": true,
+		sum + ` C:\Users\x\a.exe`: true,
+		sum + " a.php":            false,
+		sum + " /a\n/b":           false,
+		"/var/www/a.php":          false,
+		sum:                       false,
+	} {
+		if _, err := Clean("quarantine_file", target); (err == nil) != good {
+			t.Errorf("%q: %v", target, err)
+		}
+	}
+}
+
 func TestPoliciesAreChecked(t *testing.T) {
 	good := Spec{MinLevel: "high", MinConfidence: .8, Action: "block_ip", Minutes: 60, MaxPerHour: 5}
 	for name, c := range map[string]struct {
 		mode   string
 		change func(*Spec)
 	}{
-		"isolation without a person": {"automatic", func(s *Spec) { s.Action = "isolate_host" }},
-		"kill without a person":      {"automatic", func(s *Spec) { s.Action = "kill_process" }},
-		"suspend without a person":   {"automatic", func(s *Spec) { s.Action = "suspend_user" }},
-		"too weak":                   {"automatic", func(s *Spec) { s.MinConfidence = .5 }},
-		"too low":                    {"automatic", func(s *Spec) { s.MinLevel = "low" }},
-		"too long":                   {"automatic", func(s *Spec) { s.Minutes = 3000 }},
-		"for ever":                   {"propose", func(s *Spec) { s.Minutes = 0 }},
-		"no limit":                   {"propose", func(s *Spec) { s.MaxPerHour = 0 }},
-		"unknown":                    {"propose", func(s *Spec) { s.Action = "format_disk" }},
-		"mode":                       {"always", func(*Spec) {}},
+		"isolation without a person":  {"automatic", func(s *Spec) { s.Action = "isolate_host" }},
+		"kill without a person":       {"automatic", func(s *Spec) { s.Action = "kill_process" }},
+		"quarantine without a person": {"automatic", func(s *Spec) { s.Action = "quarantine_file" }},
+		"suspend without a person":    {"automatic", func(s *Spec) { s.Action = "suspend_user" }},
+		"too weak":                    {"automatic", func(s *Spec) { s.MinConfidence = .5 }},
+		"too low":                     {"automatic", func(s *Spec) { s.MinLevel = "low" }},
+		"too long":                    {"automatic", func(s *Spec) { s.Minutes = 3000 }},
+		"for ever":                    {"propose", func(s *Spec) { s.Minutes = 0 }},
+		"no limit":                    {"propose", func(s *Spec) { s.MaxPerHour = 0 }},
+		"unknown":                     {"propose", func(s *Spec) { s.Action = "format_disk" }},
+		"mode":                        {"always", func(*Spec) {}},
 	} {
 		s := good
 		c.change(&s)

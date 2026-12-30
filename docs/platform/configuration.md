@@ -88,12 +88,21 @@ Without files the server makes a certificate at the first start and prints its f
 | `setup` | `true` | | Check every six hours how the machine is set up: accounts, SSH, rights of files, kernel, open services. Each check is reported once, and again when it changes. `tameng agent audit` shows it at once, without a server |
 | `packages.watch` | `true` | | Report packages that are installed, updated or removed |
 | `packages.vulnerabilities` | none | | The address of a service with the API of OSV, such as `https://api.osv.dev`. Once a day the agent asks it for holes that an update closes. **The names and versions of your packages are sent there** |
+| `malware.enabled` | `true` | | Look for malware in files, and in every program that starts |
+| `malware.paths` | web directories, `/tmp`, `/dev/shm`, `/root`, cron, systemd units | | What is looked through as a whole. On Linux, files there are also looked at right after they are written, if the agent has CAP_SYS_ADMIN |
+| `malware.ignore` | none | | Files and directories that are left out |
+| `malware.every_hours` | `24` | | How often everything is looked through. Files that did not change are skipped, unless the rules did |
+| `malware.max_mb` | `32` | | Of a larger file only the beginning is read |
+| `malware.rules` | none | | Your own files with YARA rules, or directories with such, next to the built-in ones |
+| `malware.prevent` | `false` | | Linux: a program that a rule calls high or critical does not start. Files of the system itself are never refused. Needs CAP_SYS_ADMIN |
 | `docker_socket` | `/var/run/docker.sock` | | Empty means not watched. Access to this socket is as good as root |
 | `windows_channels` | on Windows: Security, System, Sysmon, PowerShell, Defender | | Event log channels |
-| `allow` | nothing | `TAMENG_AGENT_ALLOW` | What the server may ask for: `block_ip`, `kill_process`, `lock_user`, `isolate_host` |
+| `allow` | nothing | `TAMENG_AGENT_ALLOW` | What the server may ask for: `block_ip`, `kill_process`, `lock_user`, `isolate_host`, `quarantine_file` |
 | `spool_mb` | `512` | | How much is kept while the server cannot be reached |
 
 `TAMENG_AGENT_TOKEN` lets an agent join by itself at the first start, for containers.
+
+`tameng agent scan PATH...` looks for malware once, without a server and without changing anything; `-rules` adds your own YARA rules. See [malware](malware.md).
 
 Programs that end within a second are seen only when the kernel reports them. On Linux, load [`deploy/auditd/tameng.rules`](../../deploy/auditd/tameng.rules); on Windows, install Sysmon.
 
