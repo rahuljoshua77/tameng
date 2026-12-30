@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +14,18 @@ import (
 	"testing"
 	"time"
 )
+
+// The agent starts itself for this, which is the test here.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 3 && os.Args[2] == GatekeeperCommand {
+		if err := Gatekeeper(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
 
 // With the kernel itself: a file is looked at once it was written, and a program
 // with the mark does not start. Needs the rights of root.
@@ -94,4 +107,38 @@ func TestOnAccess(t *testing.T) {
 	if n := a.status().Counts["malware_too_late"]; n != 0 {
 		t.Errorf("%d programs had to wait too long", n)
 	}
+
+	// Without the gatekeeper everything starts, and another one takes its place.
+	end := func(sig syscall.Signal) {
+		t.Helper()
+		pid := gatekeeperOf(t)
+		if err := syscall.Kill(pid, sig); err != nil {
+			t.Fatal(err)
+		}
+		until(t, "the next gatekeeper", func() bool { n := gatekeeperOf(t); return n != 0 && n != pid })
+		until(t, "a program that does not start again", func() bool {
+			return errors.Is(exec.Command(filepath.Join(watched, "marked")).Run(), syscall.EPERM)
+		})
+	}
+	end(syscall.SIGKILL)
+	if !testing.Short() {
+		end(syscall.SIGSTOP) // it does not answer any more, so the agent ends it
+	}
+}
+
+// gatekeeperOf finds the process among the children, or returns 0.
+func gatekeeperOf(t *testing.T) int {
+	fs := &procfs{root: "/proc"}
+	pids, err := fs.pids()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range pids {
+		if x, ok := fs.stat(pid); ok && x.parent == os.Getpid() {
+			if fs.fill(&x); strings.HasSuffix(x.args, " agent "+GatekeeperCommand) {
+				return pid
+			}
+		}
+	}
+	return 0
 }
