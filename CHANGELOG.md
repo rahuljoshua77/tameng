@@ -4,9 +4,17 @@
 
 ### Gateway
 
+- `client_ip_header`: names a header in which a trusted proxy writes the address of the visitor, such as `CF-Connecting-IP`. It is read instead of `X-Forwarded-For`, and only from a peer in `trusted_proxies`
+- An address that names itself internal (`/internal/`, `/admin/`, `/debug/` and similar) that answers a visitor who sent no credential at all is reported once for each route, as advice and never as a refusal. `app.anonymous_paths` lists what is public on purpose
 - `maze`: an automated attacker that opens a decoy, or is refused for the way of a program, is not refused but kept in an endless site of invented pages with holes that answer the usual tests. Off by default; see `docs/maze.md`
 - A request built differently from the rest of its route is recorded as a hint (never refused by itself): another kind of body than the route always gets (`profile.content-type`, for example XML on a JSON route), and a write method on a path that has only been read (`profile.method-swap`). Both add weight to other evidence
 - Rules can carry a `limit` (`max`, `per`, `by`) and become a rate limit for one endpoint: a login, a code by SMS, an export. Above the limit the request is refused with 429 and `Retry-After`, or slowed down or recorded, depending on the confidence of the rule. See `docs/rules.md`
+
+### Platform
+
+- New decoder `gcp-audit` for the audit log of Google Cloud as Cloud Logging exports it
+- New rules for Google Cloud: tokens of many service accounts from one address, new service account keys, machines that live for minutes, disks attached and taken off, access opened to everybody, logging changed, many secrets read, and an account that tries out what it may do
+- New rules for AWS: many secrets, images or function settings read within ten minutes
 
 ## v0.1.4
 

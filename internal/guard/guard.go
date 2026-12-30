@@ -45,6 +45,7 @@ type settings struct {
 	traps    map[string]bool // paths that only somebody who took the site apart knows
 	capture  capture
 	maze     config.Maze
+	clientIP string // header in which the proxy in front names the visitor, "" for X-Forwarded-For
 }
 
 // Counters are shown on the dashboard and at /metrics.
@@ -275,7 +276,7 @@ func dropAliases(h http.Header) {
 
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
-	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze}
+	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze, clientIP: cfg.ClientIPHeader}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -369,7 +370,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s := g.set.Load()
 	g.tally(&g.Count.Requests, All)
 	st := &state{ref: core.NewRef(), set: s}
-	ip, peerTrusted := clientIP(r, s.trusted)
+	ip, peerTrusted := clientIP(r, s.trusted, s.clientIP)
 	st.ip, st.peerTrusted = ip.String(), peerTrusted
 	if !peerTrusted && (ip.IsPrivate() || ip.IsLoopback()) && r.Header.Get("X-Forwarded-For") != "" && g.unlisted.Load() == nil {
 		g.unlisted.Store(&st.ip)

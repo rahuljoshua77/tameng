@@ -164,3 +164,120 @@ tameng:
       fires: false
       repeat: 12
       lines: ['{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ec2.amazonaws.com","eventName":"DescribeInstances","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","errorCode":"AccessDenied","recipientAccountId":"000000000000"}']
+---
+title: Secret read in an AWS account
+id: base-aws-secret-read
+name: aws_secret_read
+level: informational
+logsource: {product: aws, service: cloudtrail}
+detection:
+  selection:
+    eventSource: secretsmanager.amazonaws.com
+    eventName: GetSecretValue
+    event.outcome: success
+  condition: selection
+---
+title: Many secrets of an AWS account are read
+id: aws-secrets-read
+description: One account read eight or more different secrets within ten minutes. An application reads its own few; somebody who has found a key reads all of them.
+tags: [attack.credential_access, attack.t1555.006]
+falsepositives: [An application with many secrets that has just started]
+level: medium
+correlation:
+  type: value_count
+  rules: aws_secret_read
+  group-by: [user.arn]
+  timespan: 10m
+  condition: {field: requestParameters.secretId, gte: 8}
+tameng:
+  confidence: 0.5
+  response: [Find out which of these secrets that account needs., Treat the others as stolen and change them.]
+  tests:
+    - name: nine secrets
+      fires: true
+      repeat: 9
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"secretsmanager.amazonaws.com","eventName":"GetSecretValue","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"secretId":"app/secret-{n}"}}'
+    - name: one secret again and again
+      fires: false
+      repeat: 9
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"secretsmanager.amazonaws.com","eventName":"GetSecretValue","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"secretId":"app/secret-1"}}'
+---
+title: Container image pulled in an AWS account
+id: base-aws-image-pull
+name: aws_image_pull
+level: informational
+logsource: {product: aws, service: cloudtrail}
+detection:
+  selection:
+    eventSource: ecr.amazonaws.com
+    eventName: BatchGetImage
+    event.outcome: success
+  condition: selection
+---
+title: Images of many repositories are pulled
+id: aws-image-pull-burst
+description: One account pulled images from five or more different repositories within ten minutes. Images hold code and often secrets in their layers.
+tags: [attack.collection, attack.t1530]
+falsepositives: [A deployment that pulls the images of several services]
+level: medium
+correlation:
+  type: value_count
+  rules: aws_image_pull
+  group-by: [user.arn]
+  timespan: 10m
+  condition: {field: requestParameters.repositoryName, gte: 5}
+tameng:
+  confidence: 0.45
+  response: [Find out whether that account deploys these services., If not, look at where its key came from, and at what the images contain.]
+  tests:
+    - name: six repositories
+      fires: true
+      repeat: 6
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ecr.amazonaws.com","eventName":"BatchGetImage","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"repositoryName":"service-{n}"}}'
+    - name: one repository
+      fires: false
+      repeat: 6
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"ecr.amazonaws.com","eventName":"BatchGetImage","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"repositoryName":"service-1"}}'
+---
+title: Function read in an AWS account
+id: base-aws-function-read
+name: aws_function_read
+level: informational
+logsource: {product: aws, service: cloudtrail}
+detection:
+  selection:
+    eventSource: lambda.amazonaws.com
+    eventName|startswith: GetFunction
+    event.outcome: success
+  condition: selection
+---
+title: Settings of many functions are read
+id: aws-function-harvest
+description: One account read the settings of six or more different functions within ten minutes. The environment variables of a function often hold keys and passwords.
+tags: [attack.credential_access, attack.t1552]
+falsepositives: [A tool that inventories the functions of the account]
+level: medium
+correlation:
+  type: value_count
+  rules: aws_function_read
+  group-by: [user.arn]
+  timespan: 10m
+  condition: {field: requestParameters.functionName, gte: 6}
+tameng:
+  confidence: 0.45
+  response: [Find out whether that account has a reason to read them., If not, treat the variables of these functions as stolen.]
+  tests:
+    - name: seven functions
+      fires: true
+      repeat: 7
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"lambda.amazonaws.com","eventName":"GetFunctionConfiguration20150331v2","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"functionName":"fn-{n}"}}'
+    - name: one function
+      fires: false
+      repeat: 7
+      lines:
+        - '{"eventVersion":"1.08","userIdentity":{"type":"IAMUser","userName":"ci","arn":"arn:aws:iam::000000000000:user/ci"},"eventTime":"2026-12-01T08:00:00Z","eventSource":"lambda.amazonaws.com","eventName":"GetFunctionConfiguration20150331v2","awsRegion":"us-east-1","sourceIPAddress":"203.0.113.9","recipientAccountId":"000000000000","requestParameters":{"functionName":"fn-1"}}'

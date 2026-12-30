@@ -25,7 +25,10 @@ func inAny(a netip.Addr, list []netip.Prefix) bool {
 
 // clientIP walks X-Forwarded-For from the right and stops at the first address
 // that is not one of our proxies. Anything further left was typed by the client.
-func clientIP(r *http.Request, trusted []netip.Prefix) (ip netip.Addr, peerTrusted bool) {
+// When the proxy in front writes the address of the visitor into a header of its
+// own, such as CF-Connecting-IP, and the operator names it, that header is read
+// instead, but only from a peer that is one of our proxies.
+func clientIP(r *http.Request, trusted []netip.Prefix, header string) (ip netip.Addr, peerTrusted bool) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
@@ -37,6 +40,13 @@ func clientIP(r *http.Request, trusted []netip.Prefix) (ip netip.Addr, peerTrust
 	ip = ip.Unmap()
 	if !inAny(ip, trusted) {
 		return ip, false
+	}
+	if header != "" {
+		if v := strings.TrimSpace(r.Header.Get(header)); v != "" && !strings.Contains(v, ",") {
+			if a, ok := forwarded(v); ok {
+				return a, true
+			}
+		}
 	}
 	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 	for i := len(hops) - 1; i >= 0; i-- {

@@ -65,6 +65,7 @@ func init() {
 		{"falco", "Falco alerts in JSON format", falco, true},
 		{"kubernetes-audit", "Kubernetes API server audit log", kubernetes, true},
 		{"cloudtrail", "AWS CloudTrail records", cloudtrail, true},
+		{"gcp-audit", "Google Cloud audit logs, as exported by Cloud Logging", gcpAudit, true},
 		{"osquery", "osquery results, differential and snapshot", osquery, true},
 		{"docker-events", "Docker engine events (docker events --format json)", dockerEvent, true},
 		{"docker-log", "Docker json-file container logs", dockerLog, true},

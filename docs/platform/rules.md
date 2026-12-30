@@ -124,6 +124,7 @@ These are built in:
 | `falco` | Falco alerts in JSON format |
 | `kubernetes-audit` | Kubernetes API server audit log |
 | `cloudtrail` | AWS CloudTrail records |
+| `gcp-audit` | Google Cloud audit logs, as exported by Cloud Logging |
 | `osquery` | osquery results, differential and snapshot |
 | `docker-events` | Docker engine events (docker events --format json) |
 | `docker-log` | Docker json-file container logs |

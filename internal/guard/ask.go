@@ -104,13 +104,13 @@ func asked(h http.Header, names ...string) (value string, others []string) {
 // this port.
 func visitorOf(r *http.Request, trusted []netip.Prefix) netip.Addr {
 	if r.Header.Get("X-Forwarded-For") != "" {
-		peer, _ := clientIP(r, nil)
-		ip, _ := clientIP(r, append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, trusted...))
+		peer, _ := clientIP(r, nil, "")
+		ip, _ := clientIP(r, append([]netip.Prefix{netip.PrefixFrom(peer, peer.BitLen())}, trusted...), "")
 		return ip
 	}
 	if a, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-Ip"))); err == nil {
 		return a.Unmap()
 	}
-	ip, _ := clientIP(r, nil)
+	ip, _ := clientIP(r, nil, "")
 	return ip
 }

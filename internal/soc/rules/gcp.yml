@@ -1,0 +1,314 @@
+title: Refused call in a Google Cloud project
+id: base-gcp-denied
+name: gcp_denied
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection: {status.code: ['7', '16']}
+  condition: selection
+---
+title: Account in Google Cloud tries out what it may do
+id: gcp-permission-probing
+description: Many different calls of one account were refused within a few minutes. Somebody who has found a key does this to see what it is good for.
+tags: [attack.discovery, attack.t1580, attack.t1069.003]
+falsepositives: [A new application whose rights are not complete yet]
+level: high
+correlation:
+  type: value_count
+  rules: gcp_denied
+  group-by: [user.name]
+  timespan: 10m
+  condition: {field: methodName, gte: 10}
+tameng:
+  confidence: 0.75
+  response: [Disable the key of the account and see who has used it from where., Find out where the key was exposed.]
+  tests:
+    - name: twelve different calls
+      fires: true
+      repeat: 12
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{"code":7},"authenticationInfo":{"principalEmail":"ci@proj-000.iam.gserviceaccount.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.Method{n}","resourceName":"projects/proj-000"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: one call again and again
+      fires: false
+      repeat: 12
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{"code":7},"authenticationInfo":{"principalEmail":"ci@proj-000.iam.gserviceaccount.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.list","resourceName":"projects/proj-000"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Token of a service account in Google Cloud
+id: base-gcp-token
+name: gcp_token
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    serviceName: iamcredentials.googleapis.com
+    methodName: [GenerateAccessToken, GenerateIdToken, SignJwt, SignBlob]
+    event.outcome: success
+  inside:
+    source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+  condition: selection and not inside
+---
+title: Tokens of many service accounts are made from one address
+id: gcp-token-minting
+description: One address asked for tokens of five or more different service accounts within ten minutes. Somebody who holds a key that may impersonate accounts tries them all.
+tags: [attack.credential_access, attack.privilege_escalation, attack.t1528, attack.t1078.004]
+falsepositives: [A build system that deploys with several accounts from one address]
+level: high
+correlation:
+  type: value_count
+  rules: gcp_token
+  group-by: [source.ip]
+  timespan: 10m
+  condition: {field: resourceName, gte: 5}
+tameng:
+  confidence: 0.7
+  response: [Find out who holds the key that is used, and revoke it., Look at what each of these accounts did afterwards.]
+  tests:
+    - name: six accounts
+      fires: true
+      repeat: 6
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"iamcredentials.googleapis.com","methodName":"GenerateAccessToken","resourceName":"projects/-/serviceAccounts/sa{n}@proj-000.iam.gserviceaccount.com"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: the same account
+      fires: false
+      repeat: 6
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"iamcredentials.googleapis.com","methodName":"GenerateAccessToken","resourceName":"projects/-/serviceAccounts/sa1@proj-000.iam.gserviceaccount.com"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: from inside the network
+      fires: false
+      repeat: 6
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"10.1.2.3","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"iamcredentials.googleapis.com","methodName":"GenerateAccessToken","resourceName":"projects/-/serviceAccounts/sa{n}@proj-000.iam.gserviceaccount.com"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: New key for a service account in Google Cloud
+id: gcp-service-account-key
+description: A key that never expires was made for a service account, or one that somebody made elsewhere was uploaded. It is the usual way back in.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098.001]
+falsepositives: [Administration, a tool that still needs keys]
+level: medium
+logsource: {product: gcp, service: audit}
+detection:
+  key:
+    methodName|endswith: [CreateServiceAccountKey, UploadServiceAccountKey]
+  ok: {event.outcome: success}
+  condition: key and ok
+tameng:
+  confidence: 0.5
+  entity: [cloud.account.id, user.name, methodName]
+  response: [Ask who made it and why., If nobody did, delete the key and look at what the account has done since.]
+  tests:
+    - name: a key
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"iam.googleapis.com","methodName":"google.iam.admin.v1.CreateServiceAccountKey","resourceName":"projects/-/serviceAccounts/ci@proj-000.iam.gserviceaccount.com"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: a list
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"iam.googleapis.com","methodName":"google.iam.admin.v1.ListServiceAccountKeys","resourceName":"projects/-/serviceAccounts/ci@proj-000.iam.gserviceaccount.com"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Machine created in Google Cloud
+id: base-gcp-vm-created
+name: gcp_vm_created
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: compute.instances.insert
+    event.outcome: success
+  managed:
+    user.name|re: '(?:^service-\d+@|@cloudservices\.gserviceaccount\.com$)'
+  condition: selection and not managed
+---
+title: Machine deleted in Google Cloud
+id: base-gcp-vm-deleted
+name: gcp_vm_deleted
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: compute.instances.delete
+    event.outcome: success
+  managed:
+    user.name|re: '(?:^service-\d+@|@cloudservices\.gserviceaccount\.com$)'
+  condition: selection and not managed
+---
+title: Machine in Google Cloud lived for a few minutes
+id: gcp-short-lived-machine
+description: A machine was created and deleted again within twenty minutes. Somebody who has got in tries out what the account may do, and leaves no machine behind.
+tags: [attack.defense_impairment, attack.t1578.002, attack.t1578.003]
+falsepositives: [Test runs of infrastructure code, builds of images]
+level: medium
+correlation:
+  type: temporal_ordered
+  rules: [gcp_vm_created, gcp_vm_deleted]
+  group-by: [resourceName]
+  timespan: 20m
+tameng:
+  confidence: 0.4
+  response: [Ask who made it, and for what., Look at the other things that account did in these minutes.]
+  tests:
+    - name: created and deleted
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.insert","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.delete","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: only created
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.insert","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: another machine is deleted
+      fires: false
+      repeat: 1
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.insert","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-{n}"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.delete","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-{n}"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Disk attached to a machine in Google Cloud
+id: base-gcp-disk-attached
+name: gcp_disk_attached
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: compute.instances.attachDisk
+    event.outcome: success
+  condition: selection
+---
+title: Disk detached from a machine in Google Cloud
+id: base-gcp-disk-detached
+name: gcp_disk_detached
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: compute.instances.detachDisk
+    event.outcome: success
+  condition: selection
+---
+title: Disk was attached to a machine and taken off again
+id: gcp-disk-swap
+description: A disk was attached to a machine and detached within ten minutes. Long enough to read selected files from it, short enough to leave little behind.
+tags: [attack.defense_impairment, attack.t1578]
+falsepositives: [Maintenance and migrations]
+level: medium
+correlation:
+  type: temporal_ordered
+  rules: [gcp_disk_attached, gcp_disk_detached]
+  group-by: [resourceName]
+  timespan: 10m
+tameng:
+  confidence: 0.4
+  response: [Ask who attached it, and to which machine., Look at what the disk holds, and at the logs of that machine in these minutes.]
+  tests:
+    - name: attached and detached
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.attachDisk","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.detachDisk","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: only attached
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.instances.attachDisk","resourceName":"projects/proj-000/zones/asia-southeast1-a/instances/box-1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Access in Google Cloud opened to the whole internet
+id: gcp-open-to-world
+description: A firewall rule lets the whole internet in, or a resource was opened to everybody.
+tags: [attack.defense_impairment, attack.exfiltration, attack.t1686.001, attack.t1537]
+falsepositives: [A public website, a public bucket that is meant to be]
+level: medium
+logsource: {product: gcp, service: audit}
+detection:
+  firewall:
+    methodName|endswith: [compute.firewalls.insert, compute.firewalls.patch, compute.firewalls.update]
+    request.sourceRanges|contains: ['0.0.0.0/0', '::/0']
+  egress: {request.direction: EGRESS}
+  policy:
+    methodName|endswith: [SetIamPolicy, setIamPermissions]
+    message|contains: [allUsers, allAuthenticatedUsers]
+  ok: {event.outcome: success}
+  condition: ok and ((firewall and not egress) or policy)
+tameng:
+  confidence: 0.6
+  entity: [cloud.account.id, user.name, methodName]
+  response: [Ask who opened it, and whether it has to be open., If not, close it and look at what was reached in the meantime.]
+  tests:
+    - name: ssh for all
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.firewalls.insert","resourceName":"projects/proj-000/global/firewalls/allow-ssh","request":{"name":"allow-ssh","direction":"INGRESS","sourceRanges":["0.0.0.0/0"],"allowed":[{"IPProtocol":"tcp","ports":["22"]}]}},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: a bucket for all
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"storage.googleapis.com","methodName":"storage.setIamPermissions","resourceName":"projects/_/buckets/example-bucket","request":{"policy":{"bindings":[{"role":"roles/storage.objectViewer","members":["allUsers"]}]}}},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: the office only
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.firewalls.insert","resourceName":"projects/proj-000/global/firewalls/allow-office","request":{"name":"allow-office","direction":"INGRESS","sourceRanges":["198.51.100.0/24"]}},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: outgoing
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"compute.googleapis.com","methodName":"v1.compute.firewalls.insert","resourceName":"projects/proj-000/global/firewalls/deny-out","request":{"name":"deny-out","direction":"EGRESS","sourceRanges":["0.0.0.0/0"]}},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Logging of a Google Cloud project was changed
+id: gcp-logging-impaired
+description: A sink that carries the audit log elsewhere was deleted or changed, or an exclusion that hides entries was made. What is not logged cannot be investigated.
+tags: [attack.defense_impairment, attack.t1685.002]
+falsepositives: [Infrastructure that is being torn down, a new destination for the logs]
+level: high
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: [ConfigServiceV2.DeleteSink, ConfigServiceV2.UpdateSink, ConfigServiceV2.DeleteBucket, ConfigServiceV2.CreateExclusion, ConfigServiceV2.UpdateExclusion]
+  ok: {event.outcome: success}
+  condition: selection and ok
+tameng:
+  confidence: 0.65
+  entity: [cloud.account.id, user.name, methodName]
+  response: [Ask who did it., If nobody planned it, put it back and take the account its rights.]
+  tests:
+    - name: a sink is deleted
+      fires: true
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"logging.googleapis.com","methodName":"google.logging.v2.ConfigServiceV2.DeleteSink","resourceName":"projects/proj-000/sinks/org-audit"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: a sink is read
+      fires: false
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"alice@example.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"logging.googleapis.com","methodName":"google.logging.v2.ConfigServiceV2.GetSink","resourceName":"projects/proj-000/sinks/org-audit"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+---
+title: Secret read in Google Cloud
+id: base-gcp-secret-read
+name: gcp_secret_read
+level: informational
+logsource: {product: gcp, service: audit}
+detection:
+  selection:
+    methodName|endswith: SecretManagerService.AccessSecretVersion
+    event.outcome: success
+  condition: selection
+---
+title: Many secrets of a Google Cloud project are read
+id: gcp-secret-read-burst
+description: One account read eight or more different secrets within ten minutes. An application reads its own few; somebody who has found a key reads all of them.
+tags: [attack.credential_access, attack.t1555.006]
+falsepositives: [An application with many secrets that has just started]
+level: medium
+correlation:
+  type: value_count
+  rules: gcp_secret_read
+  group-by: [user.name]
+  timespan: 10m
+  condition: {field: resourceName, gte: 8}
+tameng:
+  confidence: 0.5
+  response: [Find out which of these secrets that account needs., Treat the others as stolen and change them.]
+  tests:
+    - name: nine secrets
+      fires: true
+      repeat: 9
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"ci@proj-000.iam.gserviceaccount.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"secretmanager.googleapis.com","methodName":"google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion","resourceName":"projects/000/secrets/s{n}/versions/1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
+    - name: one secret again and again
+      fires: false
+      repeat: 9
+      lines:
+        - '{"protoPayload":{"@type":"type.googleapis.com/google.cloud.audit.AuditLog","status":{},"authenticationInfo":{"principalEmail":"ci@proj-000.iam.gserviceaccount.com"},"requestMetadata":{"callerIp":"203.0.113.9","callerSuppliedUserAgent":"example-agent/1.0"},"serviceName":"secretmanager.googleapis.com","methodName":"google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion","resourceName":"projects/000/secrets/s1/versions/1"},"resource":{"type":"project","labels":{"project_id":"proj-000"}},"timestamp":"2026-12-01T08:00:00Z","logName":"projects/proj-000/logs/cloudaudit.googleapis.com%2Factivity"}'
