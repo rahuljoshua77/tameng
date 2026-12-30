@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rahuljoshua77/tameng/internal/soc/event"
@@ -65,6 +66,10 @@ type Agent struct {
 	contact  time.Time
 	trouble  string
 	tools    map[string]string // programs, replaced in tests
+
+	suspects chan suspect // files that the search for malware should look at now
+	hunt     atomic.Pointer[hunter]
+	live     live // what the kernel reports by itself
 }
 
 // problem is a failure of a part. It counts until the part has run for a while
@@ -86,7 +91,7 @@ func New(c Config, version string) (*Agent, error) {
 	} else if err != nil {
 		return nil, err
 	}
-	a := &Agent{conf: c, version: version, link: newLink(&c), started: time.Now(), proc: "/proc", fast: 2 * time.Second, hello: 10 * time.Second, counts: map[string]int64{}, problems: map[string]problem{}, tools: map[string]string{}}
+	a := &Agent{conf: c, version: version, link: newLink(&c), started: time.Now(), proc: "/proc", fast: 2 * time.Second, hello: 10 * time.Second, counts: map[string]int64{}, problems: map[string]problem{}, tools: map[string]string{}, suspects: make(chan suspect, 1000)}
 	a.link.me = id
 	if a.unlock, err = tamengsystem.Lock(filepath.Join(c.DataDir, "lock")); err != nil {
 		return nil, fmt.Errorf("another agent uses %s: %w", c.DataDir, err)
@@ -470,6 +475,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	if exists(filepath.Join(a.proc, "self", "stat")) {
 		if a.conf.Processes {
 			parts["processes"] = a.watchProcesses
+			if a.conf.Kernel {
+				parts["kernel"] = a.watchKernel
+			}
 		}
 		if a.conf.Connections {
 			parts["connections"] = a.watchConnections
@@ -480,6 +488,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	}
 	if a.conf.Packages.Watch {
 		parts["packages"] = a.watchPackages
+	}
+	if a.conf.Malware.On {
+		parts["malware"] = a.watchMalware
 	}
 	if a.conf.Docker != "" {
 		parts["docker"] = a.watchDocker

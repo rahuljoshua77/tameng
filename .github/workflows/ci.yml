@@ -28,7 +28,30 @@ jobs:
           test "$(go list -m -f '{{if not (or .Main .Indirect)}}{{.Path}}{{end}}' all | xargs)" = "go.yaml.in/yaml/v3 modernc.org/sqlite"
       - run: make build
       - run: make test
+
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
       - run: make race
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - run: make build
       - name: The rules find what they promise
         run: ./bin/tameng rules test internal/soc/rules/*.yml
       - name: Measure false positives
@@ -53,6 +76,45 @@ jobs:
         run: cd caddy && go vet ./... && go test ./...
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  # Needs root and a kernel of its own, so it does not run on the computer of a developer.
+  kernel:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: The agent with the kernel itself
+        run: |
+          uname -rm
+          go test -c -o agent.test ./internal/soc/agent
+          go test -c -o kernel.test ./internal/soc/kernel
+          sudo env TAMENG_TEST_KERNEL=1 GITHUB_ACTIONS=true ./kernel.test -test.v
+          sudo env TAMENG_TEST_KERNEL=1 ./agent.test -test.v -test.run 'OnAccess|TestKernel'
+
+  # What the rules for malware have to find is put together only here.
+  samples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: YARA, to compare with
+        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends yara
+      - name: The rules find malware, and read like YARA
+        run: go test -tags samples -v -run 'TestSamples|TestLikeYARA' ./internal/soc/malware
 
   image:
     runs-on: ubuntu-latest

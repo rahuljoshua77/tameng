@@ -376,6 +376,7 @@ func TestDocker(t *testing.T) {
 	go func() { _ = s.Serve(l) }()
 	defer s.Close()
 	c := DefaultConfig()
+	c.Malware.On = false
 	c.Docker, c.Name = filepath.Join(dir, "s"), "web-1"
 	a := testAgent(t, c, nil)
 	defer a.q.Close()
@@ -548,7 +549,8 @@ func TestWithServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := DefaultConfig()
-	c.Setup, c.Packages.Watch = false, false // they would look at the real machine, and it is not web-1
+	c.Malware.On = false
+	c.Kernel, c.Setup, c.Packages.Watch = false, false, false // they would look at the real machine, and it is not web-1
 	c.Server, c.Fingerprint, c.Name, c.DataDir, c.Journal, c.Docker = "https://"+s.Address.String(), strings.ToUpper(s.Fingerprint()), "web-1", filepath.Join(dir, "state"), "off", ""
 	c.Logs = []tail.Watch{{Path: log, Format: "syslog"}}
 	c.Integrity.Paths, c.Integrity.Seconds = []string{watched}, 5

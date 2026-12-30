@@ -225,3 +225,38 @@ func audit(root, service string) error {
 	}
 	return nil
 }
+
+// scan looks for malware in files and directories, without a server.
+func scan(paths []string, rules string) error {
+	if len(paths) == 0 {
+		return errors.New("name the files or directories that should be looked at")
+	}
+	s, err := agent.NewScanner(strings.FieldsFunc(rules, func(r rune) bool { return r == ',' }), 64)
+	if err != nil {
+		return err
+	}
+	n, bad := s.Rules()
+	for _, p := range bad {
+		fmt.Fprintln(os.Stderr, "not used:", p)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	for i, p := range paths {
+		if paths[i], err = filepath.Abs(p); err != nil {
+			return err
+		}
+		if _, err := os.Stat(paths[i]); err != nil {
+			return err
+		}
+	}
+	found := 0
+	files, err := s.Walk(ctx, "", paths, nil, nil, func(f *agent.Finding) {
+		found++
+		fmt.Printf("%-9s %-32s %s\n          %s\n          sha256 %s\n", f.Severity, f.Rule, f.Path, f.About, f.SHA256)
+	})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%d files, %d rules, %d files with a finding.\n", files, n, found)
+	return nil
+}

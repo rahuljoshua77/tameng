@@ -107,6 +107,8 @@ func (x *actor) do(ctx context.Context, o wire.Order) wire.Result {
 		done, err = x.lock(ctx, o.Target, undo)
 	case "isolate_host":
 		done, err = x.isolate(ctx, !undo)
+	case "quarantine_file":
+		done, err = x.quarantine(o.Target, undo)
 	default:
 		err = errors.New("this version of the agent does not know it")
 	}

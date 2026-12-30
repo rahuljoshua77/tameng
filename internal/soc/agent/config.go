@@ -34,8 +34,10 @@ type Config struct {
 	Channels    []string     `json:"windows_channels"`
 	Integrity   Integrity    `json:"integrity"`
 	Processes   bool         `json:"processes"`
-	Setup       bool         `json:"setup"` // check how the machine is set up, every few hours
+	Kernel      bool         `json:"kernel"` // Linux: have the kernel report programs and connections
+	Setup       bool         `json:"setup"`  // check how the machine is set up, every few hours
 	Packages    Packages     `json:"packages"`
+	Malware     Malware      `json:"malware"`
 	Connections bool         `json:"connections"`
 	Docker      string       `json:"docker_socket"` // empty = not watched
 	Allow       []string     `json:"allow"`         // measures that the server may ask for
@@ -51,12 +53,12 @@ type Integrity struct {
 }
 
 // Measures an agent knows. Each of them has to be allowed on the machine.
-var measures = []string{"block_ip", "kill_process", "lock_user", "isolate_host"}
+var measures = []string{"block_ip", "kill_process", "lock_user", "isolate_host", "quarantine_file"}
 
 // DefaultConfig fits the operating system. Files that do not exist are no
 // problem; they are read as soon as they appear.
 func DefaultConfig() Config {
-	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Setup: true, Packages: Packages{Watch: true}, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
+	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Kernel: true, Setup: true, Packages: Packages{Watch: true}, Malware: Malware{On: true, Hours: 24, MaxMB: 32, Paths: []string{}, Ignore: []string{}, Rules: []string{}}, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
 	switch runtime.GOOS {
 	case "linux":
 		c.Docker = "/var/run/docker.sock"
@@ -67,15 +69,19 @@ func DefaultConfig() Config {
 		}
 		c.Integrity.Paths = []string{"/etc", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin", "/root/.ssh", "/root/.bashrc", "/root/.profile", "/home/*/.ssh", "/home/*/.bashrc", "/home/*/.profile", "/var/spool/cron", "/var/www"}
 		c.Integrity.Ignore = []string{"/etc/mtab", "/etc/adjtime", "/etc/resolv.conf", "/etc/ld.so.cache", "/etc/*.lock", "/etc/lvm/cache/*", "/etc/cups/*", "/var/www/*/cache/*", "/var/www/*/storage/*"}
+		c.Malware.Paths = []string{"/tmp", "/var/tmp", "/dev/shm", "/var/www", "/srv", "/usr/share/nginx/html", "/home/*/public_html", "/root", "/etc/cron*", "/var/spool/cron", "/etc/systemd/system", "/etc/init.d", "/etc/profile.d"}
+		c.Malware.Ignore = []string{"/var/www/*/cache/*", "/root/.cache/*", "/root/go/*"}
 	case "windows":
 		c.DataDir = filepath.Join(os.Getenv("ProgramData"), "Tameng Agent")
 		c.Channels = []string{"Security", "System", "Microsoft-Windows-Sysmon/Operational", "Microsoft-Windows-PowerShell/Operational", "Microsoft-Windows-Windows Defender/Operational"}
 		c.Integrity.Paths = []string{`C:\Windows\System32\drivers\etc`, `C:\Windows\System32\Tasks`, `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup`}
 		c.Processes, c.Connections = false, false // Sysmon and the security log are better
+		c.Malware.Paths = []string{`C:\inetpub\wwwroot`, `C:\Users\*\Downloads`, `C:\Users\Public`, `C:\Windows\Temp`}
 	case "darwin":
 		c.DataDir = "/usr/local/var/tameng-agent"
 		c.Logs = []tail.Watch{{Path: "/var/log/system.log", Format: "syslog"}}
 		c.Integrity.Paths = []string{"/etc", "/Library/LaunchDaemons", "/Library/LaunchAgents", "/Users/*/Library/LaunchAgents", "/Users/*/.ssh"}
+		c.Malware.Paths = []string{"/tmp", "/Users/Shared", "/Library/WebServer/Documents", "/Library/LaunchDaemons", "/Library/LaunchAgents", "/Users/*/Library/LaunchAgents"}
 		c.Processes, c.Connections = false, false
 	}
 	return c
@@ -135,6 +141,9 @@ func (c *Config) check() error {
 		return errors.New(`"spool_mb" lies between 16 and 100000`)
 	}
 	if err := c.Packages.check(); err != nil {
+		return err
+	}
+	if err := c.Malware.check(); err != nil {
 		return err
 	}
 	if c.Integrity.Seconds < 5 {

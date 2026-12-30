@@ -552,6 +552,9 @@ func (c *call) options(o *incidentOut) error {
 		if u := e.Get("user.name"); u != "" && (e.Category == event.Authentication || e.Category == event.Process) && e.Outcome != "failure" {
 			targets = append(targets, [2]string{"lock_user", u})
 		}
+		if e.Action == "malware-found" && e.Get("file.path") != "" {
+			targets = append(targets, [2]string{"quarantine_file", e.Get("file.hash.sha256") + " " + e.Get("file.path")})
+		}
 		for _, t := range targets {
 			if key := t[0] + e.Agent + t[1]; !offered[key] && len(offered) < 10 {
 				offered[key] = true

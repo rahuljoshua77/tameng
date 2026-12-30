@@ -56,7 +56,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
     cap_drop: [ALL]
-    cap_add: [DAC_READ_SEARCH, SYS_PTRACE]
+    cap_add: [DAC_READ_SEARCH, SYS_PTRACE, BPF, PERFMON] # the last two: the kernel reports programs and connections
     security_opt: ["no-new-privileges:true"]
     mem_limit: 256m
     healthcheck: { disable: true } # that of the image is for the gateway; see Endpoints instead

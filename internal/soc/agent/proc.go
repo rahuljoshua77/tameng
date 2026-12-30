@@ -25,6 +25,7 @@ type process struct {
 	start        uint64 // since the start of the machine, in ticks
 	name, exe    string
 	args, cwd    string
+	file         string // where the program can be read
 	uid          string
 	container    string
 	kernelThread bool
@@ -89,6 +90,7 @@ func (p *procfs) fill(x *process) {
 	x.exe, _ = os.Readlink(p.file(dir, "exe")) // not readable for other users
 	x.cwd, _ = os.Readlink(p.file(dir, "cwd"))
 	x.exe = strings.TrimSuffix(x.exe, " (deleted)")
+	x.file = p.file(dir, "exe")
 	if b, err := os.ReadFile(p.file(dir, "cmdline")); err == nil {
 		b = b[:min(len(b), 8<<10)]
 		x.args = strings.TrimSpace(string(bytes.ReplaceAll(b, []byte{0}, []byte{' '})))
@@ -149,6 +151,9 @@ type processes struct {
 	last  uint64 // the newest start that was reported
 	first bool
 	sums  map[string]summed
+	then  func(process) // called for each new one
+	live  *live
+	lost  uint64 // events of the kernel that were lost up to the last look
 }
 
 type summed struct{ stamp, sum string }
@@ -175,6 +180,12 @@ func (w *processes) round() ([]observation, error) {
 	now := make(map[int]uint64, len(pids))
 	var out []observation
 	last := w.last
+	// As long as the kernel reports everything, there is nothing to add.
+	quiet := false
+	if w.live != nil && w.live.on.Load() {
+		n := w.live.lost.Load()
+		quiet, w.lost = n == w.lost, n
+	}
 	for _, pid := range pids {
 		x, ok := w.fs.stat(pid)
 		if !ok {
@@ -185,8 +196,14 @@ func (w *processes) round() ([]observation, error) {
 		if old, had := w.have[pid]; had && old == x.start || w.first || x.kernelThread || x.start <= w.last && len(w.have) == 0 || pid == os.Getpid() {
 			continue
 		}
+		if quiet || w.live != nil && w.live.knows(pid, x.start) {
+			continue
+		}
 		w.fs.fill(&x)
 		out = append(out, w.observe(x))
+		if w.then != nil {
+			w.then(x)
+		}
 	}
 	if w.first {
 		slog.Info("the agent has remembered the running processes and reports new ones from now on", "processes", len(now))
@@ -217,7 +234,7 @@ func (w *processes) observe(x process) observation {
 
 // sum returns the checksum of a program, and reads it only once.
 func (w *processes) sum(x process) string {
-	path := w.fs.file(strconv.Itoa(x.pid), "exe")
+	path := x.file
 	st, err := os.Stat(path)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > hashUpTo {
 		return ""
@@ -243,8 +260,15 @@ func (w *processes) sum(x process) string {
 	return sum
 }
 
+// launched has the program of a new process looked at.
+func (a *Agent) launched(x process) {
+	if x.exe != "" {
+		a.suspect(suspect{path: x.exe, how: "started", process: &x})
+	}
+}
+
 func (a *Agent) watchProcesses(ctx context.Context) error {
-	w := &processes{fs: &procfs{root: a.proc}, state: filepath.Join(a.conf.DataDir, "processes.json")}
+	w := &processes{fs: &procfs{root: a.proc}, state: filepath.Join(a.conf.DataDir, "processes.json"), then: a.launched, live: &a.live}
 	w.load()
 	saved := uint64(0)
 	return every(ctx, a.fast, func() error {
@@ -370,6 +394,7 @@ type connections struct {
 	open  map[string]time.Time // connection -> last seen
 	ports map[string]bool      // listening
 	first bool
+	live  *live
 }
 
 func (w *connections) round(now time.Time) ([]observation, error) {
@@ -403,7 +428,7 @@ func (w *connections) round(now time.Time) ([]observation, error) {
 			key := s.uid + " " + s.remote.String()
 			last, had := w.open[key]
 			w.open[key] = now
-			if (!had || now.Sub(last) > quietFor) && !w.first {
+			if (!had || now.Sub(last) > quietFor) && !w.first && (w.live == nil || w.live.connection(s.uid, s.remote.String(), now)) {
 				news = append(news, fresh{s, false})
 				want[s.inode] = true
 			}
@@ -446,7 +471,7 @@ func (w *connections) round(now time.Time) ([]observation, error) {
 }
 
 func (a *Agent) watchConnections(ctx context.Context) error {
-	w := &connections{fs: &procfs{root: a.proc}, open: map[string]time.Time{}, first: true}
+	w := &connections{fs: &procfs{root: a.proc}, open: map[string]time.Time{}, first: true, live: &a.live}
 	return every(ctx, 2*a.fast, func() error {
 		found, err := w.round(time.Now())
 		if err != nil {

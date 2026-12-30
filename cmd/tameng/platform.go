@@ -176,9 +176,12 @@ func runAgent(args []string) error {
 	print := fs.String("fingerprint", "", "fingerprint of its certificate")
 	root := fs.String("root", "/", "audit only: where the files of the machine are")
 	osv := fs.String("vulnerabilities", "", "audit only: also ask this service about the installed packages, for example https://api.osv.dev")
+	rules := fs.String("rules", "", "scan only: also use these rules of YARA, files or directories separated by commas")
 	_ = fs.Parse(args)
 	switch cmd {
 	case "run", "join", "check":
+	case "scan":
+		return scan(fs.Args(), *rules)
 	case "audit":
 		return audit(*root, *osv)
 	case "help", "-h", "--help":

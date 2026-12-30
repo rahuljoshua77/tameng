@@ -25,6 +25,9 @@ What works, how that is known, and what is missing. The four groups are meant li
 | Backup, restart, recovery, refusal of a newer database, start with own rules that no longer work | `TestBackupAndRestart`, `TestMigrationsAreGuarded`, `TestStartWithBrokenOwnRules` |
 | Dashboard: all 17 pages, about 55 actions in a real browser, three widths | Headless Chrome against the running server; no errors in the console |
 | Gateway and server: findings go there, blocks come back, also after the server was away | `TestGatewayAndServer`, `TestServerIsAway` |
+| Malware: the rules | `TestSamples` has at least one example for every rule. `TestLikeYARA` compares the engine with YARA itself on thousands of random rules |
+| Malware: files while they are written, programs kept from starting, quarantine and back | `TestOnAccess` with a real kernel, `TestMalware` |
+| What the kernel reports: short programs, connections, programs without a file, access to the memory of others, shells on a connection, modules | `TestSensor` and `TestKernel` with real kernels, on amd64 and arm64 |
 | Speed under load | [Performance](performance.md) |
 
 ## Not fully verified
@@ -51,7 +54,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 | Setup of a machine | About 30 checks on Linux, 4 on macOS, none on Windows. Common advice, not the text of a standard |
 | Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen |
 | Databases | The logs of PostgreSQL and MySQL. No connection to a database |
-| Endpoint | Looks every few seconds. What lives shorter needs auditd, Sysmon or Falco |
+| Endpoint | On Linux from 5.8 the kernel reports everything. On older ones the agent looks every few seconds, and what lives shorter needs auditd |
 | Measures on machines | Linux only. Windows and macOS are only watched |
 | Suspending accounts, ending sessions | Tameng keeps the list; the application has to ask for it and act |
 | Reports | Markdown and JSON, no PDF |
@@ -64,7 +67,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 - Division by department or customer
 - E-mail as a channel
 - Encryption of stored events (use an encrypted disk)
-- Inspection of packets, a kernel sensor, a malware scanner
+- Inspection of packets
 - Models that learn by themselves. What is unusual is decided by simple statistics that an alert can explain
 
 ## Before a production use

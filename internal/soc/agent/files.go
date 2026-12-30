@@ -263,6 +263,11 @@ func (a *Agent) watchFiles(ctx context.Context) error {
 				w.have = was // again in the next round
 				return err
 			}
+			for _, o := range found {
+				if o.action == "created" || o.action == "changed" {
+					a.suspect(suspect{path: o.fields["file.path"], how: "changed"})
+				}
+			}
 		}
 		if len(found) > 0 || was == nil {
 			return w.save()

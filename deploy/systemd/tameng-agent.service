@@ -5,8 +5,17 @@
 # sudo cp tameng-agent.service /etc/systemd/system/ && sudo systemctl enable --now tameng-agent
 #
 # "allow" in agent.json decides what the server may ask of this machine:
-# block_ip, kill_process, lock_user, isolate_host. Without entries the agent
-# only watches. For lock_user, add /etc to ReadWritePaths.
+# block_ip, kill_process, lock_user, isolate_host, quarantine_file. Without
+# entries the agent only watches. For lock_user, add /etc to ReadWritePaths, for
+# quarantine_file the directories from which it may take files, such as /var/www.
+#
+# CAP_BPF and CAP_PERFMON are for what the kernel reports: every program and
+# connection. Without them, or with "kernel": false, the agent looks at /proc
+# every few seconds.
+#
+# To look at files while they are written, and for malware.prevent, the kernel
+# wants CAP_SYS_ADMIN. That is much; add it to CapabilityBoundingSet if you want
+# this. Without it files are looked at once a day and when a program starts.
 [Unit]
 Description=Tameng agent: watches this machine
 Documentation=https://github.com/rahuljoshua77/tameng
@@ -27,11 +36,14 @@ Nice=5
 
 StateDirectory=tameng-agent
 StateDirectoryMode=0700
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_PTRACE CAP_KILL CAP_NET_ADMIN CAP_CHOWN CAP_FOWNER
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_PTRACE CAP_KILL CAP_NET_ADMIN CAP_CHOWN CAP_FOWNER CAP_BPF CAP_PERFMON
+# Before Linux 5.11 the programs in the kernel count for this limit.
+LimitMEMLOCK=infinity
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-PrivateTmp=yes
+# The agent looks for malware in the /tmp of everybody, so it needs the real one.
+PrivateTmp=no
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
