@@ -548,6 +548,7 @@ func TestWithServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := DefaultConfig()
+	c.Setup, c.Packages.Watch = false, false // they would look at the real machine, and it is not web-1
 	c.Server, c.Fingerprint, c.Name, c.DataDir, c.Journal, c.Docker = "https://"+s.Address.String(), strings.ToUpper(s.Fingerprint()), "web-1", filepath.Join(dir, "state"), "off", ""
 	c.Logs = []tail.Watch{{Path: log, Format: "syslog"}}
 	c.Integrity.Paths, c.Integrity.Seconds = []string{watched}, 5
