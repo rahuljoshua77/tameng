@@ -220,6 +220,7 @@ func (t *Tracker) Before(v *Visit) Pre {
 		r = newRoute()
 	}
 	t.profileSignals(a, r, v, route, &p, now, add)
+	t.shapeSignals(r, v, route, add)
 	t.retrySignal(a, addr, v, route, now, add)
 
 	person := a

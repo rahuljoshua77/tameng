@@ -287,7 +287,7 @@
    "WSTG-ATHZ-02"
   ],
   "attacker": "An ordinary user calls admin endpoints, swaps the method, or falls back to an old API version.",
-  "defence": "Counts 401, 403 and 405 answers on different functions per visitor.",
+  "defence": "Counts 401, 403 and 405 answers on different functions per visitor, and records a write method on a path that has only been read so far.",
   "fix": "Authorise by role and refuse by default. Shut down old versions.",
   "status": "covered"
  },
@@ -423,7 +423,7 @@
    "WSTG-INJT-06"
   ],
   "attacker": "Replaces JSON with XML that carries a DOCTYPE.",
-  "defence": "Refuses ENTITY SYSTEM declarations.",
+  "defence": "Refuses ENTITY SYSTEM declarations, and records XML sent to a route that has only ever received JSON.",
   "fix": "Turn DTDs and external entities off in the parser.",
   "status": "covered"
  },

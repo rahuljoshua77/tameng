@@ -111,6 +111,7 @@ type savedRoute struct {
 	Actors  []string               `json:"a"`
 	Params  map[string]*savedParam `json:"p,omitempty"`
 	Shelves map[string]*savedShelf `json:"s,omitempty"`
+	Bodies  map[string]int         `json:"b,omitempty"`
 }
 
 type savedLine struct {
@@ -254,7 +255,7 @@ func (t *Tracker) Save(w io.Writer) error {
 }
 
 func (r *routeStat) saved(name string) *savedRoute {
-	s := &savedRoute{Name: name, N: r.n, Known: r.known, Nobody: r.nobody, Actors: set(r.actors).list(actorSetCap), Params: map[string]*savedParam{}, Shelves: map[string]*savedShelf{}}
+	s := &savedRoute{Name: name, N: r.n, Known: r.known, Nobody: r.nobody, Actors: set(r.actors).list(actorSetCap), Params: map[string]*savedParam{}, Shelves: map[string]*savedShelf{}, Bodies: maps.Clone(r.bodies)}
 	for k, p := range r.params {
 		s.Params[k] = &savedParam{N: p.n, Actors: set(p.actors).list(actorSetCap), Kinds: maps.Clone(p.kinds), MaxLen: p.maxLen, High: p.high.saved(), Low: p.low.saved(), Negative: p.negative.list(3), choices: p.clone()}
 	}
@@ -349,6 +350,9 @@ func (t *Tracker) restoreActor(s *savedActor) {
 func (t *Tracker) restoreRoute(s *savedRoute) {
 	r := newRoute()
 	r.known, r.nobody, r.n, r.actors = s.Known, s.Nobody, s.N, setOf(s.Actors[:min(len(s.Actors), actorSetCap)])
+	if len(s.Bodies) <= 8 {
+		r.bodies = s.Bodies
+	}
 	for k, p := range s.Params {
 		if p == nil || len(r.params) >= 200 {
 			continue
