@@ -63,7 +63,7 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 		sigs = append(sigs, core.Signal{Rule: "header.disputed", Method: "path-variant", Family: core.FamProtocol, Confidence: .8, Where: "header:X-Original-URI", Evidence: core.Evidence("a second address for the same request: " + st.disputed)})
 	}
 
-	v = &behaviour.Visit{Client: st.who.Client, Address: st.who.Address, Session: st.who.Session, Req: q, Staff: exempt, Account: g.subject(r, st.set.sessions), Print: st.print, Net: st.net}
+	v = &behaviour.Visit{Client: st.who.Client, Address: st.who.Address, Session: st.who.Session, Token: st.token, Req: q, Staff: exempt, Account: g.subject(r, st.set.sessions), Print: st.print, Net: st.net}
 	if st.hearsay {
 		v.Client, v.Address = "knock "+v.Client, "knock "+v.Address // must not count against the real owner of the address
 	}
@@ -198,7 +198,11 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	}
 	doubted := j.decision.Action == decide.Deny || j.decision.Action == decide.Block
 	out := behaviour.Outcome{Status: st.status, Score: j.decision.Fresh, Denied: refused, Excused: doubted && j.decision.Excused, Location: st.location, HTML: st.html, Declined: st.declined}
-	if doubted && !j.elsewhere {
+	// Being too fast is no attack. The limit of a rule refuses the request, and
+	// nothing of it is held against the visitor, unless the rule itself blocks.
+	hasty := j.decision.Action == decide.Deny && tooMany(j.signals) > 0
+	out.Hasty = hasty && refused
+	if doubted && !j.elsewhere && !hasty {
 		out.Field = refusedField(j.signals)
 	}
 	if j.visit.User != "" && st.status == http.StatusOK {
@@ -246,7 +250,7 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	} else if who.Seen {
 		who.Client = who.Address // a log does not tell enough to recognise a browser
 	}
-	if why, ok := cause(sigs); ok && !learned.Excused && j.decision.Action == decide.Deny {
+	if why, ok := cause(sigs); ok && !hasty && !learned.Excused && j.decision.Action == decide.Deny {
 		own, all := g.brain.Enforce.Denied(who, why)
 		if own || all {
 			block, d.Why = true, "refused again and again"

@@ -151,12 +151,15 @@ func Secrets(script []byte) (out []core.Signal) {
 			continue
 		}
 		for _, p := range l.res {
-			if m := p.re.FindString(s.text); m != "" && !reNoSecret.MatchString(m) {
-				out = append(out, core.Signal{Rule: l.id, Method: "info-leak", Family: core.FamResponse, Confidence: l.conf, Where: "response", Evidence: m})
+			for _, m := range p.re.FindAllString(s.text, 20) {
+				if !reNoSecret.MatchString(m) {
+					out = append(out, core.Signal{Rule: l.id, Method: "info-leak", Family: core.FamResponse, Confidence: l.conf, Where: "response", Evidence: m})
+					break
+				}
 			}
 		}
 	}
-	return out
+	return append(out, written(s.text)...)
 }
 
 // reNoSecret matches examples from the documentation of a service.

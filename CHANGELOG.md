@@ -2,8 +2,20 @@
 
 ## Unreleased
 
+### Security
+
+- `maze`: a page of another site, or a link, could put a customer in the maze and then run a script on the address of the real site. Requests from other sites, single links and anybody with a session no longer lead into it, and nothing in a page of the maze can run. **Do not enable `maze` in a version without this**
+- `maze`: what a visitor changes in it, and how many visitors one address can put in it, was not limited in memory
+
 ### Gateway
 
+- The `limit` of a rule refuses with 429 and nothing else. A visitor who kept on asking was blocked after a few refusals, and with them others behind the same address
+- The `limit` of a rule goes on working when somebody floods the gateway with invented visitors
+- Headers that say who a visitor is, such as `X-Forwarded-User`, `Remote-User` or `X-Forwarded-Client-Cert`, no longer reach the application from somebody who is not in `trusted_proxies`. **If a login proxy stands in front of Tameng, name it in `trusted_proxies` before you update.** From a trusted proxy they pass, with one report unless `app.proxy_headers` names them
+- The `limit` of a rule can count one value of a field, whoever sends it (`by: "value"`, `of: "phone"`): codes by SMS to one telephone, or guesses on one account, from any number of addresses
+- A session that another browser in another network uses while its own browser is still active is recorded (`session.moved`), as a hint and never a refusal by itself
+- Scripts of the site are searched for more credentials: a user and password for Basic, in an address, and values named secret, password or signing key
+- Reported once: an application that lets every other site read its answers with the login of the visitor, and session cookies without `HttpOnly` or `Secure`
 - `client_ip_header`: names a header in which a trusted proxy writes the address of the visitor, such as `CF-Connecting-IP`. It is read instead of `X-Forwarded-For`, and only from a peer in `trusted_proxies`
 - An address that names itself internal (`/internal/`, `/admin/`, `/debug/` and similar) that answers a visitor who sent no credential at all is reported once for each route, as advice and never as a refusal. `app.anonymous_paths` lists what is public on purpose
 - `maze`: an automated attacker that opens a decoy, or is refused for the way of a program, is not refused but kept in an endless site of invented pages with holes that answer the usual tests. Off by default; see `docs/maze.md`

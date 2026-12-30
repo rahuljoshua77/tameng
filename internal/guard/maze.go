@@ -44,17 +44,40 @@ import (
 const (
 	maxHeld         = 10_000 // visitors in the maze at once; past it nobody new is let in
 	maxMazeSleepers = 256    // answers that wait at the same time, so the delay cannot starve the gateway
-	maxEdits        = 64     // writes that a visitor can make that are remembered
+	maxHeldAddress  = 50     // of them from one address, or one attacker with many names would fill it
+
+	// What a visitor changes is remembered, within limits: it is the visitor who
+	// decides how much is written.
+	maxEdits     = 16     // records of one visitor
+	maxAllEdits  = 20_000 // records of all visitors
+	maxEditField = 16     // fields of one record
+	maxEditValue = 100    // bytes of one value
 )
 
 type mazeState struct {
-	mu   sync.Mutex
-	held map[string]*held
-	slow atomic.Int64
+	mu    sync.Mutex
+	held  map[string]*held
+	from  map[string]int // address -> visitors in the maze
+	edits int            // records that are remembered for all of them
+	slow  atomic.Int64
+}
+
+// drop lets a visitor out. The caller holds the lock.
+func (m *mazeState) drop(client string) {
+	h := m.held[client]
+	if h == nil {
+		return
+	}
+	delete(m.held, client)
+	m.edits -= len(h.edits)
+	if m.from[h.address]--; m.from[h.address] <= 0 {
+		delete(m.from, h.address)
+	}
 }
 
 // held is one visitor in the maze.
 type held struct {
+	address     string
 	since, last time.Time
 	n           int
 	why         string
@@ -65,24 +88,63 @@ type held struct {
 var automated = map[string]bool{"content-discovery": true, "scanner-tooling": true, "param-mining": true, "payload-probing": true,
 	"secret-file-probe": true, "spec-probe": true, "frontend-harvest": true, "graphql-introspection": true, "data-scrape": true}
 
+// gradual are the methods that take many requests to show. No single link can
+// make a visitor look like that.
+var gradual = map[string]bool{"content-discovery": true, "param-mining": true, "payload-probing": true}
+
 // mazeEntry says why this request puts its sender in the maze, or "" when it
 // does not. Only evidence that no customer produces counts: a decoy, or a refusal
 // for the way of a program. Whoever is known, trusted, let in by the operator,
 // a search engine, or a declared assessment never enters.
+//
+// Others can make the browser of a customer send a request, with a page of their
+// own or with a link. So a request that comes from another site never counts, one
+// that opens an address counts only for what takes many requests, and somebody
+// with a session or behind an address that regular users share stays out.
 func (g *Guard) mazeEntry(st *state, j judgement, r *http.Request) string {
 	m := st.set.maze
 	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay || st.crawler > 0 || j.failed || j.pre.Trusted || g.spared(m, r) {
 		return ""
 	}
+	if j.elsewhere || g.customer(st, r) || g.brain.Track.Shared(st.who.Address) {
+		return ""
+	}
+	opened := r.Header.Get("Sec-Fetch-Mode") == "navigate"
 	switch d := j.decision; {
-	case st.decoy != "":
+	case st.decoy != "" && !opened:
 		return "used a decoy credential"
-	case st.set.traps[st.path]:
+	case st.set.traps[st.path] && !opened:
 		return "opened an address that exists only to be found"
-	case (d.Action == decide.Deny || d.Action == decide.Block) && automated[d.Method]:
+	case (d.Action == decide.Deny || d.Action == decide.Block) && automated[d.Method] && (!opened || gradual[d.Method]):
 		return "refused for the way of a program (" + d.Method + ")"
 	}
 	return ""
+}
+
+// customer tells whether a request may carry the session of a real person. The
+// credentials that the maze itself hands out do not count, and neither does a
+// token that says it is not signed.
+func (g *Guard) customer(st *state, r *http.Request) bool {
+	if st.who.Session == "" || !st.token {
+		return st.who.Session != ""
+	}
+	a := r.Header.Get("Authorization")
+	if g.usesCanary(&http.Request{Header: http.Header{"Authorization": {a}}, URL: &url.URL{}}, nil) {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(a, "Bearer "), ".")
+	if len(parts) != 3 {
+		return true
+	}
+	head, _ := base64.RawURLEncoding.DecodeString(parts[0])
+	return parts[2] != g.mazeSignature(st.who.Client) && !reUnsigned.Match(head)
+}
+
+var reUnsigned = regexp.MustCompile(`(?i)"alg"\s*:\s*"none"`)
+
+// mazeSignature is the end of the token that the login of the maze gives out.
+func (g *Guard) mazeSignature(client string) string {
+	return base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%016x", g.mazeRand("jwt", client).Uint64()))
 }
 
 func (g *Guard) spared(m config.Maze, r *http.Request) bool {
@@ -91,10 +153,10 @@ func (g *Guard) spared(m config.Maze, r *http.Request) bool {
 }
 
 // mazeHolds renews and returns the record of a visitor that is in the maze.
-func (g *Guard) mazeHolds(st *state) (h *held, n int) {
+func (g *Guard) mazeHolds(st *state, r *http.Request) (h *held, n int) {
 	m := st.set.maze
-	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay {
-		return nil, 0
+	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay || g.customer(st, r) {
+		return nil, 0 // with a session it may be a customer who shares the address and the browser
 	}
 	g.maze.mu.Lock()
 	defer g.maze.mu.Unlock()
@@ -103,7 +165,7 @@ func (g *Guard) mazeHolds(st *state) (h *held, n int) {
 	}
 	now := g.now()
 	if now.Sub(h.last) > time.Duration(m.HoldMinutes)*time.Minute {
-		delete(g.maze.held, st.who.Client)
+		g.maze.drop(st.who.Client)
 		return nil, 0
 	}
 	h.last = now
@@ -117,19 +179,23 @@ func (g *Guard) mazeCatch(st *state, why string) bool {
 	g.maze.mu.Lock()
 	defer g.maze.mu.Unlock()
 	if g.maze.held == nil {
-		g.maze.held = map[string]*held{}
+		g.maze.held, g.maze.from = map[string]*held{}, map[string]int{}
+	}
+	if g.maze.from[st.who.Address] >= maxHeldAddress {
+		return false
 	}
 	if len(g.maze.held) >= maxHeld {
 		for k, h := range g.maze.held {
 			if now.Sub(h.last) > ttl {
-				delete(g.maze.held, k)
+				g.maze.drop(k)
 			}
 		}
 		if len(g.maze.held) >= maxHeld {
 			return false
 		}
 	}
-	g.maze.held[st.who.Client] = &held{since: now, last: now, why: why}
+	g.maze.held[st.who.Client] = &held{address: st.who.Address, since: now, last: now, why: why}
+	g.maze.from[st.who.Address]++
 	g.Count.Trapped.Add(1)
 	g.brain.Hand(g.canary(st.who.Client)[:16], brain.Handed{Client: st.who.Client, Address: st.who.Address, At: now, Path: "(maze)"})
 	g.log.Add(journal.Entry{Event: "system", Client: st.who.Client, Ref: st.ref, Note: "caught in the maze: " + why})
@@ -176,8 +242,11 @@ func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *
 		if h.edits == nil {
 			h.edits = map[string]map[string]any{}
 		}
-		if _, known := h.edits[in.path]; known || len(h.edits) < maxEdits {
+		if _, known := h.edits[in.path]; known {
 			h.edits[in.path] = out.edit
+		} else if g.maze.held[st.who.Client] == h && len(in.path) <= 256 && len(h.edits) < maxEdits && g.maze.edits < maxAllEdits {
+			h.edits[in.path] = out.edit
+			g.maze.edits++
 		}
 		g.maze.mu.Unlock()
 	}
@@ -191,6 +260,10 @@ func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *
 	hd.Set("Content-Type", out.ctype)
 	hd.Set("Cache-Control", "no-store")
 	hd.Set("X-Content-Type-Options", "nosniff")
+	// The maze repeats what it is sent, on the address of the real site. If a
+	// customer ever ends up here, nothing in the page may run with their session.
+	hd.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	hd.Set("Referrer-Policy", "no-referrer")
 	if out.status == http.StatusForbidden && strings.HasPrefix(in.path, "/admin") {
 		hd.Set("WWW-Authenticate", `Bearer realm="admin"`)
 	}
@@ -583,9 +656,13 @@ func (g *Guard) api(in mazeIn, fx effects, segs []string) mazeOut {
 			var sent map[string]any
 			if json.Unmarshal(in.body, &sent) == nil {
 				for k, v := range sent {
+					if s, ok := v.(string); ok && len(s) > maxEditValue {
+						continue
+					}
 					switch v.(type) {
 					case string, float64, bool:
-						if len(fields) < 16 && len(k) <= 40 && k != "id" && k != "_links" {
+						_, known := in.edits[k]
+						if (known || len(in.edits)+len(fields) < maxEditField) && len(k) <= 40 && k != "id" && k != "_links" {
 							fields[k] = v
 						}
 					}
@@ -780,8 +857,7 @@ func (g *Guard) login(in mazeIn) mazeOut {
 		return jsonOut(401, map[string]string{"error": "invalid credentials"})
 	}
 	enc := base64.RawURLEncoding.EncodeToString
-	rng := g.mazeRand("jwt", in.client)
-	token := enc([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc([]byte(`{"sub":"1","role":"admin","exp":1893456000}`)) + "." + enc([]byte(fmt.Sprintf("%016x", rng.Uint64())))
+	token := enc([]byte(`{"alg":"HS256","typ":"JWT"}`)) + "." + enc([]byte(`{"sub":"1","role":"admin","exp":1893456000}`)) + "." + g.mazeSignature(in.client)
 	return jsonOut(200, map[string]any{"token": token, "token_type": "Bearer", "expires_in": 3600, "user": map[string]any{"id": 1, "role": "admin", "email": "akun-1@example.com"}})
 }
 

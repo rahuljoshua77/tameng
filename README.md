@@ -94,7 +94,7 @@ The [catalogue](docs/platform/rule-catalogue.md) has all rules with their ATT&CK
 
 ## The gateway
 
-A reverse proxy for web applications that remembers. It inspects requests the way an application reads them, learns who owns which records, notices scans that take days, and corrects its own mistakes. 50 methods of autonomous penetration-testing agents are [catalogued](docs/attack-map.md). The [checklist of such an agent](docs/drill.md) and [ten attackers that adapt to every answer](docs/autonomous-attackers.md) run against it with every change.
+A reverse proxy for web applications that remembers. It inspects requests the way an application reads them, learns who owns which records, notices scans that take days, and corrects its own mistakes. 51 methods of autonomous penetration-testing agents are [catalogued](docs/attack-map.md). The [checklist of such an agent](docs/drill.md) and [ten attackers that adapt to every answer](docs/autonomous-attackers.md) run against it with every change.
 
 ```sh
 tameng protect http://127.0.0.1:3000            # only observes
@@ -195,7 +195,7 @@ The platform stores real addresses and user names, because nobody could repair a
 | Gateway | |
 |---|---|
 | [Dashboard tour](docs/dashboard.md) | Every page, with pictures |
-| [Attack map](docs/attack-map.md) | 50 methods, their status and permanent fixes |
+| [Attack map](docs/attack-map.md) | 51 methods, their status and permanent fixes |
 | [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, suspicious addresses |
 | [Benchmark](docs/benchmark.md) | Detection and false alarms on public data |
 

@@ -97,10 +97,20 @@ The general limit (`rps` and `burst` in the [configuration](configuration.md)) i
 |---|---|
 | `max` | Matching requests that are allowed within the window, 1 to 1,000,000 |
 | `per` | The window, from `1s` to `24h` |
-| `by` | `client` (default): an address with one browser or program. `address`: all clients of one address, which also stops somebody who changes the browser with every request. Use it for endpoints that people do not share, because an office or a mobile carrier is one address |
+| `by` | `client` (default): an address with one browser or program. `address`: all clients of one address, which also stops somebody who changes the browser with every request. Use it for endpoints that people do not share, because an office or a mobile carrier is one address. `value`: one value of the field that `of` names, whoever sends it |
+| `of` | With `value`: the name of the field, such as `phone`, or `.phone` at any depth |
 
+- **Codes by SMS and passwords need `value`.** An attacker with a thousand addresses stays below every limit for one of them, but there is only one telephone that they flood and one account that they guess:
+
+  ```json
+  { "id": "otp-target", "title": "Codes for one telephone: 5 an hour",
+    "when": [{"in": "path", "match": "^/api/otp/send"}],
+    "limit": {"max": 5, "per": "1h", "by": "value", "of": "phone"} }
+  ```
+
+  Spellings of one telephone number count as one, with or without a country code, spaces and dashes, and so do `name+1@` and `name+2@`. The values are kept in memory as hashes only. The owner of the number has to wait as well, so choose a limit that a person does not reach, and such a rule cannot block.
 - The count slides: ten requests at the end of one minute and ten at the start of the next are twenty within seconds, and count as such. Requests that are refused count as well, so whoever keeps on sending stays out until they stop.
-- `confidence` says what follows, as for every rule. The default, 0.85, refuses the request with **429 Too Many Requests** and a `Retry-After` header; the visitor is not blocked and may come back at once when the window allows it. Below 0.75 the request is only slowed down or recorded, from 0.9 the visitor is blocked as well. The method is `rate-burst` unless you name another.
+- `confidence` says what follows, as for every rule. The default, 0.85, refuses the request with **429 Too Many Requests** and a `Retry-After` header. The visitor is not blocked, however often they try, and may come back when the window allows it. Below 0.75 the request is only slowed down or recorded, from 0.9 the visitor is blocked as well. The method is `rate-burst` unless you name another.
 - A limit counts each endpoint on its own. A rule that fits many paths counts them together; write one rule for each endpoint that needs its own limit.
 - Networks in `allow_networks` are not counted. The counts live in memory: a restart clears them, and reading a changed rule file does not.
 - The [platform](platform/rules.md) can count per endpoint as well, over the log of the web server: a correlation of type `event_count` with `group-by: [source.ip, url.path]`.

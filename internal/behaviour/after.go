@@ -12,6 +12,7 @@ type Outcome struct {
 	Status   int
 	Score    float64 // fused score of the decision
 	Denied   bool    // the gateway answered instead of the upstream
+	Hasty    bool    // ...only because there were too many requests, which is not held against anybody
 	Excused  bool    // the cause lies elsewhere, so it is not held against an established visitor
 	Location string  // where a redirect leads, path and query
 	HTML     bool    // the answer is a page
@@ -42,6 +43,10 @@ func (t *Tracker) After(v *Visit, route string, o Outcome) (e Effect) {
 		}
 	}
 	a.reqs++
+	if o.Hasty {
+		a.last, addr.last = now, now
+		return
+	}
 	if o.Excused && trusted && a.excuse(now) {
 		a.last, addr.last = now, now
 		return Effect{Excused: true}

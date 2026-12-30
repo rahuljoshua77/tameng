@@ -379,7 +379,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, st))
 	st.exempt = inAny(ip, s.allow)
 	// A visitor in the maze never sees a refusal, so it is asked before the blocks.
-	if h, n := g.mazeHolds(st); h != nil {
+	if h, n := g.mazeHolds(st, r); h != nil {
 		g.mazeServe(w, r, st, h, n)
 		return
 	}
@@ -417,6 +417,9 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	begin := time.Now()
 	j := g.judge(r, st, prefix, truncated, st.exempt)
 	st.visit, st.found = j.visit, j.signals
+	if h := inspect.Identity(r.Header); peerTrusted && h != "" && !slices.ContainsFunc(s.app.ProxyHeaders, func(x string) bool { return strings.EqualFold(x, h) }) {
+		g.Expose("identity header", "header "+h, "The proxy in front passes on "+h+", which says who the visitor is. If the proxy sets it, name it in app.proxy_headers. If not, a visitor can send it and be anybody: let the proxy remove it.")
+	}
 	took := time.Since(begin)
 	if j.visit != nil && j.visit.Req != nil {
 		j.visit.Req.Shrink()
@@ -426,7 +429,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// The request was judged, so the books are closed as for a refusal; the
 		// incident says what gave the visitor away, and nobody is blocked.
 		j.decision.Action, j.decision.Why, st.baited = decide.Observe, "caught in the maze: "+why, true
-		h, n := g.mazeHolds(st)
+		h, n := g.mazeHolds(st, r)
 		g.mazeServe(w, r, st, h, n)
 		g.finish(st, j, true)
 		return
