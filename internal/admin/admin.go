@@ -424,7 +424,7 @@ func (s *Server) overview(*http.Request) (any, error) {
 	return map[string]any{
 		"enforce": s.Guard.Enforcing(), "started": s.Guard.Started(),
 		"requests": c.Requests.Load(), "allowed": c.Allowed.Load(), "observed": c.Observed.Load(), "slowed": c.Slowed.Load(),
-		"denied": c.Denied.Load(), "blocked": c.Blocked.Load(), "withheld": c.Withheld.Load(), "decoys": c.Decoys.Load(), "failures": c.Failures.Load(),
+		"denied": c.Denied.Load(), "blocked": c.Blocked.Load(), "withheld": c.Withheld.Load(), "decoys": c.Decoys.Load(), "trapped": c.Trapped.Load(), "mazed": c.Mazed.Load(), "failures": c.Failures.Load(),
 		"campaigns": len(s.Brain.Campaigns(1000)), "exposures": len(s.Brain.Exposures()), "open": open, "levels": levels, "false_positives": falsePos, "confirmed": confirmed, "blocks": len(blocked),
 		"actors": actors, "routes": routes, "mature": mature, "upstream": up, "upstream_error": upErr,
 		"ai": s.Brain.AI.Usage(), "journal_dropped": s.Log.Dropped.Load(),
@@ -472,7 +472,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 		name string
 		v    int64
 	}{{"requests", c.Requests.Load()}, {"allowed", c.Allowed.Load()}, {"observed", c.Observed.Load()}, {"slowed", c.Slowed.Load()}, {"denied", c.Denied.Load()},
-		{"blocked", c.Blocked.Load()}, {"responses_withheld", c.Withheld.Load()}, {"decoys_served", c.Decoys.Load()}, {"log_events", c.Witnessed.Load()}, {"challenges", c.Challenged.Load()}, {"inspection_failures", c.Failures.Load()},
+		{"blocked", c.Blocked.Load()}, {"responses_withheld", c.Withheld.Load()}, {"decoys_served", c.Decoys.Load()}, {"maze_visitors", c.Trapped.Load()}, {"maze_pages", c.Mazed.Load()}, {"log_events", c.Witnessed.Load()}, {"challenges", c.Challenged.Load()}, {"inspection_failures", c.Failures.Load()},
 		{"upstream_5xx", c.Upstream5xx.Load()}, {"journal_dropped", s.Log.Dropped.Load()}} {
 		fmt.Fprintf(w, "# TYPE tameng_%s_total counter\ntameng_%s_total %d\n", m.name, m.name, m.v)
 	}

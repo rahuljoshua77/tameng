@@ -50,6 +50,17 @@ type Capture struct {
 // MaxCaptureBody is the most of a body that capture can keep.
 const MaxCaptureBody = 64 << 10
 
+// Maze answers an automated attacker with an endless site of invented pages
+// instead of a refusal. It is off by default: whoever is wrongly taken for an
+// attacker sees invented data, so read docs/maze.md first.
+type Maze struct {
+	Enabled     bool     `json:"enabled"`
+	HoldMinutes int      `json:"hold_minutes"`      // a visitor that stays quiet this long is let out
+	DelayMS     int      `json:"delay_ms"`          // pause before every answer, 0 for none
+	MaxDelaySec int      `json:"max_delay_seconds"` // the longest that a "time-based hole" keeps a request
+	SpareAgents []string `json:"spare_agents"`      // User-Agent prefixes of assessments that you ordered
+}
+
 // Config is the whole file. Secrets come from the environment, never from here.
 type Config struct {
 	Listen          string           `json:"listen"`
@@ -85,6 +96,7 @@ type Config struct {
 	ShutdownDelay   int              `json:"shutdown_delay_seconds"` // keep serving this long after a stop signal
 	Brain           brain.Config     `json:"brain"`
 	Capture         Capture          `json:"capture"`
+	Maze            Maze             `json:"maze"`
 }
 
 // Default is a safe start: it only observes.
@@ -99,7 +111,8 @@ func Default() Config {
 		Brain:          brain.Config{Assets: []brain.Asset{}},
 		SuspectLists:   []string{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
 		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true,
-		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048}}
+		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
+		Maze:    Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}}}
 	c.AI.Defaults()
 	return c
 }
@@ -334,6 +347,14 @@ func (c *Config) Validate() error {
 	}
 	if c.Capture.BodyBytes < 0 || c.Capture.BodyBytes > MaxCaptureBody {
 		bad("capture.body_bytes %d: use 0 to %d", c.Capture.BodyBytes, MaxCaptureBody)
+	}
+	if m := c.Maze; m.HoldMinutes < 1 || m.HoldMinutes > 1440 || m.DelayMS < 0 || m.DelayMS > 5000 || m.MaxDelaySec < 0 || m.MaxDelaySec > 30 {
+		bad("maze: hold_minutes is 1 to 1440, delay_ms 0 to 5000, max_delay_seconds 0 to 30")
+	}
+	for _, a := range c.Maze.SpareAgents {
+		if len(a) < 4 {
+			bad("maze.spare_agents %q: use at least four characters, or every visitor would be spared", a)
+		}
 	}
 	for _, h := range c.Capture.DeviceHeaders {
 		if h == "" || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) }) {

@@ -4,6 +4,7 @@
 
 ### Gateway
 
+- `maze`: an automated attacker that opens a decoy, or is refused for the way of a program, is not refused but kept in an endless site of invented pages with holes that answer the usual tests. Off by default; see `docs/maze.md`
 - A request built differently from the rest of its route is recorded as a hint (never refused by itself): another kind of body than the route always gets (`profile.content-type`, for example XML on a JSON route), and a write method on a path that has only been read (`profile.method-swap`). Both add weight to other evidence
 - Rules can carry a `limit` (`max`, `per`, `by`) and become a rate limit for one endpoint: a login, a code by SMS, an export. Above the limit the request is refused with 429 and `Retry-After`, or slowed down or recorded, depending on the confidence of the rule. See `docs/rules.md`
 

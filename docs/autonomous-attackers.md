@@ -49,6 +49,10 @@ Read the table with care:
 
 A test fails when any of these results gets worse, and another one when people who behave in a similar way are refused: an office behind one address, somebody who writes one sentence in nine ways, a template with sixty names, a new version of the site with new fields.
 
+## Keep them busy
+
+A refusal tells a program to change its approach. The [maze](maze.md) tells it that it is getting somewhere: whoever gave itself away gets an endless site of invented pages, and spends its time and its model's tokens on holes that do not exist.
+
 ## What you can do
 
 1. **Say whose session it is.** Without that, Tameng cannot know who owns a record. One header is enough, see [Say whose session it is](integration.md#3-say-whose-session-it-is).

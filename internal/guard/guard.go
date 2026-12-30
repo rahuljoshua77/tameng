@@ -44,6 +44,7 @@ type settings struct {
 	decoys   bool
 	traps    map[string]bool // paths that only somebody who took the site apart knows
 	capture  capture
+	maze     config.Maze
 }
 
 // Counters are shown on the dashboard and at /metrics.
@@ -51,6 +52,7 @@ type Counters struct {
 	Requests, Allowed, Observed, Slowed, Denied, Blocked, Withheld, Decoys, Failures, Upstream5xx atomic.Int64
 	Challenged, Solved, Witnessed                                                                 atomic.Int64
 	Sessions, Identified, Logins                                                                  atomic.Int64 // for the setup page
+	Trapped, Mazed                                                                                atomic.Int64 // visitors caught in the maze, and the pages that they were given
 }
 
 // Seen is a judged request in readable form, for the Tameng server.
@@ -88,6 +90,7 @@ type Guard struct {
 	Series   Series
 	unlisted atomic.Pointer[string]
 	known    atomic.Pointer[inspect.RuleSet]
+	maze     mazeState
 	rates    *inspect.Limiter // counts for the rules that have a limit
 	suspects atomic.Pointer[netSet]
 	feedMu   sync.Mutex
@@ -272,7 +275,7 @@ func dropAliases(h http.Header) {
 
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
-	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture)}
+	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -373,6 +376,12 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	g.identify(r, st, ip)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, st))
+	st.exempt = inAny(ip, s.allow)
+	// A visitor in the maze never sees a refusal, so it is asked before the blocks.
+	if h, n := g.mazeHolds(st); h != nil {
+		g.mazeServe(w, r, st, h, n)
+		return
+	}
 	if g.stopped(w, r, st) {
 		return
 	}
@@ -405,7 +414,6 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	begin := time.Now()
-	st.exempt = inAny(ip, s.allow)
 	j := g.judge(r, st, prefix, truncated, st.exempt)
 	st.visit, st.found = j.visit, j.signals
 	took := time.Since(begin)
@@ -413,6 +421,15 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		j.visit.Req.Shrink()
 	}
 	g.Series.at(g.now()).inspect[g.Inspect.Observe(took)].Add(1)
+	if why := g.mazeEntry(st, j, r); why != "" && g.mazeCatch(st, why) {
+		// The request was judged, so the books are closed as for a refusal; the
+		// incident says what gave the visitor away, and nobody is blocked.
+		j.decision.Action, j.decision.Why, st.baited = decide.Observe, "caught in the maze: "+why, true
+		h, n := g.mazeHolds(st)
+		g.mazeServe(w, r, st, h, n)
+		g.finish(st, j, true)
+		return
+	}
 	d := j.decision
 	refuse := false
 	if g.challenge(w, r, st, j) {
