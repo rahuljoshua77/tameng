@@ -86,7 +86,7 @@ The project publishes the same two measures for well-known products ([report, 20
 
 ## Tests of other projects
 
-The regression tests of the [OWASP Core Rule Set](https://github.com/coreruleset/coreruleset) (CRS) check every single rule with small, often odd fragments. The [CrowdSec hub](https://github.com/crowdsecurity/hub) has one exploit request for each published vulnerability it covers. Both show where Tameng has gaps. Half *a* was read to close them, half *b* never was.
+The regression tests of the [OWASP Core Rule Set](https://github.com/coreruleset/coreruleset) (CRS) check every single rule with small, often odd fragments. The [CrowdSec hub](https://github.com/crowdsecurity/hub) has one exploit request for each published vulnerability it covers. Half *a* was read and used for tuning, half *b* never was.
 
 | | First run, all | Half *a*, after it was used for tuning | Half *b*, never read |
 |---|---|---|---|

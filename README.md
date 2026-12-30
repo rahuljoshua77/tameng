@@ -201,10 +201,6 @@ The platform stores real addresses and user names, because nobody could repair a
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-## Acknowledgements
-
-Tameng is an independent defence. The regression tests of the [OWASP Core Rule Set](https://github.com/coreruleset/coreruleset) and the exploit requests of the [CrowdSec hub](https://github.com/crowdsecurity/hub) showed where it had gaps; its rules were written independently. Built with the help of [Claude Code](https://claude.com/claude-code).
-
 ## License
 
 [Apache License 2.0](LICENSE). The bundled B612 typeface is under the [SIL Open Font License](internal/admin/ui/fonts/OFL.txt).
