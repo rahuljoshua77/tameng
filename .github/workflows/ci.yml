@@ -29,6 +29,10 @@ jobs:
       - run: make build
       - run: make test
       - run: make race
+      - name: The agent with the kernel itself
+        run: |
+          go test -c -o agent.test ./internal/soc/agent
+          sudo env TAMENG_TEST_KERNEL=1 ./agent.test -test.v -test.run 'OnAccess'
       - name: The rules find what they promise
         run: ./bin/tameng rules test internal/soc/rules/*.yml
       - name: Measure false positives

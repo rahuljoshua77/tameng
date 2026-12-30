@@ -149,6 +149,7 @@ type processes struct {
 	last  uint64 // the newest start that was reported
 	first bool
 	sums  map[string]summed
+	then  func(process) // called for each new one
 }
 
 type summed struct{ stamp, sum string }
@@ -187,6 +188,9 @@ func (w *processes) round() ([]observation, error) {
 		}
 		w.fs.fill(&x)
 		out = append(out, w.observe(x))
+		if w.then != nil {
+			w.then(x)
+		}
 	}
 	if w.first {
 		slog.Info("the agent has remembered the running processes and reports new ones from now on", "processes", len(now))
@@ -243,8 +247,15 @@ func (w *processes) sum(x process) string {
 	return sum
 }
 
+// launched has the program of a new process looked at.
+func (a *Agent) launched(x process) {
+	if x.exe != "" {
+		a.suspect(suspect{path: x.exe, how: "started", process: &x})
+	}
+}
+
 func (a *Agent) watchProcesses(ctx context.Context) error {
-	w := &processes{fs: &procfs{root: a.proc}, state: filepath.Join(a.conf.DataDir, "processes.json")}
+	w := &processes{fs: &procfs{root: a.proc}, state: filepath.Join(a.conf.DataDir, "processes.json"), then: a.launched}
 	w.load()
 	saved := uint64(0)
 	return every(ctx, a.fast, func() error {

@@ -52,6 +52,7 @@ func TestIsolationBehindAProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := DefaultConfig()
+	c.Malware.On = false
 	c.Server, c.Fingerprint, c.Allow = "https://soc.example.com:8443", fmt.Sprintf("%x", sha256.Sum256(srv.Certificate().Raw)), []string{"isolate_host"}
 	a := testAgent(t, c, map[string]string{"nft": nft})
 	// What HTTPS_PROXY does; the environment is read only once per process.
@@ -91,6 +92,7 @@ func TestIsolationThatCutsOffTheServerIsTakenBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := DefaultConfig()
+	c.Malware.On = false
 	c.Server, c.Allow = srv.URL, []string{"isolate_host"}
 	a := testAgent(t, c, map[string]string{"nft": nft})
 	if err := a.link.json(context.Background(), "POST", "/agent/hello", struct{}{}, nil); err != nil {
