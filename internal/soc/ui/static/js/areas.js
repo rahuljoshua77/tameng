@@ -6,7 +6,7 @@ import { alertTable, eventTable } from "./watch.js";
 import { propose } from "./respond.js";
 
 // The rules that belong to each view.
-const LOGIN = "ssh-*,login-*,web-login-*,intel-login,aws-root-login,chain-scan-logins", NETWORK = "network-*,intel-attacker,intel-outbound", MACHINE = "linux-*,windows-*,crypto-*,docker-*,falco-*,privileged-*,malware-*,intel-file";
+const LOGIN = "ssh-*,login-*,web-login-*,intel-login,aws-root-login,chain-scan-logins", NETWORK = "network-*,intel-attacker,intel-outbound", MACHINE = "linux-*,windows-*,crypto-*,docker-*,falco-*,privileged-*,malware-*,kernel-*,intel-file";
 
 const top = (r, to, none) => (r.items.length ? bars(r.items.map((x) => ({ name: x.value, value: x.n, to: to(encodeURIComponent(x.value)) }))) : empty(none));
 const sum = (points, key) => points.reduce((n, p) => n + (p[key] || 0), 0);

@@ -1,0 +1,134 @@
+title: Process has become root through a hole
+id: kernel-root-gained
+description: A process of an ordinary user runs as root all at once, without a setuid program such as sudo and without the capability for it. That is what a successful attack on the kernel looks like.
+tags: [attack.privilege_escalation, attack.t1068]
+falsepositives: [A test of an exploit by your own people]
+level: critical
+logsource: {product: tameng, service: kernel}
+detection:
+  selection: {event.action: root-gained}
+  condition: selection
+tameng:
+  confidence: 0.9
+  entity: [host.name, user.name]
+  response: [Isolate the machine., 'Stop the process, and lock the user.', 'Look at how this user got onto the machine, and at everything that ran as root since then.', 'Update the kernel, and set the machine up again: whoever was root can have changed anything.']
+  tests:
+    - {name: a shell as root, fires: true, events: [{event.category: process, event.action: root-gained, process.name: sh, user.name: www-data, user.effective.name: root, host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: an ordinary program, fires: false, events: [{event.category: process, event.action: started, process.name: sh, user.name: www-data, host.name: web-1, log.product: linux, log.category: process_creation}]}
+---
+title: Shell takes its commands from the network
+id: kernel-shell-on-connection
+description: The standard input of a shell is a connection to another machine. Somebody there types commands here (reverse shell or bind shell).
+tags: [attack.execution, attack.t1059.004, attack.command_and_control, attack.t1095]
+falsepositives: [Old services that inetd or xinetd starts and that are shell scripts]
+level: critical
+logsource: {product: tameng, service: kernel}
+detection:
+  selection: {event.action: shell-on-connection}
+  condition: selection
+tameng:
+  confidence: 0.9
+  entity: [host.name, destination.ip]
+  response: [Stop the process., Isolate the machine., 'Look at the parent of the process: it is the program with the hole.', Look for other machines that are connected to the same address.]
+  tests:
+    - {name: a shell of the web server, fires: true, events: [{event.category: process, event.action: shell-on-connection, process.name: bash, process.parent.name: php-fpm8.2, user.name: www-data, destination.ip: 203.0.113.9, destination.port: "4444", host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: a connection of curl, fires: false, events: [{event.category: network, event.action: connection, process.name: curl, destination.ip: 203.0.113.9, host.name: web-1, log.product: linux, log.category: network_connection}]}
+---
+title: Shell opens a connection by itself
+id: kernel-shell-connects
+description: A shell has opened a connection without a program such as curl. Scripts that wait for a database do so, and so do attackers when there is no other tool.
+tags: [attack.execution, attack.t1059.004]
+falsepositives: ['Scripts that test with /dev/tcp whether a service is there', User names that come from LDAP or NIS]
+level: medium
+logsource: {product: tameng, service: kernel}
+detection:
+  selection: {event.action: shell-connects}
+  directory: {destination.port: ["111", "389", "636", "3268", "3269"]}
+  condition: selection and not directory
+tameng:
+  confidence: 0.5
+  entity: [host.name, destination.ip]
+  response: [Look at the command line and at the parent., 'If it is a script of your own, add an exception for it.']
+  tests:
+    - {name: bash, fires: true, events: [{event.category: process, event.action: shell-connects, process.name: bash, destination.ip: 203.0.113.9, destination.port: "443", host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: LDAP, fires: false, events: [{event.category: process, event.action: shell-connects, process.name: bash, destination.ip: 192.0.2.5, destination.port: "636", host.name: web-1, log.product: tameng, log.service: kernel}]}
+---
+title: Program that exists only in memory
+id: kernel-program-without-file
+description: A program was started that was never in a directory. Attackers do this so that nothing is left to find.
+tags: [attack.defense_evasion, attack.t1620]
+falsepositives: ['Tools for containers and some programs that unpack themselves']
+level: high
+logsource: {product: tameng, service: kernel}
+detection:
+  selection: {event.action: program-without-file}
+  runtime: {process.parent.name: [runc, crun, containerd-shim, containerd-shim-runc-v2, conmon, podman, dockerd, lxc-start, lxc-attach]}
+  condition: selection and not runtime
+tameng:
+  confidence: 0.75
+  entity: [host.name, process.executable]
+  response: ['Save /proc/<pid>/exe before you stop the process, because there is no other copy.', Look at the parent and at its connections., Isolate the machine if nobody can explain it.]
+  tests:
+    - {name: from memory, fires: true, events: [{event.category: process, event.action: program-without-file, process.name: "memfd:x", process.executable: "memfd:x", process.parent.name: python3, host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: a container starts, fires: false, events: [{event.category: process, event.action: program-without-file, process.name: "memfd:crun", process.executable: "memfd:crun", process.parent.name: conmon, host.name: web-1, log.product: tameng, log.service: kernel}]}
+---
+title: Process takes hold of a service
+id: kernel-attached-to-service
+description: A process can read and change the memory of a service that handles logins or requests. Passwords are read this way, and code is put into other programs.
+tags: [attack.credential_access, attack.t1003.007, attack.defense_evasion, attack.t1055]
+falsepositives: [A debugger or profiler that somebody uses on purpose]
+level: high
+logsource: {product: tameng, service: kernel}
+detection:
+  selection:
+    event.action: process-attached
+    target.process.name: [sshd, sshd-session, sshd-auth, systemd, systemd-logind, init, cron, crond, login, su, sudo, agetty, gdm-password, gnome-keyring-d, vsftpd, nginx, apache2, httpd, dockerd, containerd, kubelet, vault, sssd]
+  condition: selection
+tameng:
+  confidence: 0.75
+  entity: [host.name, process.executable]
+  response: [Ask who uses a debugger on this machine., 'Otherwise isolate the machine, and change the passwords that were used on it.']
+  tests:
+    - {name: the memory of sshd, fires: true, events: [{event.category: process, event.action: process-attached, process.name: x, target.process.name: sshd, host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: a program of one's own, fires: false, events: [{event.category: process, event.action: process-attached, process.name: gdb, target.process.name: my-tool, host.name: web-1, log.product: tameng, log.service: kernel}]}
+---
+title: Foreign module in the kernel
+id: kernel-module-foreign
+description: A module was loaded that does not belong to this kernel or has no valid signature, and not in the usual way. Rootkits come like this.
+tags: [attack.persistence, attack.t1547.006, attack.defense_evasion, attack.t1014]
+falsepositives: [Somebody develops or tests a driver]
+level: high
+logsource: {product: tameng, service: kernel}
+detection:
+  selection:
+    event.action: kernel-module-loaded
+    kernel.module.taints|contains: [unsigned, out-of-tree, forced]
+  usual: {process.name: [modprobe, kmod, systemd-udevd, udevadm, systemd-modules-load, systemd-modules]}
+  condition: selection and not usual
+tameng:
+  confidence: 0.75
+  entity: [host.name, kernel.module.name]
+  response: ['Ask who has loaded it. If nobody knows, isolate the machine.', Do not trust what programs on this machine show., Set the machine up again.]
+  tests:
+    - {name: insmod, fires: true, events: [{event.category: process, event.action: kernel-module-loaded, process.name: insmod, kernel.module.name: x, kernel.module.taints: "out-of-tree,unsigned", host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: a graphics driver, fires: false, events: [{event.category: process, event.action: kernel-module-loaded, process.name: modprobe, kernel.module.name: nvidia, kernel.module.taints: "out-of-tree,proprietary", host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: one of the kernel, fires: false, events: [{event.category: process, event.action: kernel-module-loaded, process.name: insmod, kernel.module.name: dummy, host.name: web-1, log.product: tameng, log.service: kernel}]}
+---
+title: Unknown program was loaded into the kernel
+id: kernel-program-foreign
+description: A process has loaded a program into the kernel (eBPF) that is not known for it. Sensors and tools for networks do so, and newer rootkits.
+tags: [attack.defense_evasion, attack.t1014]
+falsepositives: [Tools for networks and performance]
+level: medium
+logsource: {product: tameng, service: kernel}
+detection:
+  selection: {event.action: kernel-program-loaded}
+  usual: {process.name|startswith: [systemd, runc, crun, dockerd, containerd, podman, conmon, cilium, calico, falco, tetragon, tracee, bpftrace, bpftool, tameng, suricata, snapd, snap-confine, NetworkManager, kubelet, lxc, lxd, incus, ip, tc]}
+  condition: selection and not usual
+tameng:
+  confidence: 0.45
+  entity: [host.name, process.executable]
+  response: ['Look at it with bpftool prog list, and ask who uses this tool.', 'If it is known, add an exception for the program.']
+  tests:
+    - {name: something else, fires: true, events: [{event.category: process, event.action: kernel-program-loaded, process.name: updater, kernel.program.name: hide, host.name: web-1, log.product: tameng, log.service: kernel}]}
+    - {name: a container starts, fires: false, events: [{event.category: process, event.action: kernel-program-loaded, process.name: runc, host.name: web-1, log.product: tameng, log.service: kernel}]}

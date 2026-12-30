@@ -69,6 +69,7 @@ type Agent struct {
 
 	suspects chan suspect // files that the search for malware should look at now
 	hunt     atomic.Pointer[hunter]
+	live     live // what the kernel reports by itself
 }
 
 // problem is a failure of a part. It counts until the part has run for a while
@@ -474,6 +475,9 @@ func (a *Agent) Run(ctx context.Context) error {
 	if exists(filepath.Join(a.proc, "self", "stat")) {
 		if a.conf.Processes {
 			parts["processes"] = a.watchProcesses
+			if a.conf.Kernel {
+				parts["kernel"] = a.watchKernel
+			}
 		}
 		if a.conf.Connections {
 			parts["connections"] = a.watchConnections

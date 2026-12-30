@@ -34,6 +34,7 @@
 
 ### Platform
 
+- [What the kernel reports](docs/platform/kernel.md): on Linux from 5.8 the agent sees every program and connection, however short, without another sensor. Seven new rules: root through a hole, a shell that is steered over the network, programs that exist only in memory, access to the memory of services, and what is loaded into the kernel. **The agent needs CAP_BPF and CAP_PERFMON for this**, so copy the new unit when you update; without them it works as before
 - [Malware](docs/platform/malware.md): the agent looks for it in files and in every program that starts, with 33 built-in rules and your own YARA rules. It can keep such programs from starting (`malware.prevent`), and the server can ask for a file to be put into quarantine (`quarantine_file`). `tameng agent scan` does it once, without a server
 - The agent checks how a machine is set up, reports changes of packages, and can ask OSV for holes in them. `tameng agent audit` does it once, without a server
 - Decoders and rules for GitHub, Azure, Microsoft Entra, Okta and Google Workspace. Their logins count for the rules about guessing and spraying

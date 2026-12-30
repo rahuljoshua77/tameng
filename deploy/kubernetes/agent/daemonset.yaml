@@ -30,7 +30,7 @@ spec:
             runAsUser: 0 # the logs of the node belong to root
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
-            capabilities: { drop: [ALL], add: [DAC_READ_SEARCH, SYS_PTRACE] }
+            capabilities: { drop: [ALL], add: [DAC_READ_SEARCH, SYS_PTRACE, BPF, PERFMON] } # the last two: the kernel reports programs and connections
             seccompProfile: { type: RuntimeDefault }
           volumeMounts:
             - { name: config, mountPath: /etc/tameng, readOnly: true }

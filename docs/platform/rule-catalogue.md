@@ -6,7 +6,7 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 <!-- begin rules, written by make docs -->
 
-123 rules raise alerts and carry 274 tests. 41 more only select events for them. Together they touch 96 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+130 rules raise alerts and carry 289 tests. 41 more only select events for them. Together they touch 100 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -158,6 +158,18 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `network-port-scan` | **Port scan.** One address tried many different ports of a machine within a short time. | medium | 0.85 | T1595.001, T1046 |
 | `network-suspicious-port` | **Connection to a port that is used by attack tools.** A machine inside connected to a port on the internet that is the usual one of remote control tools. | medium | 0.55 | T1571 |
 | `network-sweep` | **Scan for one service on many machines.** One address tried the same port on many machines. | medium | 0.80 | T1595.001, T1018 |
+
+## Reported by the kernel
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `kernel-attached-to-service` | **Process takes hold of a service.** A process can read and change the memory of a service that handles logins or requests. Passwords are read this way, and code is put into other programs. | high | 0.75 | T1003.007, T1055 |
+| `kernel-module-foreign` | **Foreign module in the kernel.** A module was loaded that does not belong to this kernel or has no valid signature, and not in the usual way. Rootkits come like this. | high | 0.75 | T1547.006, T1014 |
+| `kernel-program-foreign` | **Unknown program was loaded into the kernel.** A process has loaded a program into the kernel (eBPF) that is not known for it. Sensors and tools for networks do so, and newer rootkits. | medium | 0.45 | T1014 |
+| `kernel-program-without-file` | **Program that exists only in memory.** A program was started that was never in a directory. Attackers do this so that nothing is left to find. | high | 0.75 | T1620 |
+| `kernel-root-gained` | **Process has become root through a hole.** A process of an ordinary user runs as root all at once, without a setuid program such as sudo and without the capability for it. That is what a successful attack on the kernel looks like. | critical | 0.90 | T1068 |
+| `kernel-shell-connects` | **Shell opens a connection by itself.** A shell has opened a connection without a program such as curl. Scripts that wait for a database do so, and so do attackers when there is no other tool. | medium | 0.50 | T1059.004 |
+| `kernel-shell-on-connection` | **Shell takes its commands from the network.** The standard input of a shell is a connection to another machine. Somebody there types commands here (reverse shell or bind shell). | critical | 0.90 | T1059.004, T1095 |
 
 ## Sequences over several sources
 

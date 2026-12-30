@@ -34,7 +34,8 @@ type Config struct {
 	Channels    []string     `json:"windows_channels"`
 	Integrity   Integrity    `json:"integrity"`
 	Processes   bool         `json:"processes"`
-	Setup       bool         `json:"setup"` // check how the machine is set up, every few hours
+	Kernel      bool         `json:"kernel"` // Linux: have the kernel report programs and connections
+	Setup       bool         `json:"setup"`  // check how the machine is set up, every few hours
 	Packages    Packages     `json:"packages"`
 	Malware     Malware      `json:"malware"`
 	Connections bool         `json:"connections"`
@@ -57,7 +58,7 @@ var measures = []string{"block_ip", "kill_process", "lock_user", "isolate_host",
 // DefaultConfig fits the operating system. Files that do not exist are no
 // problem; they are read as soon as they appear.
 func DefaultConfig() Config {
-	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Setup: true, Packages: Packages{Watch: true}, Malware: Malware{On: true, Hours: 24, MaxMB: 32, Paths: []string{}, Ignore: []string{}, Rules: []string{}}, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
+	c := Config{DataDir: "/var/lib/tameng-agent", Journal: "auto", Processes: true, Connections: true, Kernel: true, Setup: true, Packages: Packages{Watch: true}, Malware: Malware{On: true, Hours: 24, MaxMB: 32, Paths: []string{}, Ignore: []string{}, Rules: []string{}}, Allow: []string{}, SpoolMB: 512, Channels: []string{}, Logs: []tail.Watch{}, Integrity: Integrity{Seconds: 60, Paths: []string{}, Ignore: []string{}}}
 	switch runtime.GOOS {
 	case "linux":
 		c.Docker = "/var/run/docker.sock"

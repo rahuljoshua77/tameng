@@ -85,6 +85,7 @@ Without files the server makes a certificate at the first start and prints its f
 | `integrity.every_seconds` | `60` | | |
 | `integrity.root` | none | | In a container: where the files of the machine are mounted, such as `/host` |
 | `processes`, `connections` | `true` | | Look at new processes, and at listening ports and connections |
+| `kernel` | `true` | | Linux: the kernel reports every program that starts and every connection. See [what the kernel reports](kernel.md) |
 | `setup` | `true` | | Check every six hours how the machine is set up: accounts, SSH, rights of files, kernel, open services. Each check is reported once, and again when it changes. `tameng agent audit` shows it at once, without a server |
 | `packages.watch` | `true` | | Report packages that are installed, updated or removed |
 | `packages.vulnerabilities` | none | | The address of a service with the API of OSV, such as `https://api.osv.dev`. Once a day the agent asks it for holes that an update closes. **The names and versions of your packages are sent there** |
@@ -104,7 +105,7 @@ Without files the server makes a certificate at the first start and prints its f
 
 `tameng agent scan PATH...` looks for malware once, without a server and without changing anything; `-rules` adds your own YARA rules. See [malware](malware.md).
 
-Programs that end within a second are seen only when the kernel reports them. On Linux, load [`deploy/auditd/tameng.rules`](../../deploy/auditd/tameng.rules); on Windows, install Sysmon.
+Programs that end within a second are seen only when the kernel [reports them](kernel.md). On a Linux where the agent cannot have that, load [`deploy/auditd/tameng.rules`](../../deploy/auditd/tameng.rules); on Windows, install Sysmon.
 
 ## Gateway
 
