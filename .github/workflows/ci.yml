@@ -99,6 +99,8 @@ jobs:
           go test -c -o kernel.test ./internal/soc/kernel
           sudo env TAMENG_TEST_KERNEL=1 GITHUB_ACTIONS=true ./kernel.test -test.v
           sudo env TAMENG_TEST_KERNEL=1 ./agent.test -test.v -test.run 'OnAccess|TestKernel'
+          # While memory is cleaned up all the time, a decision that waits for itself shows.
+          sudo env TAMENG_TEST_KERNEL=1 GOGC=1 ./agent.test -test.short -test.count 20 -test.run OnAccess
 
   # What the rules for malware have to find is put together only here.
   samples:

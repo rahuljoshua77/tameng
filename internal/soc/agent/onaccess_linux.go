@@ -4,26 +4,34 @@ package agent
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
+
+	"github.com/rahuljoshua77/tameng/internal/soc/malware"
 )
 
 // The kernel tells the agent about files through fanotify: after somebody has
 // written one, and, if the configuration wants it, before a program starts. In
 // that case the program waits for the answer. An answer that takes too long is
-// yes, and so is the end of the agent: a machine on which nothing starts any
+// yes, and so is the end of the one who answers: a machine on which nothing starts any
 // more would be worse than what this protects against.
 
 const (
@@ -159,43 +167,236 @@ func (a *Agent) onAccess(ctx context.Context, wg *sync.WaitGroup, h *hunter) err
 	return nil
 }
 
-// prevent has the kernel ask before each start of a program.
+// The one who decides whether a program may start must never wait for a program
+// to start. The agent itself does: it calls nft, dpkg and others, and while it
+// does, Go cannot always run anything else. A child that has not started yet
+// even keeps the questions of the kernel open when the agent is killed. Then
+// nothing starts on the machine any more, and nothing can be done about it.
+//
+// So a process of its own decides, the gatekeeper. It starts no program, and
+// nobody else holds what the kernel gave it. When it ends, for whatever reason,
+// the kernel lets everything through.
+
+// order is what the gatekeeper is told, in one line.
+type order struct {
+	Rules []string `json:"rules"`
+	MaxMB int      `json:"max_mb"`
+	Proc  string   `json:"proc"`
+	Every int      `json:"every_ms"` // between two looks for new file systems
+}
+
+// note is what it says, one in each line.
+type note struct {
+	Failed  string          `json:"failed,omitempty"`
+	Ready   bool            `json:"ready,omitempty"`
+	Skipped int64           `json:"skipped,omitempty"` // in all, like the next one
+	Late    int64           `json:"late,omitempty"`
+	How     string          `json:"how,omitempty"`
+	File    *Finding        `json:"file,omitempty"`
+	Matches []malware.Match `json:"matches,omitempty"`
+	Mode    fs.FileMode     `json:"mode,omitempty"`
+	Owner   string          `json:"owner,omitempty"`
+	PID     int             `json:"pid,omitempty"`
+	Start   uint64          `json:"start,omitempty"`
+	UID     string          `json:"uid,omitempty"`
+	Box     string          `json:"container,omitempty"`
+}
+
+const (
+	aliveEvery = time.Second
+	aliveUntil = 10 * time.Second // without a word the gatekeeper is ended
+)
+
+// prevent has the kernel ask before each start of a program. It returns when
+// the gatekeeper is at work, and starts it again if it should end.
 func (a *Agent) prevent(ctx context.Context, wg *sync.WaitGroup, h *hunter) error {
-	g, err := openFanotify(fanContent)
+	ready := make(chan error, 1)
+	wg.Go(func() {
+		started, wait := false, time.Second
+		for {
+			began := time.Now()
+			err := a.gatekeeper(ctx, h, func() {
+				if !started {
+					started = true
+					ready <- nil
+				}
+				a.mu.Lock()
+				delete(a.problems, preventionPart)
+				a.mu.Unlock()
+			})
+			if !started { // trying again would not help
+				ready <- err
+				return
+			}
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Error("programs are not checked before they start for the moment", "error", err, "wait", wait.String())
+			a.mu.Lock()
+			a.problems[preventionPart] = problem{text: err.Error()}
+			a.mu.Unlock()
+			if time.Since(began) > 5*time.Minute {
+				wait = time.Second
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			wait = min(2*wait, 5*time.Minute)
+		}
+	})
+	err := <-ready
+	if err == nil {
+		slog.Info("programs are checked before they start")
+	}
+	return err
+}
+
+// gatekeeper runs the process until it ends.
+func (a *Agent) gatekeeper(ctx context.Context, h *hunter, begun func()) error {
+	c := exec.Command("/proc/self/exe", "agent", GatekeeperCommand)
+	c.Stderr = os.Stderr
+	in, err := c.StdinPipe() // it ends when this is closed, also by the end of the agent
 	if err != nil {
 		return err
 	}
-	context.AfterFunc(ctx, func() { g.f.Close() })
-	d := &gatekeeper{h: h, n: g, known: map[string]bool{}, busy: make(chan struct{}, 16)}
-	if err := d.cover(); err != nil {
-		g.f.Close()
+	out, err := c.StdoutPipe()
+	if err != nil {
 		return err
 	}
-	wg.Go(func() { // containers bring file systems of their own
-		_ = every(ctx, 3*a.fast, func() error { return d.cover() })
-	})
-	wg.Go(func() {
+	if err := c.Start(); err != nil {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = c.Process.Kill() })
+	defer stop()
+	silent := time.AfterFunc(6*aliveUntil, func() { _ = c.Process.Kill() }) // reading the rules takes a moment
+	defer silent.Stop()
+	b, err := json.Marshal(order{a.conf.Malware.Rules, a.conf.Malware.MaxMB, a.proc, int((3 * a.fast).Milliseconds())})
+	if err == nil {
+		_, err = in.Write(append(b, '\n'))
+	}
+	failed := ""
+	var skipped, late int64
+	for d := json.NewDecoder(out); err == nil; {
+		var n note
+		if err = d.Decode(&n); err != nil {
+			break
+		}
+		silent.Stop() // while this side works
+		if n.Skipped > skipped {
+			a.add("malware_skipped", int(n.Skipped-skipped))
+		}
+		if n.Late > late {
+			a.add("malware_too_late", int(n.Late-late))
+		}
+		skipped, late = n.Skipped, n.Late
+		switch {
+		case n.Failed != "":
+			failed = n.Failed
+		case n.Ready:
+			begun()
+		case n.File != nil:
+			n.File.Matches, n.File.mode, n.File.owner = n.Matches, n.Mode, n.Owner
+			h.found(n.File, n.How, &process{pid: n.PID, start: n.Start, uid: n.UID, container: n.Box})
+		}
+		silent.Reset(aliveUntil)
+	}
+	_ = c.Process.Kill()
+	_ = in.Close()
+	end := c.Wait()
+	if failed != "" {
+		return errors.New(failed)
+	}
+	return fmt.Errorf("the gatekeeper has ended: %w", cmp.Or(end, err))
+}
+
+// Gatekeeper is the process that decides. It ends with its input.
+func Gatekeeper(in io.Reader, out io.Writer) error {
+	r := bufio.NewReader(in)
+	line, err := r.ReadBytes('\n')
+	if err != nil {
+		return err
+	}
+	var o order
+	if err := json.Unmarshal(line, &o); err != nil {
+		return err
+	}
+	d := &gatekeeper{proc: o.Proc, known: map[string]bool{}, busy: make(chan struct{}, 16), notes: make(chan note, 1000)}
+	begin := func() error {
+		if d.s, err = NewScanner(o.Rules, o.MaxMB); err != nil {
+			return err
+		}
+		if d.n, err = openFanotify(fanContent); err != nil {
+			return err
+		}
+		return d.cover()
+	}
+	w := json.NewEncoder(out)
+	if err := begin(); err != nil {
+		return w.Encode(note{Failed: err.Error()})
+	}
+	go func() { // containers bring file systems of their own
+		for range time.Tick(time.Duration(max(o.Every, 10)) * time.Millisecond) {
+			_ = d.cover()
+		}
+	}()
+	end := make(chan error, 3)
+	go func() { _, err := io.Copy(io.Discard, r); end <- err }()
+	go func() {
 		buf := make([]byte, 64<<10)
-		for ctx.Err() == nil {
-			if err := g.read(buf, d.ask); err != nil && ctx.Err() == nil {
-				slog.Error("programs are no longer checked before they start", "error", err)
-				g.f.Close() // everything that waits may go on
+		for {
+			if err := d.n.read(buf, func(e fanEvent) {
+				d.since.Store(time.Now().UnixNano())
+				d.ask(e)
+				d.since.Store(0)
+			}); err != nil {
+				end <- err
 				return
 			}
 		}
-	})
-	slog.Info("programs are checked before they start")
-	return nil
+	}()
+	go func() { // apart from the answers, because the agent may not read for a while
+		err := w.Encode(note{Ready: true})
+		for alive := time.NewTicker(aliveEvery); err == nil; {
+			var n note
+			select {
+			case n = <-d.notes:
+			case <-alive.C:
+				if at := d.since.Load(); at != 0 && time.Since(time.Unix(0, at)) > 2*verdictWithin {
+					end <- errors.New("a question about a program takes too long")
+					return
+				}
+			}
+			n.Skipped, n.Late = d.skipped.Load(), d.late.Load()
+			err = w.Encode(n)
+		}
+		end <- err
+	}()
+	return <-end // the end of the process closes everything, and what waits may go on
 }
 
 // gatekeeper decides whether a program may start.
 type gatekeeper struct {
-	h      *hunter
-	n      *fanotify
-	mu     sync.Mutex
-	known  map[string]bool // file with its times and size -> refused
-	marked map[string]bool // file systems
-	busy   chan struct{}
+	s             *Scanner
+	proc          string
+	n             *fanotify
+	mu            sync.Mutex
+	known         map[string]bool // file with its times and size -> refused
+	marked        map[string]bool // file systems
+	busy          chan struct{}
+	notes         chan note
+	skipped, late atomic.Int64
+	since         atomic.Int64 // when it has taken up the present question, or 0
+}
+
+func (d *gatekeeper) tell(f *Finding, how string, pid int) {
+	p := d.process(pid)
+	select {
+	case d.notes <- note{How: how, File: f, Matches: f.Matches, Mode: f.mode, Owner: f.owner, PID: p.pid, Start: p.start, UID: p.uid, Box: p.container}:
+	default: // the answer counts, not the report
+		d.skipped.Add(1)
+	}
 }
 
 // cover marks all file systems from which something can be started.
@@ -209,7 +410,9 @@ func (d *gatekeeper) cover() error {
 	for s := bufio.NewScanner(f); s.Scan(); {
 		l := strings.Fields(s.Text())
 		i := slices.Index(l, "-")
-		if i < 6 || i+1 >= len(l) || slices.Contains([]string{"proc", "sysfs", "cgroup", "cgroup2", "devpts", "mqueue", "tracefs", "debugfs", "bpf", "securityfs", "pstore", "configfs", "fusectl", "hugetlbfs", "autofs", "binfmt_misc", "nsfs", "rpc_pipefs"}, l[i+1]) {
+		if i < 6 || i+1 >= len(l) || slices.Contains([]string{"proc", "sysfs", "cgroup", "cgroup2", "devpts", "mqueue", "tracefs", "debugfs", "bpf", "securityfs", "pstore", "configfs", "fusectl", "hugetlbfs", "autofs", "binfmt_misc", "nsfs", "rpc_pipefs",
+			// A question about a file may take for ever on these.
+			"nfs", "nfs4", "cifs", "smb3", "ceph", "afs", "9p"}, l[i+1]) || strings.HasPrefix(l[i+1], "fuse") {
 			continue
 		}
 		dev := l[2]
@@ -267,7 +470,7 @@ func (d *gatekeeper) ask(e fanEvent) {
 	select {
 	case d.busy <- struct{}{}:
 	default: // sixteen at once are enough; nothing waits for its turn
-		d.h.a.add("malware_skipped", 1)
+		d.skipped.Add(1)
 		d.answer(e, false)
 		e.file.Close()
 		return
@@ -278,7 +481,7 @@ func (d *gatekeeper) ask(e fanEvent) {
 		result := make(chan *Finding, 1)
 		path := nameOf(e.file)
 		go func() {
-			f, err := d.h.s.File(e.file, path)
+			f, err := d.s.File(e.file, path)
 			if err != nil {
 				f = nil
 			}
@@ -290,11 +493,11 @@ func (d *gatekeeper) ask(e fanEvent) {
 		select {
 		case f = <-result:
 		case <-late.C:
-			d.h.a.add("malware_too_late", 1)
+			d.late.Add(1)
 			d.answer(e, false)
 			f = <-result // the file must stay open until then
 			if f != nil {
-				d.h.found(f, "started", d.process(e.pid))
+				d.tell(f, "started", e.pid)
 			}
 			return
 		}
@@ -307,7 +510,7 @@ func (d *gatekeeper) ask(e fanEvent) {
 		d.known[key] = no
 		d.mu.Unlock()
 		if no {
-			d.h.found(f, "refused", d.process(e.pid))
+			d.tell(f, "refused", e.pid)
 		}
 	}()
 }
@@ -315,12 +518,12 @@ func (d *gatekeeper) ask(e fanEvent) {
 // process describes who wanted to start the program. It is still what it was
 // before, so its command line says nothing about the new one.
 func (d *gatekeeper) process(pid int) *process {
-	fs := &procfs{root: d.h.a.proc}
-	x, ok := fs.stat(pid)
+	p := &procfs{root: d.proc}
+	x, ok := p.stat(pid)
 	if !ok {
 		return &process{pid: pid}
 	}
-	fs.fill(&x)
+	p.fill(&x)
 	x.args = ""
 	return &x
 }

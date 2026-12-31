@@ -87,6 +87,7 @@ func TestTheSecondFactorOpensACrowdedName(t *testing.T) {
 	t.Parallel()
 	x := proxied(t)
 	admin := x.admin()
+	freshCode()
 	var out struct{ Secret string }
 	admin.must("POST", "/me/totp", nil, &out)
 	code := func(off int64) string {

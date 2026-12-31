@@ -185,10 +185,19 @@ func TestGuessingPasswords(t *testing.T) {
 	}
 }
 
+// freshCode waits until a code of the second factor is valid for long enough:
+// on a slow machine a test would otherwise cross into the next half minute.
+func freshCode() {
+	if s := time.Now().Unix() % 30; s > 12 {
+		time.Sleep(time.Duration(30-s) * time.Second)
+	}
+}
+
 func TestSecondFactor(t *testing.T) {
 	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
+	freshCode()
 	var out struct{ Secret string }
 	admin.must("POST", "/me/totp", nil, &out)
 	code := func(off int64) string {
