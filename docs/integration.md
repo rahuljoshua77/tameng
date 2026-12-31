@@ -2,6 +2,8 @@
 
 Tameng is a reverse proxy, so it works with any backend that speaks HTTP, in any language. You change one line in front of the application. One optional header lets Tameng protect records that belong to somebody.
 
+This page has two halves. The first connects an application (steps 1 to 4). The second, [Connect clouds, identity services and gateways](#connect-clouds-identity-services-and-gateways), sends what the systems around it write down (AWS, Google Cloud, Azure, Keycloak, Kong and others) to the [platform](platform/getting-started.md).
+
 ```mermaid
 flowchart LR
     V([Visitors]) --> P[nginx, load balancer or CDN]
@@ -66,6 +68,24 @@ RequestHeader set X-Forwarded-Proto "https"
 ```
 
 Needs mod_proxy_http and mod_headers.
+
+</details>
+
+<details>
+<summary>Kong</summary>
+
+```yaml
+_format_version: "3.0"
+services:
+  - name: shop
+    url: http://127.0.0.1:8080  # was: http://127.0.0.1:3000
+    routes:
+      - name: shop
+        paths: ["/"]
+        preserve_host: true
+```
+
+For Kong 3. Add the address of Kong to `trusted_proxies` in the configuration of Tameng. Kong already passes the visitor's address on in `X-Forwarded-For`. `preserve_host` makes Tameng see the `Host` of the visitor. To protect all services of Kong at once, put Tameng in front of Kong instead, see [Kong](#kong) below.
 
 </details>
 
@@ -281,6 +301,20 @@ If a proxy, load balancer or CDN stands in front of Tameng, list its address:
 
 Without it, all visitors seem to share one address. The dashboard warns when it sees a proxy that is not listed. Never list an address that visitors can use themselves, because Tameng believes the `X-Forwarded-For` header it sends. The proxy must also pass on the original `Host`, as the examples above do.
 
+What to list depends on what stands in front of Tameng. Name it as narrowly as it is: a whole private range also lets every other machine in it speak for visitors ([why](configuration.md#gateway)).
+
+| In front of Tameng | List in `trusted_proxies` | Remarks |
+|---|---|---|
+| nginx, Caddy or Apache on the same machine | `127.0.0.1` | |
+| Kong | The address of Kong | Kong writes the visitor into `X-Forwarded-For` |
+| AWS Application Load Balancer | The subnets in which the load balancer lives | Its nodes connect from there. It adds the visitor to `X-Forwarded-For` |
+| AWS CloudFront | Its ranges, the managed prefix list `com.amazonaws.global.cloudfront.origin-facing`, and the subnets of a load balancer between | |
+| Google Cloud external Application Load Balancer | The ranges `130.211.0.0/22` and `35.191.0.0/16` from the documentation of Google, and the external address of the load balancer | Google adds the visitor and then its own address to `X-Forwarded-For`. Without the second, that address is taken for the visitor |
+| Azure Application Gateway | Its subnet | It writes the address with a port; Tameng reads that |
+| Cloudflare | The ranges at cloudflare.com/ips | Also set `client_ip_header` to `CF-Connecting-IP`, which needs a restart |
+
+A proxy that signs visitors in also sets headers that say who they are: the OIDC login of an AWS load balancer (`X-Amzn-Oidc-*`), Google IAP (`X-Goog-Authenticated-User-*`), authentication of Azure App Service (`X-Ms-Client-Principal*`), or oauth2-proxy in front of Keycloak (`X-Forwarded-User`, `X-Forwarded-Email`, `X-Forwarded-Access-Token`). Tameng warns about them, because a visitor could send the same header. If the proxy really sets them, and overwrites what visitors send, list them in **Settings, Headers that your proxy really sets** (`app.proxy_headers`).
+
 Your application receives the real address in `X-Forwarded-For`, the visitor's scheme in `X-Forwarded-Proto`, and `X-Request-Id` with the same reference that a refused visitor sees.
 
 ## 3. Say whose session it is
@@ -437,6 +471,231 @@ Leave Tameng in observe mode for a week or two. Mark false positives in the dash
 - **Slow answers:** the application has 60 seconds to start answering, see `upstream_timeout_seconds`.
 - **Refused requests** never reach the application. The visitor gets a 403 with a short reference, as JSON or as a page depending on the `Accept` header. Support can paste that reference into the search field under **Incidents**.
 - **Forwarding headers** such as `X-Original-URL` are removed when they come from a visitor.
+
+## Connect clouds, identity services and gateways
+
+The [platform](platform/getting-started.md) collects what other systems write down: the audit logs of clouds, the events of login services, the logs of API gateways. The same rules find attacks in all of them. A failed login in Keycloak counts for the rules about guessing passwords, as one in AWS does.
+
+The server fetches nothing from a cloud. Every source delivers by itself, in one of these ways:
+
+| Way | Fits |
+|---|---|
+| An agent reads a file | A system on a machine of yours: Keycloak, Kong, a Kubernetes API server |
+| `POST /api/v1/ingest` | Anything that can send HTTP. For a cloud, a small relay: a Lambda function, a Cloud Function or a script |
+| Syslog | Firewalls, switches and devices that can only send syslog, see [`syslog`](platform/configuration.md#server) |
+
+| System | Decoder | Way |
+|---|---|---|
+| [AWS](#aws): CloudTrail, load balancers, CloudFront | `cloudtrail`, `web-access` | Relay from S3 |
+| [Google Cloud](#google-cloud): audit logs, load balancers | `gcp-audit`, `web-access` | Relay from Cloud Logging |
+| [Azure and Microsoft Entra](#azure-and-microsoft-entra) | `azure` | Relay from a storage account or an event hub |
+| [Keycloak](#keycloak) | `keycloak` | An agent reads its log |
+| [Kong](#kong) | `web-access` | Its `http-log` plugin, or an agent reads its log |
+| [Okta, GitHub, Google Workspace, Kubernetes](#other-systems) | `okta`, `github-audit`, `google-workspace`, `kubernetes-audit` | A script, or an agent |
+
+### What you need first
+
+1. **A key** with the role *ingest*, under **Settings, API keys**. It is shown once. Make one key for each cloud, so that you can revoke one without touching the others.
+2. **The address of the server**, for example `https://soc.example.com:8443`. A function in a cloud only accepts a certificate that a known authority has signed. It cannot check the fingerprint that agents use. So give the server [a certificate of its own](platform/configuration.md#tls), or put it [behind a reverse proxy](platform/deployment.md#behind-a-reverse-proxy).
+3. **Repeat after 429 and 503**, and send an `Idempotency-Key` header, so that a delivery that arrives twice counts once.
+4. **A decision about personal data.** These logs hold addresses and user names, in Keycloak often e-mail addresses. [Decide how long they are kept and who reads them](platform/security.md#personal-data) before you connect production.
+
+A delivery may have 32 MiB and a record 256 KiB, with one record on each line or as a JSON array. Tameng reads one record as one event. A file that holds many events in one object, such as the `{"Records": [...]}` of CloudTrail, has to be unwrapped first. Delivered as it is with `format=cloudtrail`, it ends up under **System health, Not understood**.
+
+### AWS
+
+**CloudTrail** shows who did what in the account: logging stopped, access keys created, buckets and security groups opened to the world, many secrets read, an account that tries out what it may do. A trail with management events is enough for all the [AWS rules](platform/rule-catalogue.md#cloud-aws). The trail of the whole organisation is best. CloudTrail writes gzip files to an S3 bucket. Try one day first, from a machine that may read the bucket; nothing is stored:
+
+```sh
+aws s3 cp s3://<BUCKET>/AWSLogs/<ACCOUNT_ID>/CloudTrail/<REGION>/2026/12/30/ ct/ --recursive
+gzip -dc ct/*.json.gz | jq -c '.Records[]' > cloudtrail.jsonl
+tameng rules try cloudtrail.jsonl
+```
+
+Then deliver the same file. Split a day above 32 MiB with `split -l 50000`:
+
+```sh
+curl -sS --fail -H "Authorization: Bearer <API_KEY>" -H "Idempotency-Key: ct-2026-12-30" \
+  --data-binary @cloudtrail.jsonl "https://soc.example.com:8443/api/v1/ingest?format=cloudtrail&source=aws-prod"
+```
+
+For everything after that, a Lambda function reads each new file:
+
+1. Create a function with the runtime Python 3.12 and the code below. Set `TAMENG_URL` to `https://soc.example.com:8443` and `TAMENG_KEY` to the key. Better take the key from Secrets Manager than from a plain variable.
+2. Give its role `s3:GetObject` on the bucket, and a dead-letter queue, so that a refused delivery is not lost.
+3. In the bucket, add an event notification for all object create events, with the prefix `AWSLogs/` and the suffix `.json.gz`, to the function.
+
+```python
+import gzip, hashlib, json, os, urllib.parse, urllib.request
+import boto3
+
+s3 = boto3.client("s3")
+URL = os.environ["TAMENG_URL"] + "/api/v1/ingest?format=cloudtrail&source=aws-prod"
+
+def handler(event, context):
+    for r in event["Records"]:
+        bucket = r["s3"]["bucket"]["name"]
+        name = urllib.parse.unquote_plus(r["s3"]["object"]["key"])
+        body = s3.get_object(Bucket=bucket, Key=name)["Body"].read()
+        records = json.loads(gzip.decompress(body)).get("Records", [])
+        for i in range(0, len(records), 500):
+            lines = "\n".join(json.dumps(x, separators=(",", ":")) for x in records[i:i + 500])
+            request = urllib.request.Request(URL, lines.encode(), {
+                "Authorization": "Bearer " + os.environ["TAMENG_KEY"],
+                "Idempotency-Key": hashlib.sha256(f"{bucket}/{name}/{i}".encode()).hexdigest()})
+            urllib.request.urlopen(request, timeout=20).close()
+```
+
+When the server answers 429 or 503, `urlopen` raises an error and Lambda tries the file again, which the idempotency key makes harmless. The files of CloudTrail Insights and digests have no `Records` and are skipped.
+
+**Load balancers and CloudFront.** Their access logs also go to S3 and are read as `web-access`. The lines need no unwrapping:
+
+```sh
+aws s3 cp s3://<BUCKET>/<PREFIX>/ alb/ --recursive
+gzip -dc alb/*.gz | grep -hv '^#' | curl -sS --fail -H "Authorization: Bearer <API_KEY>" \
+  --data-binary @- "https://soc.example.com:8443/api/v1/ingest?format=web-access&source=aws-alb"
+```
+
+`grep -v '^#'` leaves out the header lines of CloudFront. Do not send the log of a load balancer behind which Tameng already stands as a gateway: it has seen those requests. To refuse blocked addresses before they reach you, [hand them to AWS WAF](logs.md#hand-the-blocks-to-a-cdn-or-cloud).
+
+### Google Cloud
+
+The audit logs show who did what in a project: keys of service accounts created, firewalls and IAM policies changed, logging impaired, machines created and deleted at once, secrets read. The [rules](platform/rule-catalogue.md#cloud-google-cloud) need *Admin Activity* logs, which are always on. Two of them, tokens made for service accounts and secrets read, need *Data Access* logs of the *IAM Service Account Credentials API* and *Secret Manager*. Those are off until you switch them on under **IAM & Admin, Audit Logs**.
+
+**Files in a bucket** are the simplest way, with a delay of up to an hour. Route the logs to a bucket with a sink, and let it write there:
+
+```sh
+gcloud logging sinks create tameng-audit storage.googleapis.com/<BUCKET> \
+  --log-filter='logName:"cloudaudit.googleapis.com"'
+gcloud storage buckets add-iam-policy-binding gs://<BUCKET> \
+  --member="<WRITER_IDENTITY>" --role=roles/storage.objectCreator
+```
+
+`<WRITER_IDENTITY>` is the service account that the first command asks you to grant access, written as `serviceAccount:...`; it is also the `writerIdentity` of the sink. For a whole organisation use `--organization=<ORG_ID> --include-children`. Each file has one entry on each line, so there is nothing to unwrap:
+
+```sh
+gcloud storage cat "gs://<BUCKET>/cloudaudit.googleapis.com/activity/2026/12/30/*" \
+  | curl -sS --fail -H "Authorization: Bearer <API_KEY>" --data-binary @- \
+    "https://soc.example.com:8443/api/v1/ingest?format=gcp-audit&source=gcp-prod"
+```
+
+**Within seconds**, route the logs to Pub/Sub, and let a Cloud Function pass each message on. Pub/Sub cannot deliver to the server directly: a push wraps the entry in a message with base64, and cannot send the key.
+
+```sh
+gcloud pubsub topics create tameng-audit
+gcloud logging sinks create tameng-audit pubsub.googleapis.com/projects/<PROJECT>/topics/tameng-audit \
+  --log-filter='logName:"cloudaudit.googleapis.com"'
+gcloud pubsub topics add-iam-policy-binding tameng-audit \
+  --member="<WRITER_IDENTITY>" --role=roles/pubsub.publisher
+```
+
+Put the key into Secret Manager as `tameng-ingest-key`, and let the service account of the function read it. The function is `main.py` with `functions-framework` in `requirements.txt`:
+
+```python
+import base64, os, urllib.request
+import functions_framework
+
+URL = os.environ["TAMENG_URL"] + "/api/v1/ingest?source=gcp-prod"
+
+@functions_framework.cloud_event
+def forward(event):
+    message = event.data["message"]
+    request = urllib.request.Request(URL, base64.b64decode(message["data"]), {
+        "Authorization": "Bearer " + os.environ["TAMENG_KEY"],
+        "Idempotency-Key": message["messageId"]})
+    urllib.request.urlopen(request, timeout=20).close()
+```
+
+```sh
+gcloud functions deploy tameng-forward --gen2 --region=<REGION> --runtime=python312 \
+  --source=. --entry-point=forward --trigger-topic=tameng-audit --retry \
+  --set-env-vars="TAMENG_URL=https://soc.example.com:8443" \
+  --set-secrets="TAMENG_KEY=tameng-ingest-key:latest"
+```
+
+With `--retry`, a message that the server refused is delivered again, which the idempotency key makes harmless. Without `format`, each record is recognised by itself. So the same function also takes the logs of the load balancer, from a second sink with the filter `resource.type="http_load_balancer"`. The decoder for those is `web-access`.
+
+### Azure and Microsoft Entra
+
+Export the activity log of the subscription and the sign-in and audit logs of Entra with **Diagnostic settings** to a storage account, or to an event hub. In a storage account the blobs usually hold one JSON object on each line. If a blob is one `{"records": [...]}` instead, unwrap it with `jq -c '.records[]'`. Download the blobs with `az storage blob download` and deliver the lines with `format=azure`, as the files of Google Cloud above. For an event hub use a function as for Pub/Sub. Failed and successful sign-ins become logins, so the rules about guessing and spraying apply, and a country that is new for a user is noticed.
+
+### Keycloak
+
+Keycloak writes its events into a log, so an agent can read it. There is nothing to deliver by hand. The steps (level of the events, access log, the files for the agent) and the checks are in [Keycloak](platform/keycloak.md). In short:
+
+```sh
+kc.sh start --log="console,file" --log-level="info,org.keycloak.events:debug" \
+  --http-access-log-enabled=true --http-access-log-file-enabled=true --proxy-headers=xforwarded
+```
+
+On Linux the agent already reads `/opt/keycloak/data/log/keycloak.log`. Elsewhere, name the files in the configuration of the agent. A `logs` list replaces the built-in one:
+
+```json
+{"logs": [
+  {"path": "/srv/keycloak/data/log/keycloak.log", "format": "keycloak"},
+  {"path": "/srv/keycloak/data/log/keycloak-http-access.log", "format": "web-access"}
+]}
+```
+
+Without an agent, send the log lines, or the events of the Admin REST API, to `POST /api/v1/ingest?format=keycloak`. Then run `tameng rules try` on the log once: the first line says `read as: keycloak.events`, and the table in [Keycloak](platform/keycloak.md#try-it-and-check-it) says what a silent rule means.
+
+Two more places where Keycloak meets Tameng:
+
+- **Applications that sign in through Keycloak** send the access token as a bearer token. Tameng reads the account from its `sub` claim, so step 3 needs no code. Set `app.jwt_algorithms` to `["RS256"]`, the default of Keycloak, to refuse tokens with another algorithm.
+- **Keycloak behind the gateway.** Keep `/admin` and `/realms/master` away from the internet and limit the token and reset endpoints, as in [Limits at the gateway](platform/keycloak.md#limits-at-the-gateway). List the proxy in `trusted_proxies`, and start Keycloak with `--proxy-headers=xforwarded`.
+
+Signing in to the dashboard of Tameng with Keycloak is not possible: [single sign-on is not there yet](platform/status.md#not-there).
+
+### Kong
+
+Kong gives Tameng two jobs: to stand in its route, and to read its logs.
+
+**In the route.** Tameng can stand in front of Kong, or behind it for one service. In front of Kong protects all services at once:
+
+```sh
+# Tameng
+export TAMENG_UPSTREAM=http://kong:8000
+# Kong: believe the address that Tameng writes into X-Forwarded-For
+export KONG_TRUSTED_IPS=<ADDRESS_OF_TAMENG>
+export KONG_REAL_IP_HEADER=X-Forwarded-For
+export KONG_REAL_IP_RECURSIVE=on
+```
+
+Behind Kong, the `url` of the service is the address of Tameng, as in step 1, and `upstream` of Tameng is the application. Name Kong in `trusted_proxies`. Headers that a Kong plugin sets for your application, such as `X-Consumer-Username`, pass through Tameng. Only a short list of [headers that no visitor may send](configuration.md#app), such as `X-Original-URL`, is removed; if Kong really sets one of them, list it in `app.proxy_headers`. Kong has no plugin that asks another service about each request, so the [web server asks](#or-let-your-web-server-ask) way does not exist for it. A Kong Ingress Controller points the backend of the Ingress at the Tameng service, as in the Kubernetes example.
+
+**Logs.** Do not give Tameng the log of Kong for traffic that already passes Tameng. For traffic that does not, the plugin `http-log` sends each request to the platform. Kong sends a JSON array when it batches, and the server takes that as it is:
+
+```yaml
+plugins:
+  - name: http-log
+    config:
+      http_endpoint: https://soc.example.com:8443/api/v1/ingest?format=web-access&source=kong
+      headers:
+        Authorization: Bearer <API_KEY>
+      queue:
+        max_batch_size: 100
+```
+
+The `queue` block is for Kong 3.3 or newer. Without the platform, the plugin `file-log` writes one JSON object on each line, which `tameng watch` reads: `tameng watch /var/log/kong/access.json`. The usual access log of Kong is read too. In a container it goes to the log of Docker, which an agent reads with `{"path": "/var/lib/docker/containers/*/*-json.log", "format": "docker-log"}`. Behind a load balancer, check that the address in the log is the visitor and not the balancer: that is what `KONG_REAL_IP_HEADER` is for.
+
+### Other systems
+
+| System | What to do |
+|---|---|
+| Okta | The System Log API answers with a JSON array. Run this every minute with the time of the last run in `since`, and follow the `Link` header when there are more than 1,000 events: `curl -sS -H "Authorization: SSWS <OKTA_TOKEN>" "https://<ORG>.okta.com/api/v1/logs?since=2026-12-30T00:00:00Z&limit=1000" \| curl -sS --fail -H "Authorization: Bearer <API_KEY>" --data-binary @- "https://soc.example.com:8443/api/v1/ingest?format=okta&source=okta"`. The token needs a read-only role |
+| GitHub | For an organisation on Enterprise Cloud, `GET https://api.github.com/orgs/<ORG>/audit-log` answers with a JSON array, for a token with `read:audit_log`. Deliver it with `format=github-audit`, as Okta above |
+| Google Workspace | Share the logs of Workspace with Cloud Logging. The logins then arrive through the Google Cloud route above. The Reports API answers with `{"items": [...]}`: unwrap it with `jq -c '.items[]'` and use `format=google-workspace` |
+| Kubernetes | On a cluster that you run, switch on the audit log of the API server (`--audit-policy-file`, `--audit-log-path`) and let an agent read it: `{"path": "/var/log/kubernetes/audit.log", "format": "kubernetes-audit"}`. On a managed cluster, send the audit events with a relay as above |
+| Firewalls, switches | Syslog to the address of [`syslog`](platform/configuration.md#server). `syslog.from` must name the networks that may send |
+| Your own application | One JSON object on each line to `POST /api/v1/ingest`. Names of the Elastic Common Schema are understood, see [Getting started](platform/getting-started.md#use-it-for-something-real) |
+
+### Check that it arrives
+
+- **System health, Sources** lists every source with its rate and its last event. A source from `/api/v1/ingest` is called `http:` plus the name of the key and the `source` you gave. Set the silence after which you want to hear about it. A source that has gone quiet detects nothing.
+- **System health, Not understood** keeps the records that no decoder fitted. Correct the decoder or the format, then press **Process them again**.
+- A delivery answers 401 for a wrong key, 403 for a key without the role *ingest*, 413 for a delivery that is too large and 429 or 503 when the server is busy.
+
+The decoders and the rules were tried with records in the documented formats of each product. The functions above and the examples for Kong follow the documentation of their providers and have not been run against a live account yet, so send a test event first and look at **Sources**. [Status](platform/status.md) says what else is not yet verified.
 
 ## Operator API
 

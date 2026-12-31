@@ -7,6 +7,7 @@ Tameng is one program without dependencies. It needs a directory for its state a
 | Situation | Layout |
 |---|---|
 | You already have nginx, Caddy or a load balancer | It keeps TLS and static files, and forwards to Tameng. **Recommended** |
+| A load balancer of AWS or Google Cloud, CloudFront, Cloudflare, or Kong | The same. List what stands in front under `trusted_proxies`, or every visitor looks like the load balancer: [what to list for each](integration.md#2-tell-visitors-apart) |
 | Kubernetes | Ingress → `tameng` service → your service |
 | The route must stay as it is | Your web server [asks Tameng](integration.md#or-let-your-web-server-ask), or Tameng only [reads the logs](logs.md) |
 | Nothing in front | Tameng terminates TLS with `tls_cert` and `tls_key`; a renewed certificate is picked up without a restart |

@@ -16,6 +16,11 @@
    "note": "Needs mod_proxy_http and mod_headers."
   },
   {
+   "name": "Kong",
+   "code": "_format_version: \"3.0\"\nservices:\n  - name: shop\n    url: http://{listen}  # was: {upstream}\n    routes:\n      - name: shop\n        paths: [\"/\"]\n        preserve_host: true",
+   "note": "For Kong 3. Add the address of Kong to trusted_proxies under Settings. Kong already passes the visitor's address on in X-Forwarded-For. preserve_host makes Tameng see the Host of the visitor."
+  },
+  {
    "name": "Docker Compose",
    "code": "services:\n  tameng:\n    image: ghcr.io/rahuljoshua77/tameng:latest\n    environment:\n      TAMENG_UPSTREAM: http://app:3000\n    ports: [\"80:8080\"]  # moved here from app\n    volumes: [\"tameng-data:/data\"]\n  app:\n    # your application as before, without published ports\nvolumes:\n  tameng-data:",
    "note": "The complete file is deploy/docker-compose.yml."

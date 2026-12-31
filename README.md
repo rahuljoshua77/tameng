@@ -40,7 +40,7 @@ This runs the whole platform with the logs of an invented company, an ordinary d
 
 ![Overview: events, open incidents by risk, what arrives, and whether detection can be trusted](docs/images/soc-overview.png)
 
-For real use, start with [Getting started](docs/platform/getting-started.md): a server, the first agent, the first source without an agent.
+For real use, start with [Getting started](docs/platform/getting-started.md): a server, the first agent, the first source without an agent. How AWS, Google Cloud, Keycloak, Kong and others deliver their logs is in [Connect clouds, identity services and gateways](docs/integration.md#connect-clouds-identity-services-and-gateways).
 
 | To see it on your own data at once | |
 |---|---|
@@ -112,7 +112,8 @@ It also runs [inside Caddy or a Go program](docs/integration.md#or-run-it-inside
 
 | | |
 |---|---|
-| [Connect an application](docs/integration.md) | Servers, frameworks, operator API and webhook |
+| [Connect an application](docs/integration.md) | Servers, Kong, frameworks, operator API and webhook |
+| [Connect clouds and other systems](docs/integration.md#connect-clouds-identity-services-and-gateways) | AWS, Google Cloud, Azure, Keycloak, Kong, Okta and GitHub deliver their logs to the platform |
 | [How it works](docs/architecture.md) | Scores, behaviour, healing |
 | [Attack scenarios](docs/scenarios.md) and [pentest checklist](docs/drill.md) | What becomes of 12 attacks and 47 checks, also where it fails |
 | [Autonomous attackers](docs/autonomous-attackers.md) | How far programs get that plan with a language model, and what you can do |

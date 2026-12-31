@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/rahuljoshua77/tameng/internal/soc/parse"
 )
 
 const root = "../.."
@@ -75,5 +77,31 @@ func TestLinks(t *testing.T) {
 	})
 	if err != nil || n < 100 {
 		t.Errorf("%d links, %v", n, err)
+	}
+}
+
+// Every decoder that the guides to connecting systems name exists: in the
+// addresses to which a relay delivers, and in the lists of files that an agent
+// reads. A misspelled name would be refused only when somebody follows the guide.
+func TestGuidesNameExistingDecoders(t *testing.T) {
+	viaAddress := regexp.MustCompile(`\bformat=([a-z][a-z0-9-]*)`)
+	viaFile := regexp.MustCompile(`"path":\s*"[^"]*",\s*"format":\s*"([a-z][a-z0-9-]*)"`)
+	n := 0
+	for _, file := range []string{"docs/integration.md", "docs/platform/api.md", "docs/platform/getting-started.md", "docs/platform/keycloak.md"} {
+		b, err := os.ReadFile(filepath.Join(root, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, re := range []*regexp.Regexp{viaAddress, viaFile} {
+			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				n++
+				if !parse.Known(m[1]) {
+					t.Errorf("%s names the decoder %s, which does not exist", file, m[1])
+				}
+			}
+		}
+	}
+	if n < 15 {
+		t.Errorf("only %d decoder names were found, the test no longer looks at the right place", n)
 	}
 }

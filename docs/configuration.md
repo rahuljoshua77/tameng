@@ -6,7 +6,7 @@ There are three ways to configure Tameng, and they can be combined:
 2. **Environment variables.** With `TAMENG_UPSTREAM` set, no file is needed. A variable wins over the file.
 3. **The dashboard or the [API](integration.md#operator-api).** Changes are checked, written to the file and applied at once.
 
-`mode`, `trusted_proxies`, `allow_networks`, `session_cookies`, `inspect_bytes`, `max_body_bytes`, `pii_limit`, `decoys`, `challenge` and `app` can change while Tameng runs. The rest needs a restart. If the new file is invalid, the running settings stay in force.
+`mode`, `trusted_proxies`, `allow_networks`, `session_cookies`, `inspect_bytes`, `max_body_bytes`, `pii_limit`, `decoys`, `decoy_paths`, `challenge` and `app` can change while Tameng runs, and every one of them can be changed on the dashboard: the mode with the button at the top right, the others on the Settings page. The rest needs a restart. If the new file is invalid, the running settings stay in force.
 
 `tameng check-config` validates everything and points out what is missing, without starting.
 
