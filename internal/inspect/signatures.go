@@ -417,6 +417,7 @@ const (
 )
 
 func pieces(s string, inside bool) []piece {
+	vocabulary := ready().words
 	if len(s) <= pieceBytes && !inside {
 		return []piece{{scan: vocabulary.read(s)}}
 	}
@@ -470,6 +471,7 @@ func matchField(f *Field, text, lower, note string, inside bool, left *work) []c
 		return out
 	}
 	small, original := pieces(lower, inside), []piece(nil)
+	partList, from := ready().parts, ready().from
 	for i, r := range rules {
 		if r.in != "" && !strings.Contains(r.in, f.In) {
 			continue
@@ -503,7 +505,7 @@ func matchField(f *Field, text, lower, note string, inside bool, left *work) []c
 				if !left.spend(len(p.text)) {
 					return out
 				}
-				if frag = r.find(part.re, s); frag != "" {
+				if frag = r.find(part.re.get(), s); frag != "" {
 					noise = noise || scrambledAround(lower, frag)
 					break search
 				}
@@ -534,6 +536,7 @@ func matchField(f *Field, text, lower, note string, inside bool, left *work) []c
 // suspicious reports whether any rule can match, in one pass over the text. For
 // nearly all fields of ordinary requests the answer is no.
 func suspicious(f *Field, text, lower string) bool {
+	anyPart := &ready().any
 	if anyPart[0].possible(lower) || anyPart[1].possible(text) {
 		return true
 	}

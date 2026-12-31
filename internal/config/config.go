@@ -84,6 +84,7 @@ type Config struct {
 	SuspectLists    []string         `json:"suspect_lists"` // files, or https addresses, with addresses that deserve suspicion
 	RuleChannels    []RuleChannel    `json:"rule_channels"` // signed rules that others publish between two versions
 	CrowdSec        CrowdSec         `json:"crowdsec"`
+	Firewall        bool             `json:"firewall"`    // let the kernel of this machine drop the blocked addresses
 	Connectors      []Connector      `json:"connectors"`  // services in front that refuse the blocked addresses
 	Logs            logs.Config      `json:"logs"`        // what other programs have seen
 	AuthListen      string           `json:"auth_listen"` // answers nginx, Traefik or Caddy whether a request may pass; "" for off

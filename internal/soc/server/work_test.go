@@ -14,6 +14,7 @@ import (
 // What a person does with incidents, and that the overview, the list and the
 // numbers of the rule say the same afterwards.
 func TestWorkOnIncidents(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	in := x.key(admin, "ingest")
@@ -113,6 +114,7 @@ func TestWorkOnIncidents(t *testing.T) {
 // A form that was opened before somebody has stopped the automatic measures
 // must not start them again.
 func TestOldFormDoesNotEndThePause(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	var old map[string]any
@@ -137,6 +139,7 @@ func TestOldFormDoesNotEndThePause(t *testing.T) {
 // Through the interface: a partner is blocked, somebody protects the partner,
 // and gateways hear at once that the block has ended.
 func TestProtectionEndsABlock(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	gate := x.key(admin, "enforcer")

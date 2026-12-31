@@ -221,8 +221,9 @@ Needs "auth_listen" in the configuration of Tameng and a cluster `tameng` with t
 <summary>Only logs</summary>
 
 ```sh
-tameng watch
-# or name them, and keep a block list for a firewall:
+tameng watch                    # shows who attacks
+sudo tameng watch -firewall     # blocks them (Linux)
+# or name the logs, and keep a block list for another firewall:
 tameng watch -list /var/lib/tameng/blocked.nft -format nftables /var/log/nginx/access.log journald
 ```
 

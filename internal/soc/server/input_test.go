@@ -46,6 +46,7 @@ func short(s string) string {
 // TestBodies sends unusual bodies to every changing route, with numbers
 // that do not exist, and reports every 5xx and every 2xx.
 func TestBodies(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := &caller{x: x, role: "admin"}
 	_, agent := x.agentAs("web-1")
@@ -97,6 +98,7 @@ func TestBodies(t *testing.T) {
 
 // TestQueries does the same with the parameters of the lists.
 func TestQueries(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	v := &caller{x: x, role: "admin"}
 	ing := &caller{x: x, role: "ingest"}
@@ -177,6 +179,7 @@ func TestQueries(t *testing.T) {
 
 // TestIds looks at every route with {id} for things that do not exist.
 func TestMissingIds(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	v := &caller{x: x, role: "admin"}
 	_, agent := x.agentAs("web-1")
@@ -229,6 +232,7 @@ func (x *site) audited(action string) []store.Entry {
 // TestForgottenField: a missing field means false, so that an incomplete
 // request does something that nobody has asked for.
 func TestForgottenField(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	v := &caller{x: x, role: "admin"}
 	bg := context.Background()
@@ -282,6 +286,7 @@ func TestForgottenField(t *testing.T) {
 
 // TestNothingHappened collects 2xx without an effect.
 func TestNothingHappened(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	v := &caller{x: x, role: "admin"}
 	bg := context.Background()
@@ -340,7 +345,7 @@ func (x *site) oneIncident(t *testing.T) (id int64) {
 }
 
 func newIncident(c *store.Case) (int64, error) {
-	serial++
+	serial := serial.Add(1)
 	now := time.Now()
 	id, err := c.Open(store.Incident{Title: "Invented incident", Level: 3, Confidence: .8, Risk: 60, First: now, Last: now})
 	if err != nil {
@@ -355,6 +360,7 @@ func newIncident(c *store.Case) (int64, error) {
 
 // TestLongTime asks for the largest time as a viewer.
 func TestLongTime(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	v := &caller{x: x, role: "viewer"}
 	ing := &caller{x: x, role: "ingest"}

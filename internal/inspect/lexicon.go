@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"math/bits"
+	"slices"
 	"strings"
 )
 
@@ -202,6 +203,7 @@ func (b *lexiconBuilder) build(owners int) *lexicon {
 			}
 		}
 	}
+	l.next = slices.Clone(l.next) // without the room for more
 	return l
 }
 

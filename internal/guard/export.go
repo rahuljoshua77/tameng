@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/decide"
 	"github.com/rahuljoshua77/tameng/internal/edge"
+	"github.com/rahuljoshua77/tameng/internal/firewall"
 )
 
 // exports writes the blocked addresses to files, for programs that can refuse a
@@ -25,6 +27,7 @@ type exports struct {
 	trouble map[string]string
 	count   int
 	edge    *edge.Hub // services that get the addresses as well
+	kernel  *firewall.Firewall
 }
 
 func (x *exports) use(files []config.Export) {
@@ -38,7 +41,7 @@ func (x *exports) use(files []config.Export) {
 func (x *exports) wanted() bool {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	return len(x.files) > 0 || x.edge != nil
+	return len(x.files) > 0 || x.edge != nil || x.kernel != nil
 }
 
 // Sealed encrypts an address so that it can be exported later. It returns ""
@@ -105,6 +108,33 @@ func (g *Guard) Banned() []Banned {
 	return out
 }
 
+// UseFirewall hands the blocked addresses to the kernel of this machine. Call it
+// before anybody is judged.
+func (g *Guard) UseFirewall(f *firewall.Firewall) {
+	g.exports.mu.Lock()
+	defer g.exports.mu.Unlock()
+	g.exports.kernel = f
+}
+
+// Drop keeps the firewall up to date until ctx ends.
+func (g *Guard) Drop(ctx context.Context) {
+	g.exports.kernel.Run(ctx, func() []firewall.Entry {
+		s := g.set.Load()
+		var out []firewall.Entry
+		for _, b := range g.Banned() {
+			// Whoever is on the list of friends stays there, whatever happens.
+			if a := b.Network.Addr(); !inAny(a, s.allow) && !inAny(a, s.trusted) {
+				out = append(out, firewall.Entry{Network: b.Network, Until: b.Until})
+			}
+		}
+		return out
+	})
+}
+
+// Changed says that a block was set or lifted, so that the firewall follows at
+// once.
+func (g *Guard) Changed() { g.exports.kernel.Kick() }
+
 // Render writes a list in one of config.ExportFormats.
 func Render(list []Banned, format string) string {
 	name := func(b Banned) string {
@@ -159,11 +189,12 @@ func Render(list []Banned, format string) string {
 			b.WriteString("  }\n")
 		}
 		// "nft -f" carries out a file as a whole or not at all, so there is no
-		// moment without protection.
+		// moment without protection. The rules stand before the way of a packet
+		// parts, because ports of containers do not go through "input".
 		b.WriteString("# Written by Tameng. Do not edit. Load it with: nft -f FILE\ntable inet tameng\ndelete table inet tameng\ntable inet tameng {\n")
 		set("blocked4", "ipv4_addr", v4)
 		set("blocked6", "ipv6_addr", v6)
-		b.WriteString("  chain input {\n    type filter hook input priority -10; policy accept;\n    ip saddr @blocked4 drop\n    ip6 saddr @blocked6 drop\n  }\n}\n")
+		b.WriteString("  chain prerouting {\n    type filter hook prerouting priority -300; policy accept;\n    ip saddr @blocked4 drop\n    ip6 saddr @blocked6 drop\n  }\n}\n")
 	default:
 		for _, x := range list {
 			b.WriteString(name(x) + "\n")

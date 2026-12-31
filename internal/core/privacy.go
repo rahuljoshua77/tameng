@@ -112,56 +112,76 @@ func (p *Privacy) Decrypt(use string, sealed []byte) ([]byte, error) {
 type redaction struct {
 	re   *regexp.Regexp
 	with string
+	may  func(*facts) bool // false: the pattern cannot match a text like this
 }
 
 // Order matters: structured secrets first, bare digit runs last.
+//
+// Each check says what every match contains. A replacement never adds what the
+// checks count, so they stay true for the patterns that come later.
 var redactions = []redaction{
-	{regexp.MustCompile(`eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*\.?[A-Za-z0-9_-]*`), "[TOKEN]"},
-	{regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`), "$1 [TOKEN]"},
-	{regexp.MustCompile(`(?i)\b(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|otp|pin|cvv)(["']?\s*[:=]\s*["']?)[^\s"'&,;}]{3,}`), "$1$2[SECRET]"},
-	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`), "[EMAIL]"},
-	{regexp.MustCompile(`\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b`), "[NPWP]"},
-	{regexp.MustCompile(`(?:\+?62|\b0)[\s.-]?8\d{1,3}(?:[\s.-]?\d{3,4}){2,3}\b`), "[PHONE]"},
-	{regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`), "[NUMBER]"},
-	{regexp.MustCompile(`\b\d{8,}\b`), "[NUMBER]"},
-	{regexp.MustCompile(`\b[A-Fa-f0-9]{32,}\b`), "[HASH]"},
-	{regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}`), "[TOKEN]"},
+	{regexp.MustCompile(`eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*\.?[A-Za-z0-9_-]*`), "[TOKEN]", func(f *facts) bool { return f.jwt }},
+	{regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`), "$1 [TOKEN]", func(f *facts) bool { return f.space && f.run >= 8 }},
+	{regexp.MustCompile(`(?i)\b(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|otp|pin|cvv)(["']?\s*[:=]\s*["']?)[^\s"'&,;}]{3,}`), "$1$2[SECRET]", func(f *facts) bool { return f.sets }},
+	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`), "[EMAIL]", func(f *facts) bool { return f.at && f.dots > 0 }},
+	{regexp.MustCompile(`\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b`), "[NPWP]", func(f *facts) bool { return f.digits >= 15 && f.dots >= 4 }},
+	{regexp.MustCompile(`(?:\+?62|\b0)[\s.-]?8\d{1,3}(?:[\s.-]?\d{3,4}){2,3}\b`), "[PHONE]", func(f *facts) bool { return f.digits >= 9 }},
+	{regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`), "[NUMBER]", func(f *facts) bool { return f.digits >= 13 }},
+	{regexp.MustCompile(`\b\d{8,}\b`), "[NUMBER]", func(f *facts) bool { return f.digits >= 8 && f.run >= 8 }},
+	{regexp.MustCompile(`\b[A-Fa-f0-9]{32,}\b`), "[HASH]", func(f *facts) bool { return f.run >= 32 }},
+	{regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}`), "[TOKEN]", func(f *facts) bool { return f.run >= 40 }},
 }
 
 var ipv4RE = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
 
-// harmless tells at a glance that no pattern below can match, which is so for
-// almost every word: each of them needs four digits, one of these characters, or
-// 32 letters and digits in a row.
-func harmless(s string) bool {
-	digits, run := 0, 0
+// facts is what one look at a text tells about it.
+type facts struct {
+	digits, dots         int
+	run                  int // longest run of characters that a token is made of
+	at, sets, space, jwt bool
+}
+
+func look(s string) (f facts) {
+	run := 0
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
 		case c >= '0' && c <= '9':
-			digits++
+			f.digits++
 			run++
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c == '+', c == '/', c == '_', c == '-':
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c == '+', c == '/', c == '_', c == '-', c == '~':
 			run++
-		case c == '@', c == '=', c == ':', c <= ' ', c == 0x7f:
-			return false
+		case c == '.':
+			f.dots++
+			run++
+		case c == '=':
+			f.sets = true
+			run++
+		case c == '@':
+			f.at, run = true, 0
+		case c == ':':
+			f.sets, run = true, 0
+		case c <= ' ':
+			f.space, run = true, 0
 		default:
 			run = 0
 		}
-		if digits >= 4 || run >= 32 {
-			return false
-		}
+		f.run = max(f.run, run)
 	}
-	return !strings.Contains(s, "eyJ")
+	f.jwt = f.dots > 0 && f.run >= 9 && strings.Contains(s, "eyJ")
+	return f
 }
 
 // Redact masks personal data and secrets. Internal and metadata addresses stay
 // visible because they are the evidence of an SSRF, not a person's address.
 func Redact(s string) string {
-	if harmless(s) {
-		return s
+	f := look(s)
+	for i := range redactions {
+		if r := &redactions[i]; r.may(&f) {
+			s = r.re.ReplaceAllString(s, r.with)
+		}
 	}
-	for _, r := range redactions {
-		s = r.re.ReplaceAllString(s, r.with)
+	if f.digits < 4 || f.dots < 3 {
+		return s
 	}
 	return ipv4RE.ReplaceAllStringFunc(s, func(ip string) string {
 		for _, keep := range []string{"10.", "127.", "169.254.", "192.168.", "0.", "100.100.100.200"} {

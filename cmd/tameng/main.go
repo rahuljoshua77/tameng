@@ -23,6 +23,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/config"
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/decide"
+	"github.com/rahuljoshua77/tameng/internal/firewall"
 	"github.com/rahuljoshua77/tameng/internal/guard"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
@@ -61,8 +62,15 @@ In front of a web application
   tameng health                  ask a running gateway whether it is ready
 
 On one machine, without a server
-  tameng watch [FILE...]         follow the logs of this machine and block whoever
-                                 attacks it; -list FILE feeds a firewall
+  tameng doctor                  say what Tameng finds here, what is missing, and
+                                 what to do next. Changes nothing
+  tameng watch [FILE...]         follow the logs of this machine and show who attacks;
+                                 -firewall blocks them (Linux, with sudo),
+                                 -install does so from every start of the machine on,
+                                 -remove takes that back, -list FILE feeds others
+  tameng blocks                  who is blocked, why and for how long
+  tameng block IP                block somebody yourself; -for 2h, -why TEXT
+  tameng unblock IP              let somebody in again, at once
   tameng logs FILE...            find attackers in access logs and system logs;
                                  -list plain prints their addresses for a firewall
 
@@ -88,7 +96,7 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
-	if own := map[string]func([]string) error{"protect": protect, "watch": watchLogs, "logs": readLogs, "server": runServer, "agent": runAgent, "rules": runRules}[os.Args[1]]; own != nil {
+	if own := map[string]func([]string) error{"protect": protect, "watch": watchLogs, "logs": readLogs, "server": runServer, "agent": runAgent, "rules": runRules, "doctor": doctor, "blocks": showBlocks, "block": blockOne, "unblock": unblock}[os.Args[1]]; own != nil {
 		if err := own(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "Error:", err)
 			os.Exit(1)
@@ -419,6 +427,10 @@ func checkConfig(path string) error {
 	for _, l := range cfg.SuspectLists {
 		_, err := os.Stat(l)
 		note(err != nil && !config.Remote(l), "the list of suspicious addresses "+l+" is missing. Tameng starts without it and reads it as soon as it exists.")
+	}
+	if cfg.Firewall {
+		err := firewall.Ready(context.Background())
+		note(err != nil, fmt.Sprintf("firewall is on, but does not work from here: %v", err))
 	}
 	note(cfg.Peers.Listen != "" && os.Getenv("TAMENG_SECRET") == "", "TAMENG_SECRET is not set. Instances that share blocks need the same one.")
 	note(cfg.Notify.URL == "", "TAMENG_WEBHOOK_URL is not set, so nobody is told about incidents.")

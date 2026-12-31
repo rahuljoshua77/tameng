@@ -50,10 +50,20 @@ func sample(re *syntax.Regexp, rng *rand.Rand, b *strings.Builder) {
 	}
 }
 
+// tries is how many random samples a test draws. make race runs with -short:
+// it looks for races, and the random comparisons are as good with fewer.
+func tries(full, short int) int {
+	if testing.Short() {
+		return short
+	}
+	return full
+}
+
 // Whatever a rule can match must pass its gate; otherwise the shortcut would
 // hide attacks. Matching strings are generated from each pattern itself.
 func TestGatesNeverHideAMatch(t *testing.T) {
 	rng := rand.New(rand.NewPCG(7, 7))
+	partList, from, vocabulary := ready().parts, ready().from, ready().words
 	matched := 0
 	for i, r := range rules {
 		re, err := syntax.Parse(r.re.String(), syntax.Perl)
@@ -61,7 +71,7 @@ func TestGatesNeverHideAMatch(t *testing.T) {
 			t.Fatal(err)
 		}
 		own := 0
-		for range 3000 {
+		for range tries(3000, 600) {
 			var b strings.Builder
 			sample(re, rng, &b)
 			if s := b.String(); r.re.MatchString(s) {
@@ -69,7 +79,7 @@ func TestGatesNeverHideAMatch(t *testing.T) {
 				found := false
 				for k := from[i]; k < from[i+1]; k++ {
 					p := &partList[k]
-					if !p.re.MatchString(s) {
+					if !p.re.get().MatchString(s) {
 						continue
 					}
 					found = true
@@ -88,7 +98,7 @@ func TestGatesNeverHideAMatch(t *testing.T) {
 				}
 			}
 		}
-		if own < 100 {
+		if own < tries(100, 20) {
 			t.Errorf("%s: only %d samples match, so this test proves nothing for it", r.id, own)
 		}
 		matched += own
@@ -97,6 +107,7 @@ func TestGatesNeverHideAMatch(t *testing.T) {
 }
 
 func BenchmarkOrdinaryRequest(b *testing.B) {
+	Warm()
 	f := &Field{In: "header", Name: "User-Agent", Raw: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"}
 	f.Norm = Normalize(f.Raw)
 	for b.Loop() {

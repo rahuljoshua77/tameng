@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/rahuljoshua77/tameng/internal/config"
+	"github.com/rahuljoshua77/tameng/internal/firewall"
 	"github.com/rahuljoshua77/tameng/internal/logs"
 )
 
@@ -51,10 +53,24 @@ func watchLogs(args []string) error {
 	syslog := fs.String("syslog", "", "also take system log messages at this UDP address, for example 127.0.0.1:5514")
 	list := fs.String("list", "", "keep the blocked addresses in this file, for a firewall or web server")
 	format := fs.String("format", "plain", "format of that file: "+strings.Join(config.ExportFormats, ", "))
+	drop := fs.Bool("firewall", false, "let the kernel of this machine drop what blocked addresses send (Linux)")
+	install := fs.Bool("install", false, "do this from every start of the machine on, with -firewall")
+	remove := fs.Bool("remove", false, "take back what -install did")
+	var friends allowed
+	fs.Var(&friends, "allow", "never block this address or network; can be repeated")
 	_ = fs.Parse(args)
+	if *remove {
+		return removeWatch()
+	}
 	cfg := config.Default()
 	cfg.Listen, cfg.Mode, cfg.DataDir = config.Off, "enforce", *data
 	cfg.Logs = logs.Config{Files: fs.Args(), Syslog: *syslog}
+	cfg.Firewall, cfg.AllowNetworks = *drop || *install, friends
+	if cfg.Firewall {
+		if err := firewall.Ready(context.Background()); err != nil {
+			return err
+		}
+	}
 	if len(cfg.Logs.Files) == 0 && *syslog == "" {
 		found, locked := logs.Discover()
 		for _, f := range locked {
@@ -72,10 +88,26 @@ func watchLogs(args []string) error {
 		}
 		cfg.Blocklists = []config.Export{{File: path, Format: *format}}
 	}
+	if *install {
+		return installWatch(cfg)
+	}
 	cfg.Admin = freePort(cfg.Admin)
 	cfg.AI.APIKey = os.Getenv("OPENROUTER_API_KEY")
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
 	return serve(cfg, "")
+}
+
+// allowed collects the values of -allow.
+type allowed []config.Allow
+
+func (a *allowed) String() string { return "" }
+
+func (a *allowed) Set(v string) error {
+	if _, err := config.ParsePrefix(v); err != nil {
+		return err
+	}
+	*a = append(*a, config.Allow{CIDR: v, Reason: "named with -allow"})
+	return nil
 }

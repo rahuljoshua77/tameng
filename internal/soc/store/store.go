@@ -125,6 +125,7 @@ func dsn(path string, readOnly bool) string {
 // openFile opens a database, brings its schema up to date and returns a writer
 // and a pool of readers.
 func openFile(path, kind string) (w, r *sql.DB, err error) {
+	hold()
 	if w, err = sql.Open("sqlite", dsn(path, false)); err != nil {
 		return nil, nil, err
 	}

@@ -43,6 +43,7 @@ var lowest = map[string]string{
 }
 
 func TestEveryRouteWithEveryRole(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	people := []string{"viewer", "analyst", "responder", "admin"}
@@ -94,6 +95,7 @@ func TestEveryRouteWithEveryRole(t *testing.T) {
 }
 
 func TestSessions(t *testing.T) {
+	t.Parallel()
 	x := start(t, func(c *Config) { c.PublicURL = "https://soc.example.com" })
 	first := x.person("admin", password)
 	if code, b := first.do("GET", "/overview", nil); code != 403 || !strings.Contains(string(b), "new password") {
@@ -148,6 +150,7 @@ func TestSessions(t *testing.T) {
 }
 
 func TestGuessingPasswords(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	var u struct {
@@ -183,6 +186,7 @@ func TestGuessingPasswords(t *testing.T) {
 }
 
 func TestSecondFactor(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	var out struct{ Secret string }
@@ -213,6 +217,7 @@ func TestSecondFactor(t *testing.T) {
 }
 
 func TestDelivery(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	in := x.key(admin, "ingest")
@@ -282,6 +287,7 @@ func TestDelivery(t *testing.T) {
 }
 
 func TestLiveView(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	in := x.key(admin, "ingest")
@@ -308,6 +314,7 @@ func TestLiveView(t *testing.T) {
 }
 
 func TestOpenAPI(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	res, err := http.Get(x.url + "/api/v1/openapi.json")
 	if err != nil {
@@ -337,6 +344,7 @@ func TestOpenAPI(t *testing.T) {
 }
 
 func TestHealthy(t *testing.T) {
+	t.Parallel()
 	for _, off := range []bool{true, false} {
 		x := start(t, func(c *Config) { c.TLS.Off = off })
 		c := x.s.conf
@@ -352,6 +360,7 @@ func TestHealthy(t *testing.T) {
 }
 
 func TestBackupAndRestart(t *testing.T) {
+	t.Parallel()
 	c := DefaultConfig()
 	c.Listen, c.DataDir, c.TLS.Off, c.CheckpointSec, c.QueueMB = "127.0.0.1:0", t.TempDir(), true, 1, 64
 	x := run(t, c)

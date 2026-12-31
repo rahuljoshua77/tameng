@@ -1,7 +1,7 @@
 package decide
 
 import (
-	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -138,6 +138,22 @@ func (e *Enforcer) Denied(w Who, c Cause) (block, wide bool) {
 	return false, e.count(w.Address, w.Client, c, false, 2)
 }
 
+// causes counts different names, up to enough of them.
+type causes struct {
+	names     []string
+	n, enough int
+}
+
+func (c *causes) add(name string) {
+	if c.n >= c.enough || name != "" && slices.Contains(c.names, name) {
+		return
+	}
+	if name != "" {
+		c.names = append(c.names, name)
+	}
+	c.n++
+}
+
 // count notes a refusal under key. from tells the clients of an address apart.
 func (e *Enforcer) count(key, from string, c Cause, seen bool, times int) bool {
 	now, window := e.now(), deniesWindow
@@ -145,13 +161,7 @@ func (e *Enforcer) count(key, from string, c Cause, seen bool, times int) bool {
 		window = seenWindow
 	}
 	keep := e.denies[key][:0]
-	soon, day, near := map[string]bool{}, map[string]bool{}, 0
-	differs := func(m map[string]bool, name string) {
-		if name == "" {
-			name = fmt.Sprint("#", len(m))
-		}
-		m[name] = true
-	}
+	soon, day, near := causes{enough: deniesLimit * times}, causes{enough: dayCauses * times}, 0
 	for _, r := range append(e.denies[key], refusal{now, c.Name, c.Brief}) {
 		age := now.Sub(r.At)
 		if age >= 24*time.Hour && age >= window {
@@ -159,11 +169,11 @@ func (e *Enforcer) count(key, from string, c Cause, seen bool, times int) bool {
 		}
 		keep = append(keep, r)
 		if age < window {
-			differs(soon, r.Cause)
+			soon.add(r.Cause)
 			near++
 		}
 		if !r.Brief {
-			differs(day, r.Cause)
+			day.add(r.Cause)
 		}
 	}
 	if len(keep) > maxRefusals {
@@ -195,7 +205,7 @@ func (e *Enforcer) count(key, from string, c Cause, seen bool, times int) bool {
 			}
 		}
 	}
-	return len(soon) >= deniesLimit*times || near >= repeatLimit*times || len(day) >= dayCauses*times
+	return soon.n >= soon.enough || near >= repeatLimit*times || day.n >= day.enough
 }
 
 // Add blocks the narrowest identity that fits: address+fingerprint, so other

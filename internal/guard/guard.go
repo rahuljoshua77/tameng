@@ -185,7 +185,7 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 			st := stateOf(r.In.Context())
 			if !st.peerTrusted {
 				for _, h := range inspect.StripFromUntrusted() {
-					r.Out.Header.Del(h)
+					delete(r.Out.Header, h)
 				}
 			}
 			believable(r.Out.Header, st, r.In.Host, scheme(r.In, st.peerTrusted))
@@ -245,11 +245,11 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 func believable(h http.Header, st *state, host, scheme string) {
 	for _, name := range inspect.NeverForwarded() {
 		if !slices.ContainsFunc(st.set.app.ProxyHeaders, func(x string) bool { return strings.EqualFold(x, name) }) {
-			h.Del(name)
+			delete(h, name)
 		}
 	}
 	for _, name := range inspect.AddressHeaders() {
-		if h.Get(name) != "" {
+		if inspect.First(h, name) != "" {
 			h.Set(name, st.ip)
 		}
 	}

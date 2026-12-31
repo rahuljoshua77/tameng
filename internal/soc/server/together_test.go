@@ -38,6 +38,7 @@ func accepted(l []int) (n int) {
 
 // TestDecideAtOnce: two approvals, approval and refusal, two withdrawals.
 func TestDecideAtOnce(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	a, b := &caller{x: x, role: "admin"}, &caller{x: x, role: "responder"}
@@ -119,6 +120,7 @@ func TestDecideAtOnce(t *testing.T) {
 
 // TestLastAdmin: two administrators take the role from each other.
 func TestLastAdmin(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	us, _ := x.s.st.Users(bg)
@@ -162,6 +164,7 @@ func TestLastAdmin(t *testing.T) {
 
 // TestOldForms: two people have the same form open.
 func TestOldForms(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	a, b := &caller{x: x, role: "admin"}, &caller{x: x, role: "admin"}
@@ -238,6 +241,7 @@ func TestOldForms(t *testing.T) {
 
 // TestAuditOrder: does the last entry of the audit log say what holds?
 func TestAuditOrder(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	id := x.oneIncident(t)
@@ -286,6 +290,7 @@ func TestAuditOrder(t *testing.T) {
 // TestChangeWithoutAudit: the client goes away between the change and its
 // entry, while the pipeline keeps the only writer busy.
 func TestChangeWithoutAudit(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg, end := context.WithCancel(context.Background())
 	u := x.userAs("target", "viewer", false)
@@ -336,6 +341,7 @@ func TestChangeWithoutAudit(t *testing.T) {
 
 // TestDeleteInUse removes things that others refer to.
 func TestDeleteInUse(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	ad := &caller{x: x, role: "admin"}
@@ -395,6 +401,7 @@ func TestDeleteInUse(t *testing.T) {
 // TestChangeWithoutAuditReal is the same with nothing but real events,
 // and with an analyst who switches off a rule.
 func TestChangeWithoutAuditReal(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg, end := context.WithCancel(context.Background())
 	defer end()
@@ -422,6 +429,9 @@ func TestChangeWithoutAuditReal(t *testing.T) {
 		_, k := x.keyAs("analyst", time.Now().Add(time.Hour))
 		id := "aws-logging-stopped"
 		n, applied, without := 60, 0, 0
+		if testing.Short() { // make race: every round takes seconds there
+			n = 24
+		}
 		for i := range n {
 			on := i%2 == 1
 			before := len(x.audited("rule.enabled"))

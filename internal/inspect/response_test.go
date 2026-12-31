@@ -3,7 +3,9 @@ package inspect
 import (
 	"fmt"
 	"math/rand/v2"
+	"net/http"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,6 +13,7 @@ import (
 // Whatever a leak pattern can match must contain the words it needs.
 func TestNeededWordsNeverHideALeak(t *testing.T) {
 	rng := rand.New(rand.NewPCG(3, 9))
+	leaks, leakWords := leaking()
 	for i, l := range leaks {
 		for _, p := range l.res {
 			if p.need == nil {
@@ -44,7 +47,7 @@ func TestPersonalDataCountMatchesThePatterns(t *testing.T) {
 	pieces := []string{"0000", "08", "628", "+62", "8", "12345678", "00000000", "a", "_", " ", "@", "@@", ".", "-", "+", "%", "example", ".com", "x@example.com", "\"", ",", "é", "\n", "0800000", "0000000000000000"}
 	rng := rand.New(rand.NewPCG(5, 5))
 	found := 0
-	for range 60000 {
+	for range tries(60000, 12000) {
 		var b strings.Builder
 		for range 1 + rng.IntN(14) {
 			b.WriteString(pieces[rng.IntN(len(pieces))])
@@ -64,7 +67,7 @@ func TestPersonalDataCountMatchesThePatterns(t *testing.T) {
 		}
 		found += len(want)
 	}
-	if found < 5000 {
+	if found < tries(5000, 1000) {
 		t.Fatalf("only %d items generated; the comparison proves little", found)
 	}
 }
@@ -81,5 +84,48 @@ func BenchmarkResponse(b *testing.B) {
 				Response([]byte(c.body), 50)
 			}
 		})
+	}
+}
+
+// The search without a pattern has to find what this pattern finds.
+var reEmail = rx(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`)
+
+func TestEmailsAreThoseOfThePattern(t *testing.T) {
+	rng := rand.New(rand.NewPCG(11, 4))
+	const letters = "abcXYZ019._%+-@@..."
+	hits := 0
+	for range tries(800_000, 100_000) {
+		b := make([]byte, rng.IntN(18))
+		for i := range b {
+			b[i] = letters[rng.IntN(len(letters))]
+		}
+		s := string(b)
+		want := reEmail.FindAllString(s, -1)
+		var have []string
+		for run := s; ; {
+			m, rest := nextEmail(run)
+			if m == "" {
+				break
+			}
+			have, run = append(have, m), rest
+		}
+		if !slices.Equal(want, have) {
+			t.Fatalf("%q: the pattern finds %q, the search %q", s, want, have)
+		}
+		hits += len(want)
+	}
+	if hits < tries(5000, 600) {
+		t.Fatalf("only %d addresses, so this proves nothing", hits)
+	}
+}
+
+// These names are looked up without being corrected.
+func TestHeadersAreSpeltAsGoSpellsThem(t *testing.T) {
+	for _, l := range [][]string{proxyOnly, identityHeaders, meshHeaders, neverForwarded, addressHeaders, StripFromUntrusted()} {
+		for _, name := range l {
+			if c := http.CanonicalHeaderKey(name); c != name {
+				t.Errorf("%s must be written %s", name, c)
+			}
+		}
 	}
 }

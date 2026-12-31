@@ -372,6 +372,10 @@ func (g *Guard) Feeds() (builtIn int, out []Feed) {
 	for _, s := range x.edge.States() {
 		out = append(out, Feed{s.Name, "block list", s.Entries, s.Changed, s.Problem})
 	}
+	if x.kernel != nil {
+		n, when, trouble := x.kernel.State()
+		out = append(out, Feed{"firewall of this machine", "block list", n, when, trouble})
+	}
 	for _, f := range x.files {
 		out = append(out, Feed{filepath.Base(f.File), "block list", x.count, stamp(f.File), x.trouble[f.File]})
 	}

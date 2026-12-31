@@ -6,12 +6,30 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"flag"
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 const passwordRounds = 600_000 // what OWASP recommends for PBKDF2 with SHA-256
+
+// rounds is what HashPassword uses. Only TestingRounds changes it.
+var rounds atomic.Int64
+
+func init() { rounds.Store(passwordRounds) }
+
+// TestingRounds makes passwords cheap for a test that is not about them, and
+// returns what takes it back. Outside of a test it panics: nothing else may ever
+// weaken a password.
+func TestingRounds(n int) (back func()) {
+	if flag.Lookup("test.v") == nil {
+		panic("core.TestingRounds is for tests only")
+	}
+	old := rounds.Swap(int64(n))
+	return func() { rounds.Store(old) }
+}
 
 // HashPassword prepares a password for storing.
 func HashPassword(password string) (string, error) {
@@ -19,7 +37,7 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	return HashPasswordWith(password, salt, passwordRounds)
+	return HashPasswordWith(password, salt, int(rounds.Load()))
 }
 
 // HashPasswordWith is HashPassword with a given salt and number of rounds.

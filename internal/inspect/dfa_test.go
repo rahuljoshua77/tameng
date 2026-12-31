@@ -46,16 +46,17 @@ func TestDFANeverHidesAMatch(t *testing.T) {
 
 func TestDFAOfAllRules(t *testing.T) {
 	rng := rand.New(rand.NewPCG(5, 5))
+	partList, from := ready().parts, ready().from
 	for i, r := range rules {
 		re, _ := syntax.Parse(r.re.String(), syntax.Perl)
-		for range 300 {
+		for range tries(300, 80) {
 			var b strings.Builder
 			b.WriteString([]string{"", "the order and ", "x='", "1 "}[rng.IntN(4)])
 			sample(re, rng, &b)
 			b.WriteString([]string{"", " from here", "' or", "\n"}[rng.IntN(4)])
 			s := b.String()
 			for k := from[i]; k < from[i+1]; k++ {
-				if partList[k].re.MatchString(s) && !partList[k].group.possible(s) {
+				if partList[k].re.get().MatchString(s) && !partList[k].group.possible(s) {
 					t.Fatalf("%s matches %q, its group says no", r.id, s)
 				}
 			}
@@ -90,9 +91,10 @@ func FuzzDFA(f *testing.F) {
 		if len(s) > 4096 {
 			return
 		}
+		partList, from := ready().parts, ready().from
 		for i, r := range rules {
 			for k := from[i]; k < from[i+1]; k++ {
-				if p := &partList[k]; p.re.MatchString(s) && !p.group.possible(s) {
+				if p := &partList[k]; p.re.get().MatchString(s) && !p.group.possible(s) {
 					t.Fatalf("%s matches %q, its group says no", r.id, s)
 				}
 			}

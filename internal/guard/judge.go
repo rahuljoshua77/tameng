@@ -282,6 +282,7 @@ func (g *Guard) finish(st *state, j judgement, refused bool) {
 	if block && g.brain.Enforce.Check(who.Client) == nil {
 		added := g.brain.Enforce.Add(who, decide.BlockEntry{Method: d.Method, Reason: d.Why, Incident: id, Ref: st.ref, Rules: ruleNames(sigs), Sealed: g.sealed(who, st.ip)})
 		g.brain.Track.Cool(st.who.Client, st.who.Session)
+		g.Changed()
 		if g.OnBlock != nil {
 			ip, _ := netip.ParseAddr(st.ip)
 			g.OnBlock(ip, added)

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/soc/agent"
 	"github.com/rahuljoshua77/tameng/internal/soc/server"
 )
@@ -164,6 +165,7 @@ func runServer(args []string) error {
 		fmt.Println()
 		go s.Play(ctx)
 	}
+	go inspect.Warm()
 	return s.Run(ctx)
 }
 

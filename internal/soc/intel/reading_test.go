@@ -182,12 +182,18 @@ func TestFeedsWithNewsAreReadCompletelySometimes(t *testing.T) {
 
 // A feed that is too long is not taken for complete.
 func TestAFeedThatIsTooLong(t *testing.T) {
+	// A million indicators take a minute under the race detector, and the
+	// check is the same with fewer: three pages of 20,000 pass the limit.
+	const each = 20_000
+	was := maxFound
+	maxFound = 50_000
+	t.Cleanup(func() { maxFound = was })
 	page := 0
 	srv := httptest.NewServer(nil)
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		page++
 		var b strings.Builder
-		for i := range 100_000 {
+		for i := range each {
 			fmt.Fprintf(&b, `{"indicator":"8.%d.%d.%d"},`, i>>16, i>>8&255, i&255)
 		}
 		fmt.Fprintf(w, `{"next":"%s/?page=%d","results":[{"id":"1","name":"p","indicators":[%s]}]}`, srv.URL, page, strings.TrimSuffix(b.String(), ","))
@@ -200,7 +206,7 @@ func TestAFeedThatIsTooLong(t *testing.T) {
 	}
 	n, err := m.SyncNow(ctx, id)
 	f, _ := st.Feed(ctx, id)
-	if err == nil || n != 100_000 || m.Index().Size() != 100_000 || !f.LastOK.IsZero() || !strings.Contains(f.Error, "too long") || page > 12 {
+	if err == nil || n != each || m.Index().Size() != each || !f.LastOK.IsZero() || !strings.Contains(f.Error, "too long") || page > 4 {
 		t.Errorf("%d %v, index %d, %d pages, %+v", n, err, m.Index().Size(), page, f)
 	}
 }

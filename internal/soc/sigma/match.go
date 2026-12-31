@@ -19,22 +19,26 @@ import (
 // It must not be used by two goroutines at once.
 type View struct {
 	E     *event.Event
-	lower map[string]string
+	lower []lowered // few enough to look through
 	all   string
 }
+
+type lowered struct{ field, value string }
 
 // Look prepares an event for matching.
 func Look(e *event.Event) *View { return &View{E: e} }
 
 func (v *View) low(field string) string {
-	if s, ok := v.lower[field]; ok {
-		return s
+	for i := range v.lower {
+		if v.lower[i].field == field {
+			return v.lower[i].value
+		}
 	}
 	s := strings.ToLower(v.E.Get(field))
 	if v.lower == nil {
-		v.lower = make(map[string]string, 16)
+		v.lower = make([]lowered, 0, 8)
 	}
-	v.lower[field] = s
+	v.lower = append(v.lower, lowered{field, s})
 	return s
 }
 

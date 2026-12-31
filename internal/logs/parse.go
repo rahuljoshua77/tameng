@@ -59,8 +59,8 @@ func Parse(line string) (Event, bool) {
 		return e, true
 	}
 	// The system log says which program wrote the line, and that decides.
-	if reModern.MatchString(line) || reProgram.MatchString(line) {
-		return parseSystem(line)
+	if program, message, at, ok := systemLine(line); ok {
+		return parseSystem(program, message, at)
 	}
 	if e, ok := parseAccess(line); ok {
 		return e, true
@@ -284,25 +284,45 @@ var services = []service{
 	{re(`^kernel$`), re(`^(?:\[\s*\d+\.\d+\] )?(?:\[UFW BLOCK\]|.{0,60}(?:DROP|REJECT|BLOCK|DENY)\S*) .*\bSRC=(?P<ip>[0-9a-fA-F:.]+) .*\bPROTO=TCP .*\bDPT=(?P<port>\d+) .*$`), Knock, "firewall", true},
 }
 
-// reProgram finds the program behind the date and the name of the machine, as
-// syslog writes them (RFC 3164 and RFC 5424).
+// reModern finds the program behind the date and the name of the machine, as
+// RFC 5424 writes them.
 var (
-	reProgram = re(`^(?:<\d{1,3}>)?(?:[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) \S+ ([\w./()-]{1,80})(?:\[\d+\])?: (.*)$`)
-	reModern  = re(`^<\d{1,3}>1 (\S+) \S+ (\S+) \S+ \S+ (?:-|(?:\[(?:[^\]\\]|\\.)*\])+) ?(?:\x{FEFF})?(.*)$`)
+	reModern = re(`^<\d{1,3}>1 (\S+) \S+ (\S+) \S+ \S+ (?:-|(?:\[(?:[^\]\\]|\\.)*\])+) ?(?:\x{FEFF})?(.*)$`)
 )
 
 var webServer = re(`^(?:nginx|apache2?|httpd|caddy|traefik|envoy|istio-proxy|kong)$`)
 
-func parseSystem(line string) (e Event, ok bool) {
-	program, message := "", ""
-	if m := reModern.FindStringSubmatch(line); m != nil {
-		program, message = m[2], m[3]
-		e.Time, _ = time.Parse(time.RFC3339, m[1])
-	} else if m := reProgram.FindStringSubmatch(line); m != nil {
-		program, message = m[1], m[2]
-	} else {
-		return e, false
+func modern(line string) []string {
+	if line == "" || line[0] != '<' {
+		return nil
 	}
+	return reModern.FindStringSubmatch(line)
+}
+
+// oldLine finds the program and its message in a line of RFC 3164.
+func oldLine(line string) (program, message string, ok bool) {
+	h, ok := ReadHeader(line)
+	if !ok {
+		return "", "", false
+	}
+	program, _, rest, ok := ReadProgram(h.Rest, "./()-")
+	message, colon := strings.CutPrefix(rest, ": ")
+	return program, message, ok && colon && strings.IndexByte(message, '\n') < 0
+}
+
+// systemLine reports whether a line comes from the system log, and which program
+// wrote it.
+func systemLine(line string) (program, message string, at time.Time, ok bool) {
+	if m := modern(line); m != nil {
+		at, _ = time.Parse(time.RFC3339, m[1])
+		return m[2], m[3], at, true
+	}
+	program, message, ok = oldLine(line)
+	return program, message, at, ok
+}
+
+func parseSystem(program, message string, at time.Time) (e Event, ok bool) {
+	e.Time = at
 	// A web server that writes to syslog. Other programs may repeat there what a
 	// visitor typed, and that could look like an entry about somebody else.
 	if webServer.MatchString(program) {

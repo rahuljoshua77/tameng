@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/soc/detect"
 	"github.com/rahuljoshua77/tameng/internal/soc/enrich"
 	"github.com/rahuljoshua77/tameng/internal/soc/event"
@@ -14,6 +15,7 @@ import (
 
 // The whole way of one line of a log through all rules, without disk.
 func BenchmarkPipeline(b *testing.B) {
+	inspect.Warm()
 	list, err := Builtin()
 	if err != nil {
 		b.Fatal(err)

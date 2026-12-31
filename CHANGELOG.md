@@ -7,6 +7,21 @@
 - `maze`: a page of another site, or a link, could put a customer in the maze and then run a script on the address of the real site. Requests from other sites, single links and anybody with a session no longer lead into it, and nothing in a page of the maze can run. **Do not enable `maze` in a version without this**
 - `maze`: what a visitor changes in it, and how many visitors one address can put in it, was not limited in memory
 
+### One machine
+
+- `tameng watch -firewall` lets the kernel drop whoever attacks the machine, also at the ports of containers, and `-install` does so after every start. `-remove` takes it back. See [Protect a machine](docs/logs.md#protect-a-machine)
+- `tameng doctor`, `tameng blocks`, `tameng block` and `tameng unblock`
+- `firewall`: the same for a gateway
+- The nftables file of `blocklists` now also stops traffic to published ports of containers, which went past it before. Load it again after the update
+
+### Speed
+
+- Starting any command took 0.4 seconds of processor time and now takes 0.01. A container asks `tameng health` every 15 seconds, so this was a constant load
+- `tameng watch` holds 35 MB while it waits (56 before), and `tameng logs` needs less than half the processor time
+- A request through the gateway takes 10 to 20% less, an answer full of email addresses a fifth
+- The server processes about a tenth more events in a second
+- Switching a detection rule on or off no longer reads all rules again, only the one that changes
+
 ### Gateway
 
 - [Waiting room and sign-in](docs/doors.md): `waiting_room` lets only so many visitors in at once, and `sign_in` asks for a name and a password before a part of the site

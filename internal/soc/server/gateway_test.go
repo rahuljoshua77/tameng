@@ -26,6 +26,7 @@ import (
 // A gateway in front of an application reports an attack to the server, and
 // refuses an address that was only noticed somewhere else.
 func TestGatewayAndServer(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	key := x.key(admin, "gateway")

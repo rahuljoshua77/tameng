@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/soc/store"
 )
 
@@ -50,6 +51,7 @@ func (x *site) tryLogin(from, name, pass string, code ...string) answerOf {
 const home, stranger = "192.0.2.10", "203.0.113.9"
 
 func TestAStrangerCannotLockAnAccount(t *testing.T) {
+	t.Parallel()
 	x := proxied(t)
 	x.admin()
 	if a := x.tryLogin(home, "admin", password+" 2"); a.status != 200 {
@@ -82,6 +84,7 @@ func TestAStrangerCannotLockAnAccount(t *testing.T) {
 }
 
 func TestTheSecondFactorOpensACrowdedName(t *testing.T) {
+	t.Parallel()
 	x := proxied(t)
 	admin := x.admin()
 	var out struct{ Secret string }
@@ -109,6 +112,7 @@ func TestTheSecondFactorOpensACrowdedName(t *testing.T) {
 }
 
 func TestAnswersDoNotTellWhichNamesExist(t *testing.T) {
+	t.Parallel()
 	x := proxied(t)
 	x.admin()
 	see := func(name, net string) (out []string) {
@@ -130,6 +134,14 @@ func TestAnswersDoNotTellWhichNamesExist(t *testing.T) {
 // Sixty requests a second from 400 addresses, each within its limit, fill the
 // places for checking passwords. Whoever has been here before gets in.
 func TestAFloodOfLoginsLeavesAPlace(t *testing.T) {
+	// Here the cost of a password matters, so it takes as long as in real life,
+	// about 80 ms, also under the race detector: two at once make 25 a second.
+	began := time.Now()
+	if _, err := core.HashPasswordWith("x", []byte("salt-salt-salt-0"), 20_000); err != nil {
+		t.Fatal(err)
+	}
+	real := int(20_000 * (80 * time.Millisecond) / time.Since(began))
+	defer core.TestingRounds(real)()
 	x := proxied(t)
 	admin := x.admin()
 	if a := x.tryLogin(home, "admin", password+" 2"); a.status != 200 {
@@ -150,10 +162,7 @@ func TestAFloodOfLoginsLeavesAPlace(t *testing.T) {
 		}
 	})
 	time.Sleep(3 * time.Second)
-	limit := 2 * time.Second
-	if testing.Short() { // make race: checking a password takes many times longer there
-		limit = 15 * time.Second
-	}
+	limit := 3 * time.Second
 	for range 4 {
 		if a := x.tryLogin(home, "admin", password+" 2"); a.status != 200 || a.took > limit {
 			t.Errorf("a person from a known place: %+v", a)

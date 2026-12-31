@@ -101,7 +101,7 @@
   },
   {
    "name": "Only logs",
-   "code": "tameng watch\n# or name them, and keep a block list for a firewall:\ntameng watch -list /var/lib/tameng/blocked.nft -format nftables /var/log/nginx/access.log journald",
+   "code": "tameng watch                    # shows who attacks\nsudo tameng watch -firewall     # blocks them (Linux)\n# or name the logs, and keep a block list for another firewall:\ntameng watch -list /var/lib/tameng/blocked.nft -format nftables /var/log/nginx/access.log journald",
    "note": "Without file names Tameng looks for the usual logs of web servers, logins and the firewall."
   }
  ]
