@@ -31,6 +31,9 @@ type Catalog struct {
 	versions map[string]int
 	decoders *parse.Set
 	off      []string // own rules that had to be switched off at the start
+
+	quiet    map[string]bool         // whether a built-in rule only serves others
+	compiled map[string][]sigma.Rule // by their text: a change of one rule leaves the others as they are
 }
 
 // Publisher is what works with the rules.
@@ -60,6 +63,10 @@ func (c *Catalog) Load(ctx context.Context, release string) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.quiet = map[string]bool{}
+	for _, r := range rs {
+		c.quiet[r.ID] = r.Quiet
+	}
 	if err := c.reloadDecoders(ctx); err != nil {
 		return err
 	}
@@ -115,13 +122,25 @@ func (c *Catalog) draft(ctx context.Context, add []*sigma.Rule, ch change, lenie
 	if err != nil {
 		return nil, nil, err
 	}
-	built, err := Builtin()
-	if err != nil {
-		return nil, nil, err
-	}
-	quiet := map[string]bool{}
-	for _, r := range built {
-		quiet[r.ID] = r.Quiet
+	quiet, compiled := c.quiet, map[string][]sigma.Rule{}
+	// Each draft marks its rules in its own way, so it gets copies. What was
+	// compiled is only read and can be shared.
+	read := func(src string) (out []*sigma.Rule, err error) {
+		have, ok := c.compiled[src]
+		if !ok {
+			l, err := sigma.Parse([]byte(src))
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range l {
+				have = append(have, *r)
+			}
+		}
+		compiled[src] = have
+		for _, r := range have {
+			out = append(out, &r)
+		}
+		return out, nil
 	}
 	rs := slices.Clone(add)
 	custom := map[string]bool{}
@@ -135,7 +154,7 @@ func (c *Catalog) draft(ctx context.Context, add []*sigma.Rule, ch change, lenie
 			continue
 		}
 		if !r.Enabled && r.ID != ch.on || r.ID == ch.off {
-			one, err := sigma.Parse([]byte(r.Source))
+			one, err := read(r.Source)
 			if err != nil {
 				continue // it is off already
 			}
@@ -149,7 +168,7 @@ func (c *Catalog) draft(ctx context.Context, add []*sigma.Rule, ch change, lenie
 			versions[r.ID] = r.Version
 			continue
 		}
-		one, err := sigma.Parse([]byte(r.Source))
+		one, err := read(r.Source)
 		if err != nil && lenient && r.Origin != "builtin" {
 			// This version is stricter than the one that accepted the rule.
 			if err := c.switchOff(ctx, r.ID, err); err != nil {
@@ -168,6 +187,7 @@ func (c *Catalog) draft(ctx context.Context, add []*sigma.Rule, ch change, lenie
 		rs = append(rs, one...)
 		versions[r.ID] = r.Version
 	}
+	c.compiled = compiled // without the texts that are gone
 	have := map[string]bool{}
 	for _, r := range rs {
 		have[r.ID], have[r.Name] = true, true

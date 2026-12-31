@@ -215,10 +215,19 @@ var identityHeaders = []string{
 // meshHeaders do the same for the place that a request comes from.
 var meshHeaders = []string{"X-Envoy-External-Address", "X-Envoy-Internal", "X-Envoy-Original-Path"}
 
+// First is Header.Get for a name in the spelling of http.Header, which Get would
+// check letter by letter. Every request is asked for dozens of names.
+func First(h http.Header, name string) string {
+	if v := h[name]; len(v) > 0 {
+		return v[0]
+	}
+	return ""
+}
+
 // Identity returns the first header that names an identity, or "".
 func Identity(h http.Header) string {
 	for _, name := range identityHeaders {
-		if h.Get(name) != "" {
+		if First(h, name) != "" {
 			return name
 		}
 	}
@@ -226,11 +235,17 @@ func Identity(h http.Header) string {
 }
 
 // StripFromUntrusted lists headers the gateway removes unless a trusted proxy
-// sent them.
-func StripFromUntrusted() []string {
+// sent them, spelt as in an http.Header. Do not change the list.
+func StripFromUntrusted() []string { return stripped }
+
+var stripped = func() []string {
 	// Next.js believes the last one to come from itself (CVE-2025-29927).
-	return append([]string{"X-Forwarded-For", "X-Forwarded-Proto", "X-Middleware-Subrequest"}, slices.Concat(proxyOnly, identityHeaders, meshHeaders)...)
-}
+	l := append([]string{"X-Forwarded-For", "X-Forwarded-Proto", "X-Middleware-Subrequest"}, slices.Concat(proxyOnly, identityHeaders, meshHeaders)...)
+	for i := range l {
+		l[i] = http.CanonicalHeaderKey(l[i])
+	}
+	return l
+}()
 
 var (
 	// No usual proxy sets these, so even behind a trusted one they come from the
@@ -299,7 +314,7 @@ func headerSignals(q *Request, opt Options) []core.Signal {
 			out = append(out, sig("header.identity", "xff-spoof", core.FamProtocol, .55, "header:"+h, "says who the visitor is, as only a login proxy may"))
 		}
 		for _, h := range proxyOnly {
-			v := q.Header.Get(h)
+			v := First(q.Header, h)
 			if v == "" {
 				continue
 			}

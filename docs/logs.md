@@ -33,11 +33,27 @@ ADDRESS       VERDICT  WHAT                               REQUESTS  LAST SEEN   
 
 `-list plain` prints the addresses alone, the other [formats](#hand-the-blocks-to-a-firewall) in theirs.
 
-## Follow the logs of a machine
+## Protect a machine
 
 ```sh
-sudo tameng watch
+tameng doctor                  # what is here, what is missing, what to do next; changes nothing
+sudo tameng watch -firewall    # blocks attackers until you stop it
+sudo tameng watch -install     # the same from now on and after every start (systemd)
 ```
+
+There is nothing to configure. Whoever attacks a service of the machine is dropped by the kernel before the packet reaches any program or container, and open connections stop as well. This needs Linux with nftables. Without `-firewall`, `tameng watch` only shows who would be blocked, on every system.
+
+| | |
+|---|---|
+| `sudo tameng blocks` | Who is blocked, why and for how long |
+| `sudo tameng unblock IP` | Lets somebody in again, at once |
+| `sudo tameng block IP -for 2h -why TEXT` | Blocks somebody yourself |
+| `sudo tameng watch -install -allow 198.51.100.0/24` | Never blocks this network; can be repeated |
+| `sudo tameng watch -remove` | Takes back the service and all blocks |
+
+**You do not lock yourself out.** The address from which you are logged in by SSH when you start or install it, the addresses of the machine itself, its name servers, `allow_networks` and `trusted_proxies` are never dropped. If your address changes and you do get blocked, wait: every block ends by itself, even when Tameng is no longer running.
+
+`-install` writes `/etc/tameng/watch.json`, `/var/lib/tameng-watch` and the service `tameng-watch`. The service may change the firewall and read logs, and nothing else. An existing `watch.json` is kept.
 
 Without file names, Tameng looks for the usual logs of nginx, Apache, Caddy, Traefik, logins, mail and the firewall, and for the system log of systemd. It starts at the end of each file: what happened before does not get anybody blocked. The dashboard works as always.
 
@@ -81,6 +97,8 @@ UDP senders can claim any address, so `logs.syslog` accepts only loopback and pr
 
 ## Hand the blocks to a firewall
 
+On the machine itself, `"firewall": true` is enough. Tameng then keeps its own nftables table, `inet tameng_firewall`, and touches no other. It needs `CAP_NET_ADMIN`, puts the table back within a minute when somebody else empties the firewall, and removes it when it stops. For everything else there are files:
+
 ```json
 { "blocklists": [{ "file": "/var/lib/tameng/blocked.nft", "format": "nftables" }] }
 ```
@@ -101,9 +119,22 @@ The file is replaced as a whole within five seconds after a change, and only the
 
 - Blocks while observing are not exported, and neither are addresses that several visitors share. For IPv6 the network of the customer (/64) is listed.
 - Blocks end by themselves, and disappear from the file.
-- **Privacy.** Tameng otherwise stores pseudonyms only. With a block list it keeps the addresses of blocked visitors, encrypted in its state and readable in that file. An address can be personal data, so have your legal or compliance team agree first.
+- **Privacy.** Tameng otherwise stores pseudonyms only. With `firewall` or a block list it keeps the addresses of blocked visitors, encrypted in its state and readable in the firewall or that file. An address can be personal data, so have your legal or compliance team agree first.
 
 Firewalls that fetch lists by themselves, such as those of Palo Alto, Fortinet and OPNsense, take the `plain` file. Publish it with your web server, for the address of the firewall only.
+
+### Compared with Fail2ban
+
+Both read the same invented log of 100,000 lines in one container (Debian 12, 4 processors, arm64), measured on 30 December 2026, three runs each:
+
+| | Fail2ban 1.0.2 | Tameng |
+|---|---:|---:|
+| Processor time for the log, `fail2ban-regex` and `tameng logs` | 1.23 to 1.32 s | 1.17 to 1.29 s |
+| Memory for that | 68 MB | 58 MB |
+| Memory while waiting for lines | **21 MB** | 35 MB |
+| From the lines of an attack to the block, one run | 0.18 s | 0.18 s |
+
+So for SSH alone Tameng is not lighter: it takes 14 MB more while it waits, about as much as its program file. For that it also recognises attacks on websites, remembers for days what an address did, and reads the [logs above](#what-is-understood) without a filter for each. Fail2ban understands more services and can run any command as an action.
 
 ## Hand the blocks to a CDN or cloud
 

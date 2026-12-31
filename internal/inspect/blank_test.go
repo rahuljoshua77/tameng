@@ -13,7 +13,7 @@ func TestBlanks(t *testing.T) {
 	parts := []string{"a", " ", "\t", "\n", "\v", "\f", "\r", "\u00a0", "\u200b", "\u3000", "é", "\xff", "java", "script", ":", "j", "avascript", "s"}
 	rng := rand.New(rand.NewPCG(1, 1))
 	split := 0
-	for range 200000 {
+	for range tries(200_000, 30_000) {
 		var b strings.Builder
 		for range rng.IntN(8) {
 			b.WriteString(parts[rng.IntN(len(parts))])
@@ -32,7 +32,7 @@ func TestBlanks(t *testing.T) {
 			split++
 		}
 	}
-	if split < 100 {
+	if split < tries(100, 15) {
 		t.Errorf("only %d texts have a split word", split)
 	}
 }

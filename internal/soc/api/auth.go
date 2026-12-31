@@ -68,9 +68,6 @@ type loginIn struct {
 	Code     string `json:"code,omitempty"`
 }
 
-// dummy makes a wrong name take as long as a wrong password.
-var dummy = sync.OnceValue(func() string { h, _ := HashPassword("nobody has this password"); return h })
-
 func (c *call) login() (any, error) {
 	in, err := read[loginIn](c)
 	if err != nil {
@@ -103,7 +100,7 @@ func (c *call) login() (any, error) {
 	}
 	u, err := c.a.Store.UserByName(c.ctx, in.Name)
 	if errors.Is(err, store.ErrNotFound) {
-		checkPassword(dummy(), in.Password)
+		checkPassword(c.a.dummy(), in.Password)
 		return wrong(nil, "unknown user")
 	} else if err != nil {
 		return nil, err

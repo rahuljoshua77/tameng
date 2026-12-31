@@ -6,10 +6,12 @@ build:
 	go build -trimpath -ldflags="$(LDFLAGS)" -o bin/tameng ./cmd/tameng
 test:
 	go vet ./... && go test ./...
-# Ten minutes and more: checking passwords is slow under the race detector, and
-# the server tests do it hundreds of times. The whole lab package is left out.
+# About a minute on 8 processors. Checking a password is 100 times slower under
+# the race detector, so the tests of the server use cheap passwords (only the one
+# that is about their cost does not), and -short draws fewer random samples. The
+# whole lab package is left out.
 race:
-	go test -race -short -timeout 30m $$(go list ./... | grep -v /lab)
+	go test -race -short -timeout 10m $$(go list ./... | grep -v /lab)
 	go test -race -run 'Concurrent|Parallel|Rotating|Aborted|Stalled|WebSocket' ./internal/lab
 fuzz:
 	go test ./internal/lab -run xxx -fuzz FuzzGateway -fuzztime 60s

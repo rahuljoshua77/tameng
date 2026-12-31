@@ -139,6 +139,7 @@ func (s *Server) Handler() http.Handler {
 		if n == 0 {
 			return nil, errors.New("that block no longer exists")
 		}
+		s.Guard.Changed()
 		s.Log.Add(journal.Entry{Event: "operator", Client: key, Note: "block lifted"})
 		return map[string]int{"released": n}, nil
 	})
@@ -295,6 +296,7 @@ func (s *Server) block(r *http.Request) (any, error) {
 		sealed = s.Guard.Sealed(ip)
 	}
 	b := s.Brain.Enforce.Set(key, scope, reason, sealed, d)
+	s.Guard.Changed()
 	s.Log.Add(journal.Entry{Event: "operator", Client: key, Note: "blocked by hand: " + reason})
 	return b, nil
 }

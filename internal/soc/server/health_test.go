@@ -3,6 +3,7 @@ package server
 import "testing"
 
 func TestScarceDisk(t *testing.T) {
+	t.Parallel()
 	const mb, gb = uint64(1) << 20, uint64(1) << 30
 	for _, c := range []struct {
 		free, total uint64

@@ -46,6 +46,9 @@ For real use, start with [Getting started](docs/platform/getting-started.md): a 
 |---|---|
 | `tameng rules try /var/log/auth.log` | Runs a log through all rules and prints what they find. Stores and changes nothing |
 | `tameng demo -play` | The gateway in front of a sample shop, with visitors and attacks |
+| `tameng doctor` | Says what Tameng finds on this machine and what to do next. Changes nothing |
+
+One Linux machine without a server: `sudo tameng watch -install` blocks whoever attacks it, from now on and after every start. [How it works and how to take it back](docs/logs.md#protect-a-machine).
 
 ## See an attack
 

@@ -273,8 +273,12 @@ func (g *Guard) signedIn(st *state, cookie string) (name string, over bool) {
 var (
 	perAddress = inspect.NewLimit(10, 15*time.Minute)
 	perName    = inspect.NewLimit(50, 15*time.Minute)
-	noUser, _  = core.HashPasswordWith("nobody", []byte("tameng-no-user-0"), 600_000)
 )
+
+// noUser is checked when nobody has that name, so that the answer takes as long
+// as for a wrong password. It is the hash of "nobody" and no secret. It is
+// written out because working it out would delay every start of the program.
+const noUser = "pbkdf2-sha256$600000$dGFtZW5nLW5vLXVzZXItMA$t4ZQmwCttfJX2+3f1XuhWa36aKPuhc7+8SFsgYPB0XM"
 
 // signs handles the addresses of the gateway itself.
 func (g *Guard) signs(w http.ResponseWriter, r *http.Request, st *state) bool {

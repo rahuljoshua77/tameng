@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/decide"
@@ -52,6 +53,11 @@ func (g *Guard) Witness(e logs.Event) {
 	g.finish(st, j, false)
 }
 
+var (
+	blanks  = strings.NewReplacer(" ", "%20", "\r", "%0D", "\n", "%0A", "\t", "%09", "\x00", "%00")
+	readers = sync.Pool{New: func() any { return bufio.NewReader(nil) }}
+)
+
 // asRequest writes an event as a request, so that one set of rules and one
 // memory serve all sources. A login becomes "SSH /login", a refused connection
 // "PORT /22".
@@ -61,7 +67,9 @@ func asRequest(e logs.Event) (*http.Request, []byte) {
 	switch e.Kind {
 	case logs.Login:
 		method, uri = strings.ToUpper(e.Service), "/login"
-		body, _ = json.Marshal(map[string]string{"username": e.User})
+		body, _ = json.Marshal(struct {
+			Username string `json:"username"`
+		}{e.User})
 		head = "Content-Type: application/json\r\n"
 	case logs.Knock:
 		method, uri = "PORT", fmt.Sprintf("/%d", e.Port)
@@ -78,9 +86,13 @@ func asRequest(e logs.Event) (*http.Request, []byte) {
 	}
 	line("User-Agent", e.Agent)
 	line("Referer", e.Referer)
-	uri = strings.NewReplacer(" ", "%20", "\r", "%0D", "\n", "%0A", "\t", "%09", "\x00", "%00").Replace(uri)
+	uri = blanks.Replace(uri)
 	raw := method + " " + uri + " HTTP/1.1\r\nHost: " + hostOr(e.Host) + "\r\n" + head + "\r\n"
-	r, err := http.ReadRequest(bufio.NewReader(io.LimitReader(strings.NewReader(raw), 128<<10)))
+	// Nothing here has a body, so the request keeps no hold of the reader.
+	b := readers.Get().(*bufio.Reader)
+	defer readers.Put(b)
+	b.Reset(io.LimitReader(strings.NewReader(raw), 128<<10))
+	r, err := http.ReadRequest(b)
 	if err != nil {
 		return nil, nil
 	}

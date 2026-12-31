@@ -68,6 +68,7 @@ type alertView struct {
 // The test only uses what everybody can use: it delivers lines to the API with
 // a key, and looks at the results with the account of a person.
 func TestScenarios(t *testing.T) {
+	t.Parallel()
 	box := &inbox{}
 	hook := httptest.NewServer(box)
 	defer hook.Close()

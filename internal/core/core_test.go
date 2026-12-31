@@ -66,29 +66,52 @@ func TestPseudonymsStayTheSame(t *testing.T) {
 	wg.Wait()
 }
 
-// The quick look must never spare something that a pattern would mask.
-func TestNothingPersonalLooksHarmless(t *testing.T) {
-	masks := func(s string) bool {
+// Leaving out patterns that cannot match must not change what is masked.
+func TestRedactLeavesNothingOut(t *testing.T) {
+	plain := func(s string) string {
 		for _, r := range redactions {
+			s = r.re.ReplaceAllString(s, r.with)
+		}
+		return ipv4RE.ReplaceAllStringFunc(s, Redact)
+	}
+	pieces := []string{"0800-0000-1234", "+62 800-0000-123", "62 8", "3201", "0000", "00000000", "a@example.com", "eyJhbGciOi.x", "eyJ", "Bearer abcdefgh1", "basic\tabcdefghij", "bearer ........", "Basic ~~~~====", "pin=123", "otp: 4711",
+		"password\"\n:\u00a0abc", "198.51.100.7", "1.1.1.1", "10.0.0.1", strings.Repeat("a", 32), strings.Repeat("f0", 16), strings.Repeat("x_", 20), "00.000.000.0-000.000", "x", "-", ".", "/", " ", "Z", "9", "=", ":", "@", "\u017f", "produk", "order"}
+	rnd := rand.New(rand.NewPCG(3, 4))
+	masked := make([]int, len(redactions))
+	n, least := 60_000, 50 // make race runs with -short, and looks for races
+	if testing.Short() {
+		n, least = 12_000, 8
+	}
+	for range n {
+		s := ""
+		for range 1 + rnd.IntN(5) {
+			p := pieces[rnd.IntN(len(pieces))]
+			s += p[rnd.IntN(len(p)):]
+		}
+		if got, want := Redact(s), plain(s); got != want {
+			t.Fatalf("%q became %q, want %q", s, got, want)
+		}
+		for i, r := range redactions {
 			if r.re.MatchString(s) {
-				return true
+				masked[i]++
 			}
 		}
-		return ipv4RE.MatchString(s)
 	}
-	pieces := []string{"0800-0000-1234", "+62 800-0000-123", "3201", "0000", "a@example.com", "eyJhbGciOi.x", "Bearer abcdefgh1", "basic\tabcdefghij", "pin=123", "otp: 4711", "198.51.100.7", "1.1.1.1",
-		strings.Repeat("a", 32), strings.Repeat("f0", 16), strings.Repeat("x_", 20), "00.000.000.0-000.000", "x", "-", ".", "/", " ", "Z", "9", "produk", "order"}
-	rnd := rand.New(rand.NewPCG(3, 4))
-	for range 200_000 {
-		s := ""
-		for range 1 + rnd.IntN(4) {
-			p := pieces[rnd.IntN(len(pieces))]
-			a := rnd.IntN(len(p))
-			s += p[a:]
+	for i, k := range masked {
+		if k < least {
+			t.Errorf("only %d samples for %s", k, redactions[i].re)
 		}
-		if harmless(s) && masks(s) {
-			t.Fatalf("%q", s)
-		}
+	}
+}
+
+func BenchmarkRedact(b *testing.B) {
+	for name, s := range map[string]string{"words": "above 20 requests per second", "count": "tried 1250 different resources, most of them failed", "query": "id=17&name=synthetic", "address": "GET /x from 203.0.113.9 port 40022"} {
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				Redact(s)
+			}
+		})
 	}
 }
 

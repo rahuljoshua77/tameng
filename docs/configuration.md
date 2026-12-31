@@ -46,6 +46,7 @@ There are three ways to configure Tameng, and they can be combined:
 | `verify_crawlers` | `true` | Ask the name server whether a visitor who claims to be Googlebot, Bingbot, Applebot, YandexBot, Baiduspider, PetalBot or Amazonbot is genuine. Genuine ones may follow dead links, false ones are refused. Without an answer nothing changes |
 | `logs.files` | none | [Logs to follow](logs.md); `journald` stands for the system log |
 | `logs.syslog` | none | UDP address that takes system log messages, for example `127.0.0.1:5514`; loopback or private only |
+| `firewall` | `false` | Lets the kernel of this machine [drop the blocked addresses](logs.md#hand-the-blocks-to-a-firewall), with nftables. Linux only, needs `CAP_NET_ADMIN` and a restart |
 | `blocklists` | none | `{"file", "format"}`; [files with the blocked addresses](logs.md#hand-the-blocks-to-a-firewall) for a firewall. Formats: `plain`, `nginx`, `apache`, `haproxy`, `ipset`, `nftables`, `json` |
 | `connectors` | none | [Services in front](logs.md#hand-the-blocks-to-a-cdn-or-cloud) that refuse the blocked addresses: `cloudflare`, `aws-waf`. Needs a restart |
 | `rules_file` | none | [Your own rules](rules.md) for known vulnerabilities and anything else you want to refuse or record |

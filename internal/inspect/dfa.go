@@ -20,7 +20,11 @@ import (
 // The automaton is built while it is used, and only the part that real texts
 // reach (Thompson, 1968; RE2 works the same way).
 type dfa struct {
-	insts  []syntax.Inst
+	patterns []string
+	once     sync.Once // most groups of patterns are never asked
+
+	insts  []inst
+	sets   []bitset // classes that an instruction accepts
 	starts []uint32
 	ascii  [utf8.RuneSelf]uint16
 	bounds []rune   // first character of each class
@@ -34,6 +38,13 @@ type dfa struct {
 	count int
 	mark  []uint32 // instructions seen in the current step
 	step  uint32
+}
+
+// An inst is an instruction of the regexp package without its characters, which
+// would take most of the memory: many instructions accept the same ones.
+type inst struct {
+	op       syntax.InstOp
+	out, arg uint32 // for a character, arg is the number of its set
 }
 
 // An entry holds the instructions that a new match has reached after its first
@@ -67,9 +78,11 @@ const (
 	maxStatesBuilt = 200 // for one text; whoever forces more gets the slow way
 )
 
-func newDFA(patterns []string) *dfa {
-	d := &dfa{}
-	for _, p := range patterns {
+func newDFA(patterns []string) *dfa { return &dfa{patterns: patterns} }
+
+func (d *dfa) prepare() {
+	var insts []syntax.Inst
+	for _, p := range d.patterns {
 		tree, err := syntax.Parse(p, syntax.Perl)
 		if err != nil {
 			panic(err)
@@ -78,21 +91,52 @@ func newDFA(patterns []string) *dfa {
 		if err != nil {
 			panic(err)
 		}
-		base := uint32(len(d.insts))
+		base := uint32(len(insts))
 		for _, in := range prog.Inst {
 			in.Out += base
 			if in.Op == syntax.InstAlt || in.Op == syntax.InstAltMatch {
 				in.Arg += base
 			}
-			d.insts = append(d.insts, in)
+			insts = append(insts, in)
 		}
 		d.starts = append(d.starts, base+uint32(prog.Start))
 	}
-	d.classes()
+	d.classes(insts)
+	d.shrink(insts)
 	d.mark = make([]uint32, len(d.insts))
 	d.fresh = make([]*entry, 4*(len(d.reps)+1))
 	d.reset()
-	return d
+}
+
+// shrink replaces the characters of each instruction by the number of a set.
+func (d *dfa) shrink(insts []syntax.Inst) {
+	d.insts = make([]inst, len(insts))
+	known, key := map[string]uint32{}, []byte(nil)
+	for i := range insts {
+		in := &insts[i]
+		d.insts[i] = inst{in.Op, in.Out, in.Arg}
+		switch in.Op {
+		case syntax.InstRune, syntax.InstRune1, syntax.InstRuneAny, syntax.InstRuneAnyNotNL:
+		default:
+			continue
+		}
+		key = append(key[:0], byte(in.Op), byte(in.Arg))
+		for _, r := range in.Rune {
+			key = append(key, byte(r), byte(r>>8), byte(r>>16))
+		}
+		n, ok := known[string(key)]
+		if !ok {
+			set := newBitset(len(d.reps))
+			for class, r := range d.reps {
+				if fits(in, r) {
+					set.set(class)
+				}
+			}
+			n = uint32(len(d.sets))
+			known[string(key)], d.sets = n, append(d.sets, set)
+		}
+		d.insts[i].arg = n
+	}
 }
 
 // loosen makes a pattern match more, so that nothing has to be counted.
@@ -109,10 +153,10 @@ func loosen(re *syntax.Regexp) *syntax.Regexp {
 }
 
 // classes divides all characters into groups that no pattern tells apart.
-func (d *dfa) classes() {
+func (d *dfa) classes(insts []syntax.Inst) {
 	edges := map[rune]bool{0: true, '\n': true, '\n' + 1: true, '0': true, '9' + 1: true, 'A': true, 'Z' + 1: true, '_': true, '_' + 1: true, 'a': true, 'z' + 1: true, utf8.RuneSelf: true}
-	for i := range d.insts {
-		in := &d.insts[i]
+	for i := range insts {
+		in := &insts[i]
 		switch in.Op {
 		case syntax.InstRune, syntax.InstRune1:
 			if len(in.Rune) == 1 {
@@ -181,6 +225,7 @@ func (d *dfa) state(pcs []uint32, prev before) *dfaState {
 
 // possible reports whether any of the patterns can match in s.
 func (d *dfa) possible(s string) bool {
+	d.once.Do(d.prepare)
 	state, built := d.first.Load(), 0
 	for i := 0; i < len(s); {
 		var class uint16
@@ -277,20 +322,20 @@ func (d *dfa) follow(pcs []uint32, prev before, class int) (next []uint32, done 
 		}
 		d.mark[pc] = d.step
 		in := &d.insts[pc]
-		switch in.Op {
+		switch in.op {
 		case syntax.InstMatch:
 			return nil, true
 		case syntax.InstAlt, syntax.InstAltMatch:
-			stack = append(stack, in.Out, in.Arg)
+			stack = append(stack, in.out, in.arg)
 		case syntax.InstCapture, syntax.InstNop:
-			stack = append(stack, in.Out)
+			stack = append(stack, in.out)
 		case syntax.InstEmptyWidth:
-			if syntax.EmptyOp(in.Arg)&^flags == 0 {
-				stack = append(stack, in.Out)
+			if syntax.EmptyOp(in.arg)&^flags == 0 {
+				stack = append(stack, in.out)
 			}
 		case syntax.InstRune, syntax.InstRune1, syntax.InstRuneAny, syntax.InstRuneAnyNotNL:
-			if !end && fits(in, d.reps[class]) {
-				next = append(next, in.Out)
+			if !end && d.sets[in.arg].has(class) {
+				next = append(next, in.out)
 			}
 		}
 	}

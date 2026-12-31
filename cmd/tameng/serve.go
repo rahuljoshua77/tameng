@@ -21,8 +21,11 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/behaviour"
 	"github.com/rahuljoshua77/tameng/internal/brain"
 	"github.com/rahuljoshua77/tameng/internal/config"
+	"github.com/rahuljoshua77/tameng/internal/core"
+	"github.com/rahuljoshua77/tameng/internal/firewall"
 	"github.com/rahuljoshua77/tameng/internal/guard"
 	"github.com/rahuljoshua77/tameng/internal/heal"
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
 	"github.com/rahuljoshua77/tameng/internal/logs"
 	"github.com/rahuljoshua77/tameng/internal/notify"
@@ -82,6 +85,12 @@ func serve(cfg config.Config, path string) error {
 	if len(cfg.Logs.Files) > 0 || cfg.Logs.Syslog != "" {
 		g.Logs = logs.NewReader(g.Witness)
 	}
+	if cfg.Firewall {
+		g.UseFirewall(firewall.New(firewall.Operator()))
+	}
+	if terminal(os.Stdout) { // elsewhere it would put addresses into a log
+		g.OnBlock = announce(cfg)
+	}
 	others := peers.New(cfg.Peers, priv, b.Enforce, time.Now)
 	server := platform.New(cfg.Platform)
 	if server != nil {
@@ -139,6 +148,7 @@ func serve(cfg config.Config, path string) error {
 	if others != nil {
 		doors = append(doors, &door{setting: "peers.listen", addr: cfg.Peers.Listen, server: inner(others.Handler())})
 	}
+	inspect.Warm()
 	// Bind every port before serving, so a half-started gateway is impossible.
 	for i, d := range doors {
 		if err := d.open(); err != nil {
@@ -163,6 +173,7 @@ func serve(cfg config.Config, path string) error {
 		func() { b.Notify.Run(bg) },
 		func() { g.Watch(bg, 5*time.Second) },
 		func() { g.Fetch(bg) },
+		func() { g.Drop(bg) },
 		func() { others.Run(bg) },
 		func() { server.Run(bg) },
 		func() { g.Logs.Run(bg, cfg.Logs) },
@@ -174,6 +185,12 @@ func serve(cfg config.Config, path string) error {
 	if path != "" {
 		go watch(bg, path, apply)
 	}
+	// Commands such as "tameng unblock" find a running Tameng with this.
+	where := filepath.Join(cfg.DataDir, addressFile)
+	if err := core.WriteFile(where, []byte(cfg.Admin+"\n")); err != nil {
+		slog.Warn("commands on this machine will not find this Tameng", "error", err)
+	}
+	defer os.Remove(where)
 
 	if cfg.Listen != config.Off {
 		fmt.Printf("Gateway    %s://%s  to  %s\n", scheme, cfg.Listen, cfg.Upstream)
@@ -189,6 +206,11 @@ func serve(cfg config.Config, path string) error {
 	}
 	for _, e := range cfg.Blocklists {
 		fmt.Printf("Writes     %s\n", e.File)
+	}
+	if cfg.Firewall {
+		fmt.Printf("Firewall   on: this machine drops what blocked addresses send\n")
+	} else if cfg.Listen == config.Off && len(cfg.Blocklists) == 0 && len(cfg.Connectors) == 0 {
+		fmt.Printf("Firewall   off: attackers are shown, and nobody is kept out. Add -firewall to block them\n")
 	}
 	if server != nil {
 		fmt.Printf("Reports to %s\n", cfg.Platform.URL)

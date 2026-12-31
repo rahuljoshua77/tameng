@@ -111,6 +111,7 @@ type API struct {
 	limits   limiter
 	logins   limiter
 	settings sync.Mutex    // reading and changing them belongs together
+	dummy    func() string // makes a wrong name take as long as a wrong password
 	hashing  chan struct{} // places for checking passwords
 	reserved chan struct{} // the one for known addresses
 	guesses  guesses
@@ -183,6 +184,7 @@ type raw struct {
 func (a *API) Handler() http.Handler {
 	a.limits.init(100, 300)
 	a.logins.init(10.0/60, 10)
+	a.dummy = sync.OnceValue(func() string { h, _ := HashPassword("nobody has this password"); return h })
 	a.hashing, a.reserved = make(chan struct{}, 2), make(chan struct{}, 1)
 	a.guesses.init()
 	a.failures.init()

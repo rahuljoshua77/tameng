@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ type callerKind struct {
 	auth  func(r *http.Request)
 }
 
-var serial int
+var serial atomic.Int64
 
 // sessionOf creates a session without the login, whose limit is ten a minute.
 func (x *site) sessionOf(user int64, change func(*store.Session)) string {
@@ -50,7 +51,7 @@ func (x *site) userAs(name, role string, mustChange bool) int64 {
 
 func (x *site) keyAs(role string, until time.Time) (int64, string) {
 	x.t.Helper()
-	serial++
+	serial := serial.Add(1)
 	tok := store.Token("tmk_")
 	id, err := x.s.st.AddKey(context.Background(), fmt.Sprintf("%s-%d", role, serial), role, store.Hash(tok), "review", until)
 	if err != nil {
@@ -61,7 +62,7 @@ func (x *site) keyAs(role string, until time.Time) (int64, string) {
 
 func (x *site) agentAs(name string, caps ...string) (id, tok string) {
 	x.t.Helper()
-	serial++
+	serial := serial.Add(1)
 	e := store.Token("tme_")
 	if err := x.s.st.AddEnrollment(context.Background(), "review", store.Hash(e), "review", time.Now().Add(time.Hour), 1); err != nil {
 		x.t.Fatal(err)
@@ -121,6 +122,7 @@ func codeOf(body string) string {
 
 // TestMatrix calls every route as every kind of caller.
 func TestMatrix(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	st, bg := x.s.st, context.Background()
 	hour := time.Now().Add(time.Hour)
@@ -249,6 +251,7 @@ func TestMatrix(t *testing.T) {
 // TestOtherSites tries every changing route with the cookie of an
 // administrator, but in the ways in which another site could cause a request.
 func TestOtherSites(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.userAs("boss", "admin", false)
 	forms := map[string]func(*http.Request){

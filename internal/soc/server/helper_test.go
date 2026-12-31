@@ -8,9 +8,12 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/core"
 )
 
 // site is a running server and somebody who talks to it.
@@ -24,6 +27,13 @@ type site struct {
 
 const password = "a long and good passphrase"
 
+// Hundreds of logins happen here, and only one test is about what they cost.
+func TestMain(m *testing.M) {
+	core.TestingRounds(10)
+	os.Setenv("TAMENG_SERVER_ADMIN_PASSWORD", password)
+	os.Exit(m.Run())
+}
+
 func start(t testing.TB, change func(*Config)) *site {
 	t.Helper()
 	c := DefaultConfig()
@@ -36,7 +46,6 @@ func start(t testing.TB, change func(*Config)) *site {
 
 func run(t testing.TB, c Config) *site {
 	t.Helper()
-	t.Setenv("TAMENG_SERVER_ADMIN_PASSWORD", password)
 	if err := c.check(); err != nil {
 		t.Fatal(err)
 	}
@@ -197,22 +206,22 @@ func (x *site) settle() {
 	x.t.Helper()
 	have := uint64(0)
 	// A slow machine may take its time, as long as it moves.
-	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+	for end := time.Now().Add(60 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
 		n := x.s.pipe.Stats.Snapshot()
 		if n.Processed+n.Failed+n.Repeated >= n.Received && x.s.q.State().Waiting == 0 && !x.s.pipe.Busy() {
 			return
 		}
 		if done := n.Processed + n.Failed + n.Repeated; done > have {
-			have, end = done, time.Now().Add(20*time.Second)
+			have, end = done, time.Now().Add(60*time.Second)
 		}
 	}
 	x.t.Fatalf("not processed: %+v", x.s.pipe.Stats.Snapshot())
 }
 
-// until repeats a check for a few seconds.
+// until repeats a check. It only waits long when something is wrong.
 func (x *site) until(what string, f func() bool) {
 	x.t.Helper()
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if f() {
 			return
 		}

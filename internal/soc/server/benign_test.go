@@ -13,6 +13,7 @@ import (
 )
 
 func TestOrdinaryDay(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	in := x.key(admin, "ingest")
@@ -46,6 +47,7 @@ func TestOrdinaryDay(t *testing.T) {
 
 // Whoever may enter addresses must not reach the inner network with them.
 func TestAddressesOfOthers(t *testing.T) {
+	t.Parallel()
 	hit := 0
 	inner := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit++ }))
 	defer inner.Close()

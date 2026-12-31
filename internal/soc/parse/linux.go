@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rahuljoshua77/tameng/internal/logs"
@@ -13,8 +14,6 @@ import (
 func re(s string) *regexp.Regexp { return regexp.MustCompile(s) }
 
 var (
-	// RFC 3164, and the ISO form that rsyslog and systemd write.
-	reOld   = re(`^(?:<(\d{1,3})>)?([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) (\S{1,255}) ([\w./@-]{1,80})(?:\((pam_\w{1,30})\))?(?:\[(\d+)\])?: ?(.*)$`)
 	reAgain = re(`^message repeated (\d{1,6}) times: \[ ?(.*)\]$`)
 	// RFC 5424.
 	reNew = re(`^<(\d{1,3})>1 (\S+) (\S+) (\S+) (\S+) \S+ (?:-|((?:\[(?:[^\]\\]|\\.)*\])+)) ?(?:\x{FEFF})?(.*)$`)
@@ -30,18 +29,66 @@ type sysline struct {
 var facilities = [...]string{"kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron", "authpriv", "ftp", "ntp", "audit", "alert", "clock", "local0", "local1", "local2", "local3", "local4", "local5", "local6", "local7"}
 var severities = [...]string{"emergency", "alert", "critical", "error", "warning", "notice", "informational", "debug"}
 
+func newLine(s string) []string {
+	if s == "" || s[0] != '<' {
+		return nil
+	}
+	return reNew.FindStringSubmatch(s)
+}
+
+func again(s string) []string {
+	if !strings.HasPrefix(s, "message repeated ") {
+		return nil
+	}
+	return reAgain.FindStringSubmatch(s)
+}
+
+type oldLine struct {
+	logs.Header
+	program, module, pid, message string
+}
+
+// readOld reads RFC 3164, and the ISO form that rsyslog and systemd write:
+//
+//	<date> (\S{1,255}) ([\w./@-]{1,80})(?:\((pam_\w{1,30})\))?(?:\[(\d+)\])?: ?(.*)$
+func readOld(s string) (o oldLine, ok bool) {
+	if o.Header, ok = logs.ReadHeader(s); !ok || !logs.Short(o.Host, 255) {
+		return o, false
+	}
+	rest := ""
+	if o.program, o.pid, rest, ok = logs.ReadProgram(o.Rest, "./@-"); !ok {
+		return o, false
+	}
+	if inner, found := strings.CutPrefix(rest, "(pam_"); found && o.pid == "" {
+		n := 0
+		for n < len(inner) && (inner[n] == '_' || inner[n] >= '0' && inner[n] <= '9' || inner[n] >= 'a' && inner[n] <= 'z' || inner[n] >= 'A' && inner[n] <= 'Z') {
+			n++
+		}
+		if n == 0 || n > 30 || n == len(inner) || inner[n] != ')' {
+			return o, false
+		}
+		o.module = "pam_" + inner[:n]
+		o.pid, rest = logs.ReadNumber(inner[n+1:])
+	}
+	if o.message, ok = strings.CutPrefix(rest, ":"); !ok || strings.IndexByte(o.message, '\n') >= 0 {
+		return o, false
+	}
+	o.message = strings.TrimPrefix(o.message, " ")
+	return o, true
+}
+
 func readSyslog(in *Input) (l sysline, ok bool) {
 	pri := ""
-	if m := reNew.FindStringSubmatch(in.Data); m != nil {
+	if m := newLine(in.Data); m != nil {
 		pri, l.at, l.host, l.program, l.pid, l.message = m[1], when(m[2], in.Zone), m[3], m[4], m[5], m[7]
-	} else if m := reOld.FindStringSubmatch(in.Data); m != nil {
-		pri, l.host, l.program, l.pid, l.message = m[1], m[3], m[4], m[6], m[7]
-		if m[5] != "" { // how PAM wrote until about 2008
-			l.message = m[5] + ": " + l.message
+	} else if o, ok := readOld(in.Data); ok {
+		pri, l.host, l.program, l.pid, l.message = o.Priority, o.Host, o.program, o.pid, o.message
+		if o.module != "" { // how PAM wrote until about 2008
+			l.message = o.module + ": " + l.message
 		}
-		if m[2][0] >= '0' && m[2][0] <= '9' {
-			l.at = when(m[2], in.Zone)
-		} else if t, err := time.ParseInLocation("Jan _2 15:04:05", m[2], in.Zone); err == nil {
+		if o.Date[0] >= '0' && o.Date[0] <= '9' {
+			l.at = when(o.Date, in.Zone)
+		} else if t, err := time.ParseInLocation("Jan _2 15:04:05", o.Date, in.Zone); err == nil {
 			// The year is missing. A date that would lie in the future is of last
 			// year, except around midnight, when the zone may be another one.
 			year := in.Received.In(in.Zone).Year() + 1
@@ -65,11 +112,40 @@ func readSyslog(in *Input) (l sysline, ok bool) {
 	if l.pid == "-" {
 		l.pid = ""
 	}
-	if m := reAgain.FindStringSubmatch(l.message); m != nil {
+	if m := again(l.message); m != nil {
 		l.times, l.message = m[1], m[2]
 	}
 	l.program = base(l.program)
 	return l, true
+}
+
+// known holds the facts of the programs that were seen, because a line needs a
+// look at a few of them and not at all. Senders choose the names, so there is a
+// limit.
+var known struct {
+	sync.RWMutex
+	of map[string][]*fact
+}
+
+func factsOf(program string) []*fact {
+	known.RLock()
+	l, ok := known.of[program]
+	known.RUnlock()
+	if ok {
+		return l
+	}
+	for i := range facts {
+		if facts[i].program.MatchString(program) {
+			l = append(l, &facts[i])
+		}
+	}
+	known.Lock()
+	defer known.Unlock()
+	if known.of == nil || len(known.of) >= 1000 {
+		known.of = map[string][]*fact{}
+	}
+	known.of[strings.Clone(program)] = l
+	return l
 }
 
 // fact is one kind of line that a program writes. Named groups become fields.
@@ -173,11 +249,7 @@ func syslog(in *Input) (*event.Event, bool, error) {
 			return e, true, nil
 		}
 	}
-	for i := range facts {
-		f := &facts[i]
-		if !f.program.MatchString(l.program) {
-			continue
-		}
+	for _, f := range factsOf(l.program) {
 		m := f.message.FindStringSubmatch(l.message)
 		if m == nil {
 			continue

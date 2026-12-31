@@ -288,7 +288,11 @@ func (en *Engine) Advance(e *event.Event, hits Hits) []Finding {
 // times reads for how many events a line stands. Programs that write logs join
 // equal lines: "message repeated 5 times".
 func times(e *event.Event) int {
-	n, err := strconv.Atoi(e.Fields["event.repeated"])
+	v := e.Fields["event.repeated"]
+	if v == "" {
+		return 1
+	}
+	n, err := strconv.Atoi(v)
 	if err != nil {
 		return 1
 	}
@@ -324,25 +328,24 @@ func (en *Engine) feed(r *sigma.Rule, at int, from *sigma.Rule, s signal) (next 
 	return
 }
 
-func groupKey(names []string, get func(string) string) (string, map[string]string, bool) {
+func groupKey(names []string, get func(string) string) (string, bool) {
 	var b strings.Builder
-	vals := make(map[string]string, len(names))
+	b.Grow(48)
 	for _, n := range names {
 		v := get(n)
 		if v == "" {
-			return "", nil, false // without the entity there is nothing to count for
+			return "", false // without the entity there is nothing to count for
 		}
-		vals[n] = v
 		b.WriteString(v)
 		b.WriteByte(0)
 	}
-	return b.String(), vals, true
+	return b.String(), true
 }
 
 func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (next signal, f *Finding, fired bool) {
 	c := r.Corr
 	get := func(name string) string { return s.get(c.Field(name, from)) }
-	key, vals, ok := groupKey(c.GroupBy, get)
+	key, ok := groupKey(c.GroupBy, get)
 	if !ok {
 		return
 	}
@@ -421,12 +424,6 @@ func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (
 		hit = kinds == len(c.Rules)
 		mask = math.MaxUint64
 	}
-	entity := func(name string) string {
-		if v, ok := vals[name]; ok {
-			return v
-		}
-		return get(name)
-	}
 	o := en.open[openKey]
 	already := o != nil && s.at.UnixMilli()-o.F.Last.UnixMilli() <= o.Quiet
 	if !hit {
@@ -438,9 +435,9 @@ func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (
 		} else {
 			en.extend(o, s)
 		}
-		return signal{rule: at, at: s.at, since: o.F.First, get: entity, events: []string{x.Event}, n: 1, of: o.F.ID, again: true, lag: s.lag}, nil, true
+		return signal{rule: at, at: s.at, since: o.F.First, get: get, events: []string{x.Event}, n: 1, of: o.F.ID, again: true, lag: s.lag}, nil, true
 	}
-	if en.excused(r.ID, entity, s.at) {
+	if en.excused(r.ID, get, s.at) {
 		en.entries -= len(g.Seen)
 		g.empty()
 		return signal{}, nil, false
@@ -456,7 +453,7 @@ func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (
 			count += y.N
 		}
 	}
-	next = signal{rule: at, at: s.at, since: time.UnixMilli(began).UTC(), get: entity, events: ids, n: 1, lag: s.lag}
+	next = signal{rule: at, at: s.at, since: time.UnixMilli(began).UTC(), get: get, events: ids, n: 1, lag: s.lag}
 	different, shown := len(g.Seen), g.Seen
 	reason := func() string {
 		switch c.Type {
@@ -482,7 +479,7 @@ func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (
 		next.of, next.again = s.of, s.again
 		return next, nil, true
 	}
-	out, tell := en.reportAs(openKey, r, next, entities(r, entity), max(c.Span, 10*time.Minute), count, reason, next.since)
+	out, tell := en.reportAs(openKey, r, next, entities(r, get), max(c.Span, 10*time.Minute), count, reason, next.since)
 	if tell {
 		f = &out
 	}
@@ -673,7 +670,7 @@ func (en *Engine) titles(c *sigma.Corr, mask uint64) string {
 
 func (en *Engine) unfamiliar(r *sigma.Rule, at int, s signal) (next signal, f *Finding, fired bool) {
 	b := r.Base
-	key, _, ok := groupKey(b.GroupBy, s.get)
+	key, ok := groupKey(b.GroupBy, s.get)
 	value := s.get(b.Field)
 	if !ok || value == "" {
 		return
@@ -738,7 +735,7 @@ func (en *Engine) unfamiliar(r *sigma.Rule, at int, s signal) (next signal, f *F
 
 func (en *Engine) volume(r *sigma.Rule, at int, s signal) (next signal, f *Finding, fired bool) {
 	b := r.Base
-	key, _, ok := groupKey(b.GroupBy, s.get)
+	key, ok := groupKey(b.GroupBy, s.get)
 	if !ok {
 		return
 	}

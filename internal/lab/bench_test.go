@@ -2,6 +2,7 @@ package lab
 
 import (
 	"fmt"
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"net/http"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 // The cost of one ordinary request through the whole gateway, with a site that
 // answers at once. Run with: make bench
 func BenchmarkOrdinaryRequest(b *testing.B) {
+	inspect.Warm()
 	l, err := New("enforce", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"ok":true}`)) }), nil)
 	if err != nil {
 		b.Fatal(err)

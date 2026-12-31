@@ -79,6 +79,7 @@ func (x *site) ask(path string) (int, string) {
 // Today's file for events is damaged. New events are stored and examined all the
 // same, somebody is told, and searches go on.
 func TestADamagedDayStopsNothing(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	x := on(t, dir)
 	admin := x.admin()
@@ -119,6 +120,7 @@ func TestADamagedDayStopsNothing(t *testing.T) {
 // Nothing can be stored, so the pipeline stands still. The message about that
 // must not wait in it.
 func TestSomebodyIsToldThatThePipelineStandsStill(t *testing.T) {
+	t.Parallel()
 	x := on(t, t.TempDir())
 	admin := x.admin()
 	in := x.key(admin, "ingest")
@@ -171,6 +173,7 @@ func TestSomebodyIsToldThatThePipelineStandsStill(t *testing.T) {
 }
 
 func TestRestoreNamesDamagedDays(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	x := on(t, dir)
 	admin := x.admin()
@@ -207,6 +210,7 @@ func TestRestoreNamesDamagedDays(t *testing.T) {
 
 // Which problems does somebody hear about who does not look at the page?
 func TestWhichProblemsAreAnnounced(t *testing.T) {
+	t.Parallel()
 	type rounds [][]api.Problem
 	w := func(id string) api.Problem { return api.Problem{ID: id, Level: "warning", Text: id + " is not well"} }
 	c := func(id string) api.Problem { return api.Problem{ID: id, Level: "critical", Text: id + " has failed"} }
@@ -263,6 +267,7 @@ func TestWhichProblemsAreAnnounced(t *testing.T) {
 
 // Everything that a small source sends is not understood any more.
 func TestASmallSourceThatIsNotUnderstood(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	in := x.key(x.admin(), "ingest")
 	now := time.Now()
@@ -289,6 +294,7 @@ func TestASmallSourceThatIsNotUnderstood(t *testing.T) {
 }
 
 func TestADamagedQueueIsAProblem(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	x := on(t, dir)
 	in := x.key(x.admin(), "ingest")
@@ -326,6 +332,7 @@ func TestADamagedQueueIsAProblem(t *testing.T) {
 }
 
 func TestARepeatedDeliveryIsProcessedOnce(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	in := x.key(x.admin(), "ingest")
 	x.settle()
@@ -356,6 +363,7 @@ func (x *site) enroll(admin *client, name string) (token string, code int) {
 }
 
 func TestTwoMachinesWithOneName(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	first, code := x.enroll(admin, "web-1")
@@ -396,6 +404,7 @@ func TestTwoMachinesWithOneName(t *testing.T) {
 
 // The clock of the machine is three hours late. Its events are put where they belong.
 func TestTheClockOfAnAgentIsCorrected(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	token, _ := x.enroll(admin, "web-1")
@@ -416,6 +425,7 @@ func TestTheClockOfAnAgentIsCorrected(t *testing.T) {
 }
 
 func TestTheNoteOfAnApprovalIsKept(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	admin := x.admin()
 	var a store.Action
@@ -432,6 +442,7 @@ func TestTheNoteOfAnApprovalIsKept(t *testing.T) {
 // What another machine sees that watches the server from outside, without an
 // account: whether detection works, and nothing else.
 func TestTheStatusForOthers(t *testing.T) {
+	t.Parallel()
 	x := on(t, t.TempDir())
 	admin := x.admin()
 	if code, text := x.ask("/statusz"); code != 200 || text != "ready" {

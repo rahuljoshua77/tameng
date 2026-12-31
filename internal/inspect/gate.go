@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"regexp"
 	"regexp/syntax"
+	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // A gate is a set of ASCII characters of which every match of a pattern
@@ -236,17 +238,45 @@ func (n *need) weight() int {
 
 // A part is a pattern together with what tells quickly that it cannot match.
 type part struct {
-	re    *regexp.Regexp
+	re    *onDemand
 	gate  gate
 	need  *need
 	group *dfa // tells whether this pattern or a related one can match
 }
 
-// partList holds the alternatives of all rules one after the other; those of
-// rule i begin at from[i]. vocabulary finds the words that they need. anyPart
-// says whether a text needs a closer look at all; the second one is for rules
-// that distinguish capital letters.
-var partList, from, vocabulary, anyPart = func() (list []part, from []int, l *lexicon, any [2]*dfa) {
+// An onDemand pattern is compiled when a text first needs it, which for most of them
+// never happens. The tests compile every one.
+type onDemand struct {
+	expr string
+	once sync.Once
+	re   *regexp.Regexp
+}
+
+func (l *onDemand) get() *regexp.Regexp {
+	l.once.Do(func() {
+		if l.re == nil {
+			l.re = regexp.MustCompile(l.expr)
+		}
+	})
+	return l.re
+}
+
+// prepared is what is worked out from the rules before the first text can be
+// judged.
+type prepared struct {
+	parts []part   // the alternatives of all rules one after the other
+	from  []int    // those of rule i begin here
+	words *lexicon // finds the words that they need
+	// any says whether a text needs a closer look at all; the second one is for
+	// rules that distinguish capital letters.
+	any [2]*dfa
+}
+
+// ready builds the tables when the first text is judged. That takes a moment and
+// a lot of memory, and most commands of the program never judge a text.
+var ready = sync.OnceValue(func() *prepared {
+	var list []part
+	var from []int
 	var b lexiconBuilder
 	for _, r := range rules {
 		from = append(from, len(list))
@@ -260,8 +290,8 @@ var partList, from, vocabulary, anyPart = func() (list []part, from []int, l *le
 	name := func(r *rule) string { return fmt.Sprint(r.method, r.cased) }
 	for i := range rules {
 		for k := from[i]; k < append(from, len(list))[i+1]; k++ {
-			members[name(&rules[i])] = append(members[name(&rules[i])], list[k].re.String())
-			each[cased(&rules[i])] = append(each[cased(&rules[i])], list[k].re.String())
+			members[name(&rules[i])] = append(members[name(&rules[i])], list[k].re.expr)
+			each[cased(&rules[i])] = append(each[cased(&rules[i])], list[k].re.expr)
 		}
 	}
 	for n, patterns := range members {
@@ -275,8 +305,18 @@ var partList, from, vocabulary, anyPart = func() (list []part, from []int, l *le
 	for i := range list {
 		b.add(i, list[i].need)
 	}
-	return list, append(from, len(list)), b.build(len(list)), [2]*dfa{newDFA(each[0]), newDFA(each[1])}
-}()
+	return &prepared{list, append(from, len(list)), b.build(len(list)), [2]*dfa{newDFA(each[0]), newDFA(each[1])}}
+})
+
+// Warm prepares everything now, so that the first visitor does not wait for it,
+// and gives back the memory that only this needed.
+func Warm() {
+	for _, d := range ready().any {
+		d.possible("")
+	}
+	leaking()
+	debug.FreeOSMemory()
+}
 
 func cased(r *rule) int {
 	if r.cased {
@@ -289,35 +329,40 @@ func cased(r *rule) int {
 // them has a filter of its own, and those that begin with a fixed character are
 // much faster to search for.
 func split(re *regexp.Regexp, may bool) (out []part) {
-	tree, err := syntax.Parse(re.String(), syntax.Perl)
-	if err != nil || !may {
-		return []part{{re: re, gate: gateOf(re.String()), need: needOf(re.String())}}
+	p := re.String()
+	tree, err := syntax.Parse(p, syntax.Perl)
+	var all []string
+	if err == nil && may {
+		all = fan(tree)
 	}
-	for _, alternative := range fan(tree) {
-		p := alternative.String()
-		out = append(out, part{re: regexp.MustCompile(p), gate: gateOf(p), need: needOf(p)})
+	if len(all) < 2 {
+		return []part{{re: &onDemand{expr: p, re: re}, gate: gateOf(p), need: needOf(p)}}
+	}
+	for _, p := range all {
+		out = append(out, part{re: &onDemand{expr: p}, gate: gateOf(p), need: needOf(p)})
 	}
 	return out
 }
 
-// fan writes (a|b)c as ac and bc.
-func fan(re *syntax.Regexp) []*syntax.Regexp {
+// fan writes (a|b)c as ac and bc. Writing a tree down takes long when it holds
+// large sets of characters, so what the alternatives share is written once.
+func fan(re *syntax.Regexp) []string {
 	const most = 12
 	switch re.Op {
 	case syntax.OpAlternate:
-		var out []*syntax.Regexp
+		var out []string
 		for _, s := range re.Sub {
 			out = append(out, fan(s)...)
 		}
 		return out
 	case syntax.OpCharClass:
-		var out []*syntax.Regexp
+		var out []string
 		for i := 0; i < len(re.Rune); i += 2 {
 			if len(out)+int(re.Rune[i+1]-re.Rune[i]) >= most {
-				return []*syntax.Regexp{re}
+				return []string{re.String()}
 			}
 			for c := re.Rune[i]; c <= re.Rune[i+1]; c++ {
-				out = append(out, &syntax.Regexp{Op: syntax.OpLiteral, Flags: re.Flags &^ syntax.FoldCase, Rune: []rune{c}})
+				out = append(out, (&syntax.Regexp{Op: syntax.OpLiteral, Flags: re.Flags &^ syntax.FoldCase, Rune: []rune{c}}).String())
 			}
 		}
 		if len(out) > 0 {
@@ -330,40 +375,46 @@ func fan(re *syntax.Regexp) []*syntax.Regexp {
 		if len(first) < 2 || len(first) > most {
 			break
 		}
-		var out []*syntax.Regexp
-		for _, f := range first {
-			out = append(out, &syntax.Regexp{Op: syntax.OpConcat, Flags: re.Flags, Sub: append([]*syntax.Regexp{f}, re.Sub[1:]...)})
+		rest := (&syntax.Regexp{Op: syntax.OpConcat, Flags: re.Flags, Sub: re.Sub[1:]}).String()
+		out := make([]string, len(first))
+		for i, f := range first {
+			out[i] = "(?:" + f + ")(?:" + rest + ")"
 		}
 		return out
 	}
-	return []*syntax.Regexp{re}
+	return []string{re.String()}
 }
 
 // A sieve is a pattern for short texts that nearly never match.
 type sieve struct {
+	expr  string
+	once  sync.Once
 	parts []part
 	words *lexicon
 }
 
-func sieveOf(expr string) *sieve {
-	s, b := &sieve{parts: split(rx(expr), true)}, lexiconBuilder{}
+func sieveOf(expr string) *sieve { return &sieve{expr: expr} }
+
+func (s *sieve) prepare() {
+	s.parts = split(rx(s.expr), true)
+	var b lexiconBuilder
 	for i := range s.parts {
 		b.add(i, s.parts[i].need)
 	}
 	s.words = b.build(len(s.parts))
-	return s
 }
 
 // FindString returns a match or "". When there are several, it need not be the
 // leftmost one.
 func (s *sieve) FindString(text string) string {
+	s.once.Do(s.prepare)
 	t := s.words.read(text)
 	if !t.may.any(0, len(s.parts)) {
 		return ""
 	}
 	for i := range s.parts {
 		if p := &s.parts[i]; t.may.has(i) && p.gate.opens(t.chars) && p.need.in(&t) {
-			if at := p.re.FindStringIndex(text); at != nil && at[1] > at[0] {
+			if at := p.re.get().FindStringIndex(text); at != nil && at[1] > at[0] {
 				return text[at[0]:at[1]]
 			}
 		}

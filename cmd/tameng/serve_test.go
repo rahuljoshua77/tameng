@@ -102,11 +102,12 @@ func TestLifecycle(t *testing.T) {
 			}
 			done <- err
 		}()
-		for range 100 {
+		// It opens its ports once the rules are ready, which takes seconds under
+		// the race detector on a slow machine; it only takes as long as it needs.
+		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 			if health(path) == nil {
 				return done
 			}
-			time.Sleep(20 * time.Millisecond)
 		}
 		t.Fatal("did not start")
 		return nil

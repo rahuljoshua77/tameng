@@ -16,6 +16,7 @@ import (
 
 // TestWrongChannel: does the policy really call the new channel?
 func TestWrongChannel(t *testing.T) {
+	t.Parallel()
 	got := make(chan string, 10)
 	hs := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -71,6 +72,7 @@ func TestWrongChannel(t *testing.T) {
 // TestKeyOfRemovedUser: keys belong to programs and do not end with the person
 // who made them, but whoever removes the person hears about them.
 func TestKeyOfRemovedUser(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	u := x.userAs("leaver", "admin", false)
 	tok := x.sessionOf(u, nil)
@@ -92,6 +94,7 @@ func TestKeyOfRemovedUser(t *testing.T) {
 
 // TestEmptyInventory: null instead of an inventory.
 func TestEmptyInventory(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	_, tok := x.agentAs("web-1")
 	for _, b := range []string{`{"inventory":{"packages":["a"]}}`, `{}`, `{"inventory":null}`, `{"inventory":"text"}`} {
@@ -106,6 +109,7 @@ func TestEmptyInventory(t *testing.T) {
 
 // TestHalfSaved: several rules in one text, and the client goes away.
 func TestHalfSaved(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	_, k := x.keyAs("analyst", time.Now().Add(time.Hour))

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/soc/detect"
 	"github.com/rahuljoshua77/tameng/internal/soc/enrich"
 	"github.com/rahuljoshua77/tameng/internal/soc/event"
@@ -364,6 +365,7 @@ func TestRecordForm(t *testing.T) {
 }
 
 func BenchmarkPipeline(b *testing.B) {
+	inspect.Warm()
 	at := func(i int) time.Time { return began.Add(time.Duration(i) * time.Millisecond) }
 	b.Run("logins", func(b *testing.B) {
 		flood(b, func(i int) Record {

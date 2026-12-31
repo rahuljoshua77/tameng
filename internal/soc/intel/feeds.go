@@ -95,7 +95,8 @@ type cut struct{ message string }
 
 func (c *cut) Error() string { return c.message }
 
-const maxFound = 1_000_000 // indicators of one feed
+// maxFound is the number of indicators of one feed. Only a test changes it.
+var maxFound = 1_000_000
 
 func tooMany(n int) error {
 	return &cut{fmt.Sprintf("the feed is too long; only the first %d indicators were read. Choose a smaller collection, or fetch it more often", n)}

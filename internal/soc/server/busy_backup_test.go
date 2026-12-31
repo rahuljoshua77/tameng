@@ -36,6 +36,7 @@ func countIn(t *testing.T, file, q string) (n int64) {
 // TestBackupWhileBusy writes a backup in the middle of deliveries and
 // restores it twice: over the old directory, and on a new machine.
 func TestBackupWhileBusy(t *testing.T) {
+	t.Parallel()
 	conf := func(dir string) Config {
 		c := DefaultConfig()
 		c.Listen, c.DataDir, c.TLS.Off, c.CheckpointSec, c.QueueMB = "127.0.0.1:0", dir, true, 1, 64
@@ -44,6 +45,10 @@ func TestBackupWhileBusy(t *testing.T) {
 	c := conf(t.TempDir())
 	x := run(t, c)
 	ing := &caller{x: x, role: "ingest"}
+	pause := 10 * time.Millisecond
+	if testing.Short() { // make race: a tenth of the events is a crowd there
+		pause = 100 * time.Millisecond
+	}
 	stop, done := make(chan struct{}), make(chan int)
 	go func() {
 		n := 0
@@ -57,7 +62,7 @@ func TestBackupWhileBusy(t *testing.T) {
 			if code, _ := ing.call("POST", "/ingest", numbered(n, 500)); code == 200 {
 				n += 500
 			}
-			time.Sleep(10 * time.Millisecond)
+			time.Sleep(pause)
 		}
 	}()
 	time.Sleep(3 * time.Second)

@@ -22,6 +22,7 @@ const ownRule = "title: Invented rule\nid: review-own-rule\nstatus: test\ndescri
 // TestOtherRoutes: what analysts and responders reach of the things that
 // only an administrator may change.
 func TestOtherRoutes(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	ad, an, re, vi := &caller{x: x, role: "admin"}, &caller{x: x, role: "analyst"}, &caller{x: x, role: "responder"}, &caller{x: x, role: "viewer"}
@@ -120,6 +121,7 @@ func quote(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 // TestAgentOfOthers: an agent answers the measure of another one.
 func TestAgentOfOthers(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	a, atok := x.agentAs("web-1", "isolate_host")
@@ -157,6 +159,7 @@ func TestAgentOfOthers(t *testing.T) {
 
 // TestClaims: an ingest key and an agent speak in the name of others.
 func TestClaims(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	key := func(name string) func(*http.Request) {
@@ -227,6 +230,7 @@ func TestClaims(t *testing.T) {
 // TestFeedSecret: an address with http instead of https keeps the stored
 // secret and sends it without encryption.
 func TestFeedSecret(t *testing.T) {
+	t.Parallel()
 	var got atomic.Value
 	got.Store("")
 	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -269,6 +273,7 @@ func TestFeedSecret(t *testing.T) {
 
 // TestLiveAfterwards: the live view after the rights have ended.
 func TestLiveAfterwards(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	ing := &caller{x: x, role: "ingest"}
@@ -335,6 +340,7 @@ func TestLiveAfterwards(t *testing.T) {
 
 // TestViewerSlots: one viewer takes all places of the live view.
 func TestViewerSlots(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	one, other := &caller{x: x, role: "viewer"}, &caller{x: x, role: "admin"}
 	one.call("GET", "/me", "")
@@ -410,6 +416,7 @@ func TestLongTimeMemory(t *testing.T) {
 // TestForgedMachine: an agent and an ingest key report something about a
 // machine that has an agent of its own.
 func TestForgedMachine(t *testing.T) {
+	t.Parallel()
 	x := start(t, nil)
 	bg := context.Background()
 	_, atok := x.agentAs("web-1", "isolate_host")

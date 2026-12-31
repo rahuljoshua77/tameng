@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/soc/event"
 	"github.com/rahuljoshua77/tameng/internal/soc/intel"
 	"github.com/rahuljoshua77/tameng/internal/soc/store"
@@ -92,6 +93,7 @@ func TestGeo(t *testing.T) {
 }
 
 func BenchmarkWeb(b *testing.B) {
+	inspect.Warm()
 	x := New()
 	for b.Loop() {
 		e := request("/products?id=42&sort=price&page=3", browser)
