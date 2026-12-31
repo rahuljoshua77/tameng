@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/rahuljoshua77/tameng/compare/v0.2.0...v0.3.0) (2026-12-31)
+
+
+### Features
+
+* watch Keycloak for the attacks that matter ([48ce8fb](https://github.com/rahuljoshua77/tameng/commit/48ce8fb042d809e4d917f69e0999be42020d67bf))
+* watch Keycloak for the attacks that matter ([9e58f8b](https://github.com/rahuljoshua77/tameng/commit/9e58f8b3d380f5402df164de583e4cc29ef5e0d5))
+
 ## v0.2.0
 
 ### Security
