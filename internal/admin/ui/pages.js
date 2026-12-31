@@ -299,17 +299,24 @@ export async function connect(ctx) {
 
 const FIELDS = [
   ["app.own_hosts", "Your own domains", "list", "Redirects and WebSockets to other domains are suspicious. One per line, *.example.com is allowed."],
-  ["trusted_proxies", "Trusted proxies", "list", "Addresses or networks of your load balancer, CDN or proxy. One per line."],
+  ["trusted_proxies", "Trusted proxies", "list", "Addresses or networks of your load balancer, CDN or proxy, such as Kong or an AWS or Google Cloud load balancer. One per line."],
+  ["app.proxy_headers", "Headers that your proxy really sets", "list", "For example X-Original-URL, or X-Forwarded-User behind a login proxy such as oauth2-proxy, an AWS load balancer with OIDC or Google IAP. Without this Tameng removes them or warns, because most proxies hand on what a visitor sends. List only what the proxy overwrites."],
   ["session_cookies", "Session cookies", "list", "Names of the cookies that hold a login."],
   ["app.webhook_hosts", "Domains visitors may register as webhooks", "list", "Empty means any public address."],
-  ["app.jwt_algorithms", "Algorithms of your login tokens", "list", "For example RS256. Empty means any except none."],
+  ["app.jwt_algorithms", "Algorithms of your login tokens", "list", "For example RS256, which is what Keycloak uses by default. Empty means any except none."],
   ["allow_networks", "Networks exempt from behaviour checks", "networks", "For example your office: 203.0.113.0/24 support team. Attack patterns are still checked."],
   ["app.exceptions", "Exceptions", "exceptions", "Pages that are meant to receive what looks like an attack: path, field or *, methods, reason. For example: /cms content xss Editors write HTML"],
+  ["app.anonymous_paths", "Addresses that answer without a login on purpose", "list", "And everything below them. Tameng points out an address that calls itself internal, such as /admin/, when it answers a visitor without credentials. List here what is meant to be public."],
+  ["app.strict_paths", "Parts of the site with strict checks", "list", "And everything below them. Even a fragment of an attack is refused there. For pages of administrators and APIs with fixed values, not for free text: more harmless texts are refused too."],
   ["challenge", "Puzzle for browsers", { off: "Never", suspicious: "Visitors who may be a program", always: "Everybody, for example during a flood" }, "The browser solves it by itself in about a second, once in 12 hours. Data requests, forms and verified search engines never get one."],
   ["pii_limit", "Personal data in one answer", "number", "More different email addresses, phone or identity numbers than this are flagged. 0 turns it off."],
   ["max_body_bytes", "Largest request, in bytes", "number", "Larger ones are refused."],
   ["inspect_bytes", "Inspected before a request is forwarded, in bytes", "number", ""],
   ["decoys", "Answer probes for secret files with an invented file", "switch", "The keys in it are useless, and give away whoever uses them later."],
+  ["decoy_paths", "Addresses that only a thief would open", "list", "Addresses that your application does not have, such as /internal/export-v2. Hide them in an app or a script. Whoever opens one has taken it apart."],
+  ["app.graphql_max_depth", "GraphQL: deepest query", "number", "Levels. 0 uses the built-in limit of 20."],
+  ["app.graphql_max_alias", "GraphQL: names for one field", "number", "0 uses the built-in limits: 30 in a mutation and 150 in a query."],
+  ["app.graphql_max_batch", "GraphQL: operations in one request", "number", "0 uses the built-in limit of 20."],
 ];
 export async function settings(ctx) {
   const [c, s] = await Promise.all([api("/api/config"), api("/api/setup")]);

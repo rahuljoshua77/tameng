@@ -2,6 +2,8 @@
 
 Tameng reads the events of [Keycloak](https://www.keycloak.org) and the requests to it, and finds the attacks on a login service that matter most: guessed passwords, password resets used to take over accounts, administration reached from the internet, rights given, redirect addresses with tricks. It does not scan Keycloak and it does not know its version.
 
+The other systems around an application, such as AWS, Google Cloud and Kong, are in [Connect clouds, identity services and gateways](../integration.md#connect-clouds-identity-services-and-gateways). That page also says what to do for an application that signs in through Keycloak.
+
 ## Set it up in three steps
 
 The steps and the rules were run against Keycloak 26.8.4: its console log, its JSON log, its file log and its access log are read without a line that is not understood.

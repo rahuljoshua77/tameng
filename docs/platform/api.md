@@ -32,7 +32,9 @@ The dashboard uses a cookie. Requests with a cookie that change something also n
 | `format` | The [decoder](rules.md#decoders); without it the format is recognised. `tameng-gateway` needs a key with the role *gateway*, and `tameng-agent` only comes from agents, so that nobody else can speak for them |
 | `host` | The machine, if the records do not say |
 
-With a header `Idempotency-Key`, a delivery that is repeated after a broken connection is counted once.
+With a header `Idempotency-Key`, a delivery that is repeated after a broken connection is counted once. It has 8 to 64 letters, digits, dashes or underscores.
+
+One record is one event. A file or an answer that holds many events in one object has to be unwrapped before it is delivered, for example `jq -c '.Records[]'` for the files of CloudTrail. Delivered whole with a named format, such a record ends up under **Not understood**. [Connect clouds, identity services and gateways](../integration.md#connect-clouds-identity-services-and-gateways) shows this for AWS, Google Cloud, Azure, Keycloak, Kong and others.
 
 ```sh
 tail -F /var/log/app.log | while IFS= read -r line; do

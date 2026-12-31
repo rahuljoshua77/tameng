@@ -82,7 +82,7 @@ server {
 }
 ```
 
-Set `tls.off` to `true`, `trusted_proxies` to the address of the proxy and `public_url` to `https://soc.example.com`. A proxy that ends TLS breaks the fingerprint, so agents then need a certificate that the machine trusts.
+Set `tls.off` to `true`, `trusted_proxies` to the address of the proxy and `public_url` to `https://soc.example.com`. A proxy that ends TLS breaks the fingerprint, so agents then need a certificate that the machine trusts. The same holds for [relays in a cloud](../integration.md#what-you-need-first), such as a Lambda or a Cloud Function: they cannot check a fingerprint, and only accept a certificate of a known authority.
 
 ## Let others enforce
 

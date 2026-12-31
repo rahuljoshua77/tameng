@@ -64,13 +64,13 @@ All 50 studied methods by stage. Blue ones were seen here. Choose one to read wh
 
 ![Seven steps to connect an application, with their state](images/connect.png)
 
-The steps to put Tameng in front of an application, with configuration for common servers and frameworks. The state of each step comes from real traffic, so it shows for example that a proxy is missing from the list. See [Connect an existing application](integration.md).
+The steps to put Tameng in front of an application, with configuration for common servers, gateways such as Kong, and frameworks. The state of each step comes from real traffic, so it shows for example that a proxy is missing from the list. See [Connect an existing application](integration.md). Clouds, Keycloak and other systems that deliver logs are connected on the [platform](integration.md#connect-clouds-identity-services-and-gateways), not here.
 
 ## Settings
 
 ![Settings that can be changed while Tameng runs](images/settings.png)
 
-Changes are checked, written to `tameng.json` and applied at once. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, the dashboard says so instead.
+Changes are checked, written to `tameng.json` and applied at once. Every setting that can change while Tameng runs is on this page, except the mode, which has its button at the top right: trusted proxies, the headers that your proxy really sets (for Kong, a load balancer of AWS or Google Cloud, or a login proxy in front of Keycloak, see [step 2 of connecting an application](integration.md#2-tell-visitors-apart)), session cookies, addresses that answer without a login, parts of the site with strict checks, decoy addresses and the limits for GraphQL. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, the dashboard says so instead.
 
 ## Observe mode
 

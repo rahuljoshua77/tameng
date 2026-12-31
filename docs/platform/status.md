@@ -39,6 +39,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 | auditd rules | Written after the documentation, never loaded |
 | Feeds and reputation services | Tested against servers that answer in the documented format, never with a real account |
 | Suricata, Zeek, Falco, osquery, Kubernetes, CloudTrail, Sysmon | Decoders follow the documented formats and examples; no live sensor was connected |
+| Relays for AWS and Google Cloud, the `http-log` plugin of Kong, the scripts for Okta and GitHub | Written after the documentation of each provider in [Connect clouds, identity services and gateways](../integration.md#connect-clouds-identity-services-and-gateways). Their records are covered by the decoder tests; the functions and plugin settings were never run against a live account |
 | Slack, Prometheus alerts, Grafana dashboard | The format and the names of the metrics are checked; not loaded into the real product |
 | CI workflow | Runs for the first time when the repository is pushed |
 | Working for weeks | The longest run was a few minutes under load |
@@ -50,7 +51,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 |---|---|
 | Sigma | Everything that can be decided on a stream. Rules of SigmaHQ need fields that Tameng maps, which is the case for common Windows, Sysmon, web server and process events, not for all products |
 | Scenarios of CrowdSec | Can be expressed as correlations. Its YAML files are not read |
-| Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each. [Keycloak](keycloak.md): events and admin events, nine rules for the common and critical problems |
+| Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each. They deliver through a relay that you set up, because the server fetches nothing from a cloud by itself. [Keycloak](keycloak.md): events and admin events, nine rules for the common and critical problems |
 | Setup of a machine | About 30 checks on Linux, 4 on macOS, none on Windows. Common advice, not the text of a standard |
 | Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen |
 | Databases | The logs of PostgreSQL and MySQL. No connection to a database |
@@ -63,7 +64,8 @@ What works, how that is known, and what is missing. The four groups are meant li
 ## Not there
 
 - A cluster, or a second server that takes over
-- Single sign-on with OIDC, SAML or LDAP
+- Single sign-on with OIDC, SAML or LDAP, so not with Keycloak or Okta either
+- Fetching logs from a cloud by itself (S3, Pub/Sub, event hubs, the API of Okta). A relay delivers them
 - Division by department or customer
 - E-mail as a channel
 - Encryption of stored events (use an encrypted disk)

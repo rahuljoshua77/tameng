@@ -43,7 +43,10 @@ The agent reads the usual logs, watches important files, processes and connectio
 | Firewalls, switches, other servers | syslog over UDP, TCP or TLS, see [`syslog`](configuration.md#server) |
 | Suricata, Zeek, Falco, osquery | An agent reads their files: `{"path": "/var/log/suricata/eve.json", "format": "suricata"}` |
 | Keycloak | An agent reads its log, see [Keycloak](keycloak.md) |
-| Kubernetes audit log, AWS CloudTrail | A file that an agent or the server reads, or `POST /api/v1/ingest` |
+| Kubernetes audit log | A file that an agent or the server reads, or `POST /api/v1/ingest` |
+| AWS CloudTrail and load balancers, Google Cloud audit logs, Azure and Entra | A small relay (a Lambda function, a Cloud Function or a script) that delivers to `POST /api/v1/ingest`. The server does not fetch from clouds. See [AWS](../integration.md#aws), [Google Cloud](../integration.md#google-cloud) and [Azure](../integration.md#azure-and-microsoft-entra) |
+| Kong | Its `http-log` plugin delivers to `POST /api/v1/ingest`, see [Kong](../integration.md#kong) |
+| Okta, GitHub, Google Workspace | A script, see [other systems](../integration.md#other-systems) |
 | Your own application | `POST /api/v1/ingest`, one JSON object on each line |
 | The Tameng gateway | `TAMENG_PLATFORM_URL` and a key with the role *gateway*, see [Gateway](configuration.md#gateway) |
 
@@ -52,7 +55,9 @@ curl -sS https://soc.example.com:8443/api/v1/ingest -H "Authorization: Bearer <A
   --data-binary '{"@timestamp":"2026-12-27T08:00:00Z","event":{"category":"authentication","action":"login","outcome":"failure"},"user":{"name":"alice"},"source":{"ip":"203.0.113.9"},"service":{"name":"shop"}}'
 ```
 
-**4. Check that something arrives.** **Ingestion** lists each source with its rate and its last event. Give important sources a time after which silence is reported, because a source that has gone quiet detects nothing.
+A key for `/api/v1/ingest` needs the role *ingest*; make one under **Settings, API keys**. [Connect clouds, identity services and gateways](../integration.md#connect-clouds-identity-services-and-gateways) has the steps for each system.
+
+**4. Check that something arrives.** **System health, Sources** lists each source with its rate and its last event. Give important sources a time after which silence is reported, because a source that has gone quiet detects nothing.
 
 **5. Decide what may happen by itself.** At first nothing does. One policy comes along, and it only *proposes* to block attackers. Look at its proposals for a week or two, and only then make it automatic. [Response](response.md) explains the limits that no policy can lift.
 

@@ -74,7 +74,7 @@ For a permanent service, name them in the configuration:
 | Source | Lines |
 |---|---|
 | nginx, Apache, Caddy, Traefik | combined and common format, with or without the host in front; the JSON formats of Caddy and Traefik, and JSON logs of nginx with the usual names |
-| HAProxy, Envoy, Istio, Kong, IIS | their usual access logs; Envoy, Istio and Kong also as JSON |
+| HAProxy, Envoy, Istio, Kong, IIS | their usual access logs; Envoy, Istio and Kong also as JSON, for Kong the lines of its `file-log` and `http-log` plugins. [How to connect Kong](integration.md#kong) |
 | Cloudflare, CloudFront, Akamai | Logpush of requests and firewall events, standard logs, DataStream 2 |
 | Load balancers of AWS, Azure and Google Cloud | access logs of ALB, Application Gateway, Front Door and Cloud Load Balancing |
 | sshd, Dropbear | failed and successful logins |
