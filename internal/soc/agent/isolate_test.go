@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -25,25 +26,39 @@ func TestIsolationBehindAProxy(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{}`) }))
 	defer srv.Close()
 	connects := []string{}
+	var connectsMu sync.Mutex
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodConnect {
 			http.Error(w, "only CONNECT", 405)
 			return
 		}
+		connectsMu.Lock()
 		connects = append(connects, r.Host)
+		connectsMu.Unlock()
 		out, err := net.Dial("tcp", srv.Listener.Addr().String())
 		if err != nil {
 			http.Error(w, err.Error(), 502)
 			return
 		}
-		w.WriteHeader(200)
-		in, _, err := w.(http.Hijacker).Hijack()
+		in, rw, err := w.(http.Hijacker).Hijack()
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		go func() { _, _ = io.Copy(out, in); out.Close() }()
-		go func() { _, _ = io.Copy(in, out); in.Close() }()
+		if _, err := rw.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+			t.Error(err)
+			_ = in.Close()
+			_ = out.Close()
+			return
+		}
+		if err := rw.Flush(); err != nil {
+			t.Error(err)
+			_ = in.Close()
+			_ = out.Close()
+			return
+		}
+		go func() { _, _ = io.Copy(out, rw); _ = out.Close() }()
+		go func() { _, _ = io.Copy(in, out); _ = in.Close() }()
 	}))
 	defer proxy.Close()
 	dir := t.TempDir()
