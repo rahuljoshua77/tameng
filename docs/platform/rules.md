@@ -127,6 +127,7 @@ These are built in:
 | `github-audit` | GitHub audit log of an organisation or enterprise |
 | `azure` | Azure activity log, Microsoft Entra sign-ins and directory changes |
 | `okta` | Okta System Log |
+| `keycloak` | Keycloak events and admin events: the log listener, the JSON log and the Admin REST API |
 | `google-workspace` | Google Workspace activities |
 | `gcp-audit` | Google Cloud audit logs, as exported by Cloud Logging |
 | `osquery` | osquery results, differential and snapshot |

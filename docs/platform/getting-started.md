@@ -42,6 +42,7 @@ The agent reads the usual logs, watches important files, processes and connectio
 |---|---|
 | Firewalls, switches, other servers | syslog over UDP, TCP or TLS, see [`syslog`](configuration.md#server) |
 | Suricata, Zeek, Falco, osquery | An agent reads their files: `{"path": "/var/log/suricata/eve.json", "format": "suricata"}` |
+| Keycloak | An agent reads its log, see [Keycloak](keycloak.md) |
 | Kubernetes audit log, AWS CloudTrail | A file that an agent or the server reads, or `POST /api/v1/ingest` |
 | Your own application | `POST /api/v1/ingest`, one JSON object on each line |
 | The Tameng gateway | `TAMENG_PLATFORM_URL` and a key with the role *gateway*, see [Gateway](configuration.md#gateway) |

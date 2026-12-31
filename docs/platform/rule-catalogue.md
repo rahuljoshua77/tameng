@@ -6,7 +6,7 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 
 <!-- begin rules, written by make docs -->
 
-130 rules raise alerts and carry 289 tests. 41 more only select events for them. Together they touch 100 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+139 rules raise alerts and carry 312 tests. 44 more only select events for them. Together they touch 105 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -79,6 +79,20 @@ Confidence is the estimate of the author, not a measured rate. The dashboard sho
 | `github-new-access` | **New way into the repositories.** A key, a token, an app or a machine that runs workflows was added. Each of them gives access that outlives the login of whoever added it. | medium | 0.45 | T1098.001 |
 | `github-protection-off` | **Protection of a repository was switched off.** The rules for a branch, the search for secrets or the second factor for everybody were switched off. It opens the way for a change that nobody reviews. | high | 0.60 | T1685 |
 | `github-repo-public` | **Repository became public.** A repository that was private can now be read by everybody, with its whole history. | high | 0.60 | T1567.001 |
+
+## Keycloak
+
+| Rule | What it notices | Severity | Confidence | ATT&CK |
+|---|---|---|---:|---|
+| `keycloak-admin-outside` | **Administrator of Keycloak logged in from outside.** The admin console or the admin command line logged in from an address that is not private. Keycloak advises to reach the administration only from inside. | medium | 0.50 | T1078, T1133 |
+| `keycloak-admin-reached` | **Keycloak administration reached from outside.** The admin console, the admin API or the master realm answered somebody at an address that is not private. Keycloak advises to reach them only from inside. | medium | 0.45 | T1190, T1133 |
+| `keycloak-client-registered` | **Client registered in Keycloak without an administrator.** A client was registered through the registration service of Keycloak. Open registration has been the way into several privilege escalations through policies and mappers. | medium | 0.45 | T1136 |
+| `keycloak-log-forged` | **Keycloak event with forged text.** A line of the Keycloak events has a field twice, or text of a visitor that ends the part that Keycloak wrote. Somebody who controls a value, such as the client id, wants to put a wrong address or user into the log. | medium | 0.70 | T1070 |
+| `keycloak-realm-admin-given` | **Realm administrator given in Keycloak.** The role realm-admin was given to a user or a client. Whoever has it controls the whole realm. It is only seen when the representation is stored with the admin events. | high | 0.70 | T1098 |
+| `keycloak-redirect-trick` | **Keycloak redirect address with a trick.** The login or logout of Keycloak was asked to send the visitor to an address with a user part in front of the host, a backslash, or the scheme javascript or data. Such addresses try to get past the check of redirect addresses, to steal a code or a token. | medium | 0.70 | T1190, T1528 |
+| `keycloak-reset-flood` | **Password resets requested for many accounts in Keycloak.** One address asked for a password reset of five or more different accounts within ten minutes, for names that exist or for names that do not. It looks for accounts to take over, or for names that exist. | high | 0.65 | T1110, T1078 |
+| `keycloak-rights-given` | **Rights given in Keycloak.** A role was given to a user or a client in Keycloak. | medium | 0.35 | T1098 |
+| `keycloak-takeover` | **Account taken over in Keycloak.** The password of an account was reset and then its second factor was removed, within half an hour. That is what somebody does who has taken over an account and wants to keep it. | high | 0.60 | T1098, T1556.006 |
 
 ## Kubernetes
 

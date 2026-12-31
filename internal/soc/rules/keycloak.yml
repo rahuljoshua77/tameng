@@ -1,0 +1,285 @@
+title: Password reset asked for in Keycloak
+id: base-keycloak-reset-requested
+name: keycloak_reset_requested
+level: informational
+logsource: {product: keycloak, service: events}
+detection:
+  selection: {keycloak.event: [SEND_RESET_PASSWORD, SEND_RESET_PASSWORD_ERROR, RESET_PASSWORD_ERROR]}
+  condition: selection
+---
+title: Password reset completed in Keycloak
+id: base-keycloak-password-reset
+name: keycloak_password_reset
+level: informational
+logsource: {product: keycloak, service: events}
+detection:
+  selection: {keycloak.event: RESET_PASSWORD}
+  ok: {event.outcome: success}
+  condition: selection and ok
+---
+title: Second factor removed in Keycloak
+id: base-keycloak-credential-removed
+name: keycloak_credential_removed
+level: informational
+logsource: {product: keycloak, service: events}
+detection:
+  selection: {keycloak.event: [REMOVE_CREDENTIAL, REMOVE_TOTP]}
+  ok: {event.outcome: success}
+  condition: selection and ok
+---
+title: Password resets requested for many accounts in Keycloak
+id: keycloak-reset-flood
+description: One address asked for a password reset of five or more different accounts within ten minutes, for names that exist or for names that do not. It looks for accounts to take over, or for names that exist.
+references: [https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh]
+tags: [attack.credential_access, attack.initial_access, attack.t1110, attack.t1078]
+falsepositives: [A help desk that resets passwords for many people from one address]
+level: high
+correlation:
+  type: value_count
+  rules: keycloak_reset_requested
+  group-by: [source.ip]
+  timespan: 10m
+  condition: {field: user.name, gte: 5}
+tameng:
+  confidence: 0.65
+  response:
+    - Look at the resets that were completed from this address, and at the logins after them.
+    - Block the address for a limited time.
+    - Be sure that Keycloak is on a version that has the fix for the bypass of the reset flow (see the advisory).
+  tests:
+    - name: six accounts
+      fires: true
+      repeat: 6
+      every: 30s
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="SEND_RESET_PASSWORD", realmId="shop", clientId="web", userId="00000000-0000-0000-0000-00000000000{n}", ipAddress="203.0.113.9", username="user{n}"']
+    - name: names that do not exist
+      fires: true
+      repeat: 6
+      every: 30s
+      lines: ['2026-12-01 08:00:00,123 WARN  [org.keycloak.events] (executor-thread-1) type="RESET_PASSWORD_ERROR", realmId="shop", clientId="web", ipAddress="203.0.113.9", error="user_not_found", username="nobody{n}"']
+    - name: one account asks again and again
+      fires: false
+      repeat: 6
+      every: 30s
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="SEND_RESET_PASSWORD", realmId="shop", clientId="web", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9", username="user1"']
+---
+title: Account taken over in Keycloak
+id: keycloak-takeover
+description: The password of an account was reset and then its second factor was removed, within half an hour. That is what somebody does who has taken over an account and wants to keep it.
+references: [https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh, https://github.com/advisories/GHSA-8g9r-9wjw-37j4]
+tags: [attack.persistence, attack.credential_access, attack.t1098, attack.t1556.006]
+falsepositives: [Somebody who lost their telephone and asks the help desk for both]
+level: high
+correlation:
+  type: temporal_ordered
+  rules: [keycloak_password_reset, keycloak_credential_removed]
+  group-by: [keycloak.user]
+  timespan: 30m
+tameng:
+  confidence: 0.6
+  response:
+    - Ask the owner of the account whether they did both.
+    - If not, end the sessions of the account, set a new password and remove the factors that were added since.
+    - Look at the address from which it happened and at the other accounts it touched.
+  tests:
+    - name: reset, then the factor removed
+      fires: true
+      lines:
+        - '2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="RESET_PASSWORD", realmId="shop", clientId="web", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9"'
+        - '2026-12-01 08:05:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="REMOVE_CREDENTIAL", realmId="shop", clientId="account-console", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9"'
+    - name: two different accounts
+      fires: false
+      lines:
+        - '2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="RESET_PASSWORD", realmId="shop", clientId="web", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9"'
+        - '2026-12-01 08:05:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="REMOVE_CREDENTIAL", realmId="shop", clientId="account-console", userId="00000000-0000-0000-0000-000000000002", ipAddress="203.0.113.9"'
+---
+title: Administrator of Keycloak logged in from outside
+id: keycloak-admin-outside
+description: The admin console or the admin command line logged in from an address that is not private. Keycloak advises to reach the administration only from inside.
+references: [https://www.keycloak.org/server/reverseproxy]
+tags: [attack.initial_access, attack.t1078, attack.t1133]
+falsepositives: [Administrators who work from home without a VPN, A reverse proxy that hides the address of the visitor]
+level: medium
+logsource: {product: keycloak, service: events}
+detection:
+  selection:
+    event.action: login
+    event.outcome: success
+    keycloak.client: [security-admin-console, admin-cli]
+  inside:
+    source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 'fd00::/8', '::1/128']
+  condition: selection and not inside
+tameng:
+  confidence: 0.5
+  entity: [source.ip, user.name]
+  response: [Ask the administrator whether it was them., 'Close the paths /admin and /realms/master to the internet at the reverse proxy.', Require a second factor for every administrator.]
+  tests:
+    - name: from the internet
+      fires: true
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="LOGIN", realmId="master", clientId="security-admin-console", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9"']
+    - name: from the office network
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="LOGIN", realmId="master", clientId="security-admin-console", userId="00000000-0000-0000-0000-000000000001", ipAddress="10.0.0.7"']
+    - name: a customer in the shop
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="LOGIN", realmId="shop", clientId="web", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9"']
+---
+title: Rights given in Keycloak
+id: keycloak-rights-given
+description: A role was given to a user or a client in Keycloak.
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098]
+falsepositives: [Administration, Provisioning from another system]
+level: medium
+logsource: {product: keycloak, service: admin}
+detection:
+  selection:
+    keycloak.operation: CREATE
+    keycloak.resource_type: [REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING]
+  ok: {event.outcome: success}
+  big: {keycloak.privileged: 'true'}
+  condition: selection and ok and not big
+tameng:
+  confidence: 0.35
+  entity: [user.name, keycloak.resource_path]
+  response: [Ask who approved it., If nobody did, take the role back and look at what the account has done.]
+  tests:
+    - name: a role
+      fires: true
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) operationType="CREATE", realmId="shop", clientId="admin-cli", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9", resourceType="REALM_ROLE_MAPPING", resourcePath="users/00000000-0000-0000-0000-000000000002/role-mappings/realm"']
+    - name: a client was updated
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) operationType="UPDATE", realmId="shop", clientId="admin-cli", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9", resourceType="CLIENT", resourcePath="clients/00000000-0000-0000-0000-000000000003"']
+---
+title: Realm administrator given in Keycloak
+id: keycloak-realm-admin-given
+description: The role realm-admin was given to a user or a client. Whoever has it controls the whole realm. It is only seen when the representation is stored with the admin events.
+references: [https://github.com/keycloak/keycloak/security/advisories/GHSA-2qxf-v3g6-73v9]
+tags: [attack.persistence, attack.privilege_escalation, attack.t1098]
+falsepositives: [Planned administration]
+level: high
+logsource: {product: keycloak, service: admin}
+detection:
+  selection:
+    keycloak.operation: CREATE
+    keycloak.resource_type: [REALM_ROLE_MAPPING, CLIENT_ROLE_MAPPING]
+    keycloak.privileged: 'true'
+  ok: {event.outcome: success}
+  condition: selection and ok
+tameng:
+  confidence: 0.7
+  entity: [user.name, keycloak.resource_path]
+  response: [Ask who approved it., 'If nobody did, take the role back, end the sessions of the account and look at every change it made.']
+  tests:
+    - name: realm-admin
+      fires: true
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) operationType="CREATE", realmId="shop", clientId="admin-cli", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9", resourceType="REALM_ROLE_MAPPING", resourcePath="users/00000000-0000-0000-0000-000000000002/role-mappings/realm", representation="[{\"name\":\"realm-admin\"}]"']
+    - name: another role
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) operationType="CREATE", realmId="shop", clientId="admin-cli", userId="00000000-0000-0000-0000-000000000001", ipAddress="203.0.113.9", resourceType="REALM_ROLE_MAPPING", resourcePath="users/00000000-0000-0000-0000-000000000002/role-mappings/realm", representation="[{\"name\":\"viewer\"}]"']
+---
+title: Client registered in Keycloak without an administrator
+id: keycloak-client-registered
+description: A client was registered through the registration service of Keycloak. Open registration has been the way into several privilege escalations through policies and mappers.
+references: [https://github.com/keycloak/keycloak/security/advisories/GHSA-95rm-h7g9-rhcf, https://github.com/keycloak/keycloak/security/advisories/GHSA-95cx-vmr5-3cmr]
+tags: [attack.persistence, attack.t1136]
+falsepositives: [Applications that register themselves on purpose]
+level: medium
+logsource: {product: keycloak, service: events}
+detection:
+  selection: {keycloak.event: CLIENT_REGISTER}
+  ok: {event.outcome: success}
+  condition: selection and ok
+tameng:
+  confidence: 0.45
+  entity: [source.ip, keycloak.client]
+  response: [Ask who owns the client., 'If nobody does, delete it and look at its mappers and scopes.', Close registration to initial access tokens if you do not need it open.]
+  tests:
+    - name: registered
+      fires: true
+      lines: ['2026-12-01 08:00:00,123 INFO  [org.keycloak.events] (executor-thread-1) type="CLIENT_REGISTER", realmId="shop", clientId="app-1", ipAddress="203.0.113.9"']
+    - name: refused
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 WARN  [org.keycloak.events] (executor-thread-1) type="CLIENT_REGISTER_ERROR", realmId="shop", clientId="app-1", ipAddress="203.0.113.9", error="not_allowed"']
+---
+title: Keycloak event with forged text
+id: keycloak-log-forged
+description: A line of the Keycloak events has a field twice, or text of a visitor that ends the part that Keycloak wrote. Somebody who controls a value, such as the client id, wants to put a wrong address or user into the log.
+tags: [attack.stealth, attack.t1070]
+falsepositives: [A custom event listener that writes the same names]
+level: medium
+logsource: {product: keycloak}
+detection:
+  selection: {keycloak.forged: 'true'}
+  condition: selection
+tameng:
+  confidence: 0.7
+  entity: [keycloak.realm, keycloak.client]
+  response: [Look at the line itself. The address and the user in it are what the sender wanted.,  'Switch on the option that removes quotes and blanks from event values (sanitize) in the log listener.', Look at the real requests of this time in the access log.]
+  tests:
+    - name: client id with a second address
+      fires: true
+      lines: ['2026-12-01 08:00:00,123 WARN  [org.keycloak.events] (executor-thread-1) type="LOGIN_ERROR", realmId="shop", clientId="a", userId="x", ipAddress="198.51.100.1", sessionId="", userId="u1", ipAddress="203.0.113.9", error="client_not_found"']
+    - name: a normal line
+      fires: false
+      lines: ['2026-12-01 08:00:00,123 WARN  [org.keycloak.events] (executor-thread-1) type="LOGIN_ERROR", realmId="shop", clientId="web", userId="u1", ipAddress="203.0.113.9", error="invalid_user_credentials"']
+---
+title: Keycloak administration reached from outside
+id: keycloak-admin-reached
+description: The admin console, the admin API or the master realm answered somebody at an address that is not private. Keycloak advises to reach them only from inside.
+references: [https://www.keycloak.org/server/reverseproxy]
+tags: [attack.initial_access, attack.t1190, attack.t1133]
+falsepositives: [Administrators without a VPN, A reverse proxy that shows its own address]
+level: medium
+detection:
+  selection:
+    event.category: web
+    url.path|re: '(?i)^/(?:auth/)?(?:admin/(?:master/console|realms)(?:/|$)|realms/master(?:/|$))'
+    http.response.status_code: [200, 201, 204, 302, 401]
+  inside:
+    source.ip|cidr: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 'fd00::/8', '::1/128']
+  condition: selection and not inside
+tameng:
+  confidence: 0.45
+  entity: [source.ip]
+  response: [Do not proxy /admin and /realms/master to the internet. Keycloak needs them only inside., 'If the address is not yours, look at the logins of the master realm and at the admin events.']
+  tests:
+    - name: the console from outside
+      fires: true
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "GET /admin/master/console/ HTTP/1.1" 200 512 "-" "Mozilla/5.0"']
+    - name: token of the master realm that fails
+      fires: true
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "POST /realms/master/protocol/openid-connect/token HTTP/1.1" 401 112 "-" "python-requests/2.31"']
+    - name: a customer realm
+      fires: false
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "GET /realms/shop/protocol/openid-connect/auth?client_id=web HTTP/1.1" 200 512 "-" "Mozilla/5.0"']
+    - name: from the office
+      fires: false
+      lines: ['10.0.0.7 - - [01/Dec/2026:08:00:00 +0000] "GET /admin/master/console/ HTTP/1.1" 200 512 "-" "Mozilla/5.0"']
+---
+title: Keycloak redirect address with a trick
+id: keycloak-redirect-trick
+description: The login or logout of Keycloak was asked to send the visitor to an address with a user part in front of the host, a backslash, or the scheme javascript or data. Such addresses try to get past the check of redirect addresses, to steal a code or a token.
+references: [https://github.com/keycloak/keycloak/security/advisories/GHSA-v3f7-2p4r-mwfw]
+tags: [attack.initial_access, attack.credential_access, attack.t1190, attack.t1528]
+falsepositives: [An application that really puts an e-mail address before the host in its redirect address]
+level: medium
+detection:
+  selection:
+    event.category: web
+    url.path|re: '(?i)/protocol/openid-connect/(?:auth|logout)$'
+    url.query|re: '(?i)(?:redirect_uri|post_logout_redirect_uri)=(?:(?:https?(?:%3a|:)(?:%2f|/)(?:%2f|/)(?:[a-z0-9.\-_~:]|%3a)*(?:%40|@))|(?:javascript|data|vbscript)(?:%3a|:)|[^&]*(?:%5c|\\))'
+  condition: selection
+tameng:
+  confidence: 0.7
+  entity: [source.ip, url.domain]
+  response: [Look at the redirect addresses that the client allows. A wildcard is the weak spot., 'Use exact addresses, without wildcards, for every client.', 'If the code or token was issued, end the session that asked for it.']
+  tests:
+    - name: user part before the host
+      fires: true
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "GET /realms/shop/protocol/openid-connect/auth?client_id=web&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.com%40evil.example.net%2Fcb HTTP/1.1" 200 512 "-" "Mozilla/5.0"']
+    - name: javascript
+      fires: true
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "GET /realms/shop/protocol/openid-connect/logout?post_logout_redirect_uri=JavaScript%3Aalert(1) HTTP/1.1" 302 0 "-" "Mozilla/5.0"']
+    - name: an ordinary address
+      fires: false
+      lines: ['203.0.113.9 - - [01/Dec/2026:08:00:00 +0000] "GET /realms/shop/protocol/openid-connect/auth?client_id=web&response_type=code&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb%3Fmail%3Da%40example.com HTTP/1.1" 200 512 "-" "Mozilla/5.0"']

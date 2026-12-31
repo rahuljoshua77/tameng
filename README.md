@@ -79,7 +79,7 @@ One address scans ports, guesses a password over SSH and gets in. Three sources 
 | Malware | files and every program that starts ([how](docs/platform/malware.md)) | 33 built-in rules and your own YARA rules; the agent can keep a program from starting or put a file into quarantine |
 | Windows | Security, System, Sysmon, PowerShell, Defender | passwords read from memory, backups deleted, encoded commands, services from unusual places |
 | Web and APIs | gateway, access logs of nginx, Apache, Caddy, Traefik, HAProxy, Envoy, Istio, Kong, IIS, Cloudflare, CloudFront, Akamai and the load balancers of AWS, Azure and Google Cloud | injection, enumeration, scanners, objects read one after the other |
-| Logins | SSH, sudo, Windows, your own application | brute force, slow guessing, spraying, a country that is new for a user |
+| Logins | SSH, sudo, Windows, [Keycloak](docs/platform/keycloak.md), your own application | brute force, slow guessing, spraying, a country that is new for a user; in Keycloak also password resets used to take over accounts, administration reached from outside, rights given |
 | Network | firewall logs, Suricata, Zeek, connections | scans, tunnels in DNS, ports of attack tools, large uploads |
 | Containers | Docker, Falco, Kubernetes audit log | privileged pods, shells in pods and containers, secrets read, rights given |
 | Cloud | AWS CloudTrail, audit log of Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace | logging stopped, keys created, access opened to the world, many secrets read, an account that tries out what it may do |

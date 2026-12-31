@@ -68,6 +68,7 @@ func init() {
 		{"github-audit", "GitHub audit log of an organisation or enterprise", github, true},
 		{"azure", "Azure activity log, Microsoft Entra sign-ins and directory changes", azure, true},
 		{"okta", "Okta System Log", okta, true},
+		{"keycloak", "Keycloak events and admin events: the log listener, the JSON log and the Admin REST API", keycloak, true},
 		{"google-workspace", "Google Workspace activities", workspace, true},
 		{"gcp-audit", "Google Cloud audit logs, as exported by Cloud Logging", gcpAudit, true},
 		{"osquery", "osquery results, differential and snapshot", osquery, true},

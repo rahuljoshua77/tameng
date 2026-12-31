@@ -64,7 +64,8 @@ func DefaultConfig() Config {
 		c.Docker = "/var/run/docker.sock"
 		for _, l := range [][2]string{{"/var/log/auth.log", "syslog"}, {"/var/log/secure", "syslog"}, {"/var/log/syslog", "syslog"}, {"/var/log/messages", "syslog"}, {"/var/log/audit/audit.log", "auditd"},
 			{"/var/log/nginx/*access*.log", "web-access"}, {"/var/log/nginx/*error*.log", "nginx-error"}, {"/var/log/apache2/*access*.log", "web-access"}, {"/var/log/apache2/*error*.log", "apache-error"},
-			{"/var/log/httpd/*access_log", "web-access"}, {"/var/log/httpd/*error_log", "apache-error"}, {"/var/log/postgresql/*.log", "postgresql"}, {"/var/log/mysql/error.log", "mysql"}, {"/var/log/suricata/eve.json", "suricata"}} {
+			{"/var/log/httpd/*access_log", "web-access"}, {"/var/log/httpd/*error_log", "apache-error"}, {"/var/log/postgresql/*.log", "postgresql"}, {"/var/log/mysql/error.log", "mysql"}, {"/var/log/suricata/eve.json", "suricata"},
+			{"/opt/keycloak/data/log/keycloak.log", "keycloak"}, {"/var/log/keycloak/keycloak.log", "keycloak"}, {"/opt/keycloak/data/log/keycloak-http-access.log", "web-access"}} {
 			c.Logs = append(c.Logs, tail.Watch{Path: l[0], Format: l[1]})
 		}
 		c.Integrity.Paths = []string{"/etc", "/usr/bin", "/usr/sbin", "/usr/local/bin", "/usr/local/sbin", "/root/.ssh", "/root/.bashrc", "/root/.profile", "/home/*/.ssh", "/home/*/.bashrc", "/home/*/.profile", "/var/spool/cron", "/var/www"}
