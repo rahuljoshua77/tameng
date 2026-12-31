@@ -47,8 +47,9 @@ For real use, start with [Getting started](docs/platform/getting-started.md): a 
 | `tameng rules try /var/log/auth.log` | Runs a log through all rules and prints what they find. Stores and changes nothing |
 | `tameng demo -play` | The gateway in front of a sample shop, with visitors and attacks |
 | `tameng doctor` | Says what Tameng finds on this machine and what to do next. Changes nothing |
+| `tameng readiness` | Says what enforce mode would have refused so far, and which of it looks like a mistake |
 
-One Linux machine without a server: `sudo tameng watch -install` blocks whoever attacks it, from now on and after every start. [How it works and how to take it back](docs/logs.md#protect-a-machine).
+One Linux machine without a server: `sudo tameng watch -install` blocks whoever attacks it, from now on and after every start, also at the ports of containers. `tameng blocks` shows who is blocked, `tameng block` and `tameng unblock` add or lift one. [How it works and how to take it back](docs/logs.md#protect-a-machine).
 
 ## See an attack
 
@@ -74,13 +75,14 @@ One address scans ports, guesses a password over SSH and gets in. Three sources 
 
 | Area | Sources | Examples |
 |---|---|---|
-| Linux | system and audit log, journal, processes, files | reverse shells, new root users, removed logs, cron jobs and SSH keys as a way back in |
+| Linux | system and audit log, journal, processes, files, [what the kernel reports](docs/platform/kernel.md) | reverse shells, new root users, removed logs, cron jobs and SSH keys as a way back in, root through a hole, programs that exist only in memory |
+| Malware | files and every program that starts ([how](docs/platform/malware.md)) | 33 built-in rules and your own YARA rules; the agent can keep a program from starting or put a file into quarantine |
 | Windows | Security, System, Sysmon, PowerShell, Defender | passwords read from memory, backups deleted, encoded commands, services from unusual places |
-| Web and APIs | gateway, access logs of nginx, Apache, Caddy, Traefik | injection, enumeration, scanners, objects read one after the other |
+| Web and APIs | gateway, access logs of nginx, Apache, Caddy, Traefik, HAProxy, Envoy, Istio, Kong, IIS, Cloudflare, CloudFront, Akamai and the load balancers of AWS, Azure and Google Cloud | injection, enumeration, scanners, objects read one after the other |
 | Logins | SSH, sudo, Windows, your own application | brute force, slow guessing, spraying, a country that is new for a user |
 | Network | firewall logs, Suricata, Zeek, connections | scans, tunnels in DNS, ports of attack tools, large uploads |
 | Containers | Docker, Falco, Kubernetes audit log | privileged pods, shells in pods and containers, secrets read, rights given |
-| Cloud | AWS CloudTrail | logging stopped, keys created, access opened to the world |
+| Cloud | AWS CloudTrail, audit log of Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace | logging stopped, keys created, access opened to the world, many secrets read, an account that tries out what it may do |
 | Databases | PostgreSQL, MySQL | statements that empty tables, run programs or read files; injection that causes errors |
 
 The [catalogue](docs/platform/rule-catalogue.md) has all rules with their ATT&CK techniques. They are written in Sigma, each comes with tests, and [your own](docs/platform/rules.md) are checked and tried on past events before they are saved.
@@ -104,6 +106,8 @@ tameng protect http://127.0.0.1:3000            # only observes
 tameng protect -enforce http://127.0.0.1:3000   # refuses attacks
 ```
 
+It also runs [inside Caddy or a Go program](docs/integration.md#or-run-it-inside-the-server), limits the rate of one endpoint, and can keep an automated attacker busy in [a maze](docs/maze.md) instead of refusing it.
+
 ![The dashboard of the gateway](docs/images/overview.png)
 
 | | |
@@ -113,8 +117,13 @@ tameng protect -enforce http://127.0.0.1:3000   # refuses attacks
 | [Attack scenarios](docs/scenarios.md) and [pentest checklist](docs/drill.md) | What becomes of 12 attacks and 47 checks, also where it fails |
 | [Autonomous attackers](docs/autonomous-attackers.md) | How far programs get that plan with a language model, and what you can do |
 | [Deployment](docs/deployment.md) and [configuration](docs/configuration.md) | Docker, Kubernetes, systemd, every setting |
-| [Logs and firewalls](docs/logs.md) | Protect a single machine without a server |
+| [Logs and firewalls](docs/logs.md) | Protect a single machine without a server; lists for nftables, Apache, HAProxy and ipset |
+| [Blocks to a CDN or cloud](docs/logs.md#hand-the-blocks-to-a-cdn-or-cloud) | Cloudflare IP lists and AWS WAF IP sets. The blocked addresses leave your network and are stored by that provider |
 | [Waiting room and sign-in](docs/doors.md) | When too many come at once, and a second door for administrators |
+| [The maze](docs/maze.md) | An automated attacker that gives itself away gets an endless site of invented pages instead of a refusal. Off by default |
+| [Rate limit of one endpoint](docs/rules.md#limit-the-rate-of-an-endpoint) | A login, a code by SMS or an export; also per value, such as one telephone number from any number of addresses |
+| [Signed rules between two versions](docs/rules.md#rules-between-two-versions) | Rules that others publish, checked against a key and fetched every hour |
+| [Inside Caddy or a Go program](docs/integration.md#or-run-it-inside-the-server) | Module for Caddy and package `embed`, with bodies and answers inspected |
 
 ### AI panel
 
@@ -199,7 +208,8 @@ The platform stores real addresses and user names, because nobody could repair a
 |---|---|
 | [Dashboard tour](docs/dashboard.md) | Every page, with pictures |
 | [Attack map](docs/attack-map.md) | 51 methods, their status and permanent fixes |
-| [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, suspicious addresses |
+| [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, rate limits, suspicious addresses, signed rule channels |
+| [The maze](docs/maze.md) | Who enters, what is in it, and who never does |
 | [Benchmark](docs/benchmark.md) | Detection and false alarms on public data |
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
