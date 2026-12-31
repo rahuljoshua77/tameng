@@ -50,7 +50,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 |---|---|
 | Sigma | Everything that can be decided on a stream. Rules of SigmaHQ need fields that Tameng maps, which is the case for common Windows, Sysmon, web server and process events, not for all products |
 | Scenarios of CrowdSec | Can be expressed as correlations. Its YAML files are not read |
-| Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each |
+| Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each. [Keycloak](keycloak.md): events and admin events, nine rules for the common and critical problems |
 | Setup of a machine | About 30 checks on Linux, 4 on macOS, none on Windows. Common advice, not the text of a standard |
 | Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen |
 | Databases | The logs of PostgreSQL and MySQL. No connection to a database |
