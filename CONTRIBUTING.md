@@ -37,6 +37,12 @@ A request that exploits one published vulnerability belongs in `internal/inspect
 
 Decide first whether you have proof or a hint. Refuse only what does not occur in ordinary text. For a mere word, use a confidence of about 0.4; a visitor who tries many different ones is stopped anyway.
 
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) keeps one release pull request open on `main`. It lists what changed since the last version and holds the new version number and the changelog. Merging it makes the tag and the release, and the workflow adds the binaries and the image. Nobody tags by hand.
+
+It reads the title of each commit on `main`, so merge pull requests with **squash** and give them a title that starts with a type: `feat:` (new version 0.x.0), `fix:` or `perf:` (0.x.y), and `feat!:` or a `BREAKING CHANGE:` footer for something that needs action when updating (also 0.x.0 until 1.0). `docs:`, `test:`, `ci:` and `chore:` do not make a release by themselves. Before you merge the release pull request, you can edit `CHANGELOG.md` on its branch.
+
 ## Principles
 
 - **A wrong block is a bug.** Prefer refusing one request over blocking a visitor.
