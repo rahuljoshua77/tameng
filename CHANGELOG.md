@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.1](https://github.com/rahuljoshua77/tameng/compare/v0.5.0...v0.5.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* close detection gaps, denial of service and agent security holes found by a full audit ([ea6a1c1](https://github.com/rahuljoshua77/tameng/commit/ea6a1c110425b9a93be064293bfa379bf758d59b))
+* close detection gaps, denial of service and agent security holes found by a full audit ([a22823f](https://github.com/rahuljoshua77/tameng/commit/a22823f4f2ce05613d552ab2c90f9f878144fa8a))
+* let mistaken and long-gone visitors out of the maze ([496065b](https://github.com/rahuljoshua77/tameng/commit/496065b4750ea85691ef926a36193cc6f9ac1bd7))
+* let mistaken and long-gone visitors out of the maze ([e9b04a0](https://github.com/rahuljoshua77/tameng/commit/e9b04a02122676d2bb62ca6003b3564f36ff7884))
+
 ## [0.5.0](https://github.com/rahuljoshua77/tameng/compare/v0.4.0...v0.5.0) (2027-01-01)
 
 
