@@ -102,6 +102,9 @@ func TestMazeHolesAnswerTheirTests(t *testing.T) {
 	if d := ask(g, "GET", "/api/v3/users?id=1%20AND%20SLEEP(60)", nil, "").delay; d != 3*time.Second {
 		t.Errorf("a delay is capped: %v", d)
 	}
+	if d := ask(g, "GET", "/api/v3/users?id=1%20AND%20SLEEP(99999999999999999999)", nil, "").delay; d != 3*time.Second {
+		t.Errorf("a huge delay is capped: %v", d)
+	}
 	if d := ask(g, "GET", "/api/v3/users?id=IF(1=2,SLEEP(2),0)", nil, "").delay; d != 0 {
 		t.Errorf("a false condition waits: %v", d)
 	}
@@ -116,6 +119,11 @@ func TestMazeHolesAnswerTheirTests(t *testing.T) {
 	}
 	if o := ask(g, "GET", "/fetch?url=http://169.254.169.254/latest/meta-data/", nil, ""); !strings.Contains(string(o.body), g.canary("c_test")) {
 		t.Error("the address of the metadata service gives no credential")
+	}
+	var cred struct{ Expiration time.Time }
+	_ = json.Unmarshal(ask(g, "GET", "/fetch?url=http://169.254.169.254/latest/meta-data/", nil, "").body, &cred)
+	if !cred.Expiration.After(time.Now()) {
+		t.Errorf("the credential is out of date: %v", cred.Expiration)
 	}
 }
 

@@ -168,6 +168,7 @@ func New(cfg config.Config, priv *core.Privacy, b *brain.Brain, log *journal.Jou
 	if err := g.Apply(cfg); err != nil {
 		return nil, err
 	}
+	b.Forgiven = g.mazeRelease
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil // the upstream is ours; never route it through an environment proxy
 	tr.DisableCompression = true
@@ -405,7 +406,7 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// A visitor in the maze never sees a refusal, so it is asked before the blocks.
 	if h, n := g.mazeHolds(st, r); h != nil {
-		g.mazeServe(w, r, st, h, n)
+		g.mazeServe(&outbound{w, rc, g.Idle}, r, st, h, n)
 		return
 	}
 	if g.stopped(w, r, st) || g.waits(w, r, st) || g.signs(w, r, st) {

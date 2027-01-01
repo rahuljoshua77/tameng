@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -59,6 +60,7 @@ type mazeState struct {
 	held  map[string]*held
 	from  map[string]int // address -> visitors in the maze
 	edits int            // records that are remembered for all of them
+	swept time.Time      // when those who had left were last let out
 	slow  atomic.Int64
 }
 
@@ -192,26 +194,27 @@ func (g *Guard) mazeCatch(st *state, why string) bool {
 	if g.maze.held == nil {
 		g.maze.held, g.maze.from = map[string]*held{}, map[string]int{}
 	}
-	// Requests sent at once all reach this place. Counting each would fill the
-	// room of the address for good, because a visitor leaves only once.
-	if h := g.maze.held[st.who.Client]; h != nil {
-		if now.Sub(h.last) <= ttl {
-			return true
-		}
-		g.maze.drop(st.who.Client)
-	}
-	if g.maze.from[st.who.Address] >= maxHeldAddress {
-		return false
-	}
-	if len(g.maze.held) >= maxHeld {
+	// Who never comes back would keep the room of the address and the remembered
+	// records until the whole maze is full. Once a second is often enough.
+	if now.Sub(g.maze.swept) >= time.Second {
+		g.maze.swept = now
 		for k, h := range g.maze.held {
 			if now.Sub(h.last) > ttl {
 				g.maze.drop(k)
 			}
 		}
-		if len(g.maze.held) >= maxHeld {
-			return false
+	}
+	// Requests sent at once all reach this place. Counting each would fill the
+	// room of the address for good, because a visitor leaves only once.
+	if h := g.maze.held[st.who.Client]; h != nil {
+		if now.Sub(h.last) <= ttl {
+			h.last = now // the caller looks it up again and must find it
+			return true
 		}
+		g.maze.drop(st.who.Client)
+	}
+	if g.maze.from[st.who.Address] >= maxHeldAddress || len(g.maze.held) >= maxHeld {
+		return false
 	}
 	g.maze.held[st.who.Client] = &held{address: st.who.Address, since: now, last: now, why: why}
 	g.maze.from[st.who.Address]++
@@ -219,6 +222,13 @@ func (g *Guard) mazeCatch(st *state, why string) bool {
 	g.brain.Hand(g.canary(st.who.Client)[:16], brain.Handed{Client: st.who.Client, Address: st.who.Address, At: now, Path: "(maze)"})
 	g.log.Add(journal.Entry{Event: "system", Client: st.who.Client, Ref: st.ref, Note: "caught in the maze: " + why})
 	return true
+}
+
+// mazeRelease lets out a visitor that was taken for an attacker by mistake.
+func (g *Guard) mazeRelease(client string) {
+	g.maze.mu.Lock()
+	defer g.maze.mu.Unlock()
+	g.maze.drop(client)
 }
 
 // mazeWait makes the visitor wait. The number of waiting answers is capped.
@@ -416,8 +426,9 @@ type effects struct {
 func (g *Guard) probe(in mazeIn, last string, maxDelay time.Duration) (e effects) {
 	vals := map[string]string{}
 	var names []string
-	for k, vs := range in.query {
-		if len(names) < 16 && len(vs) > 0 {
+	// In order, or which ones count would change from one request to the next.
+	for _, k := range slices.Sorted(maps.Keys(in.query)) {
+		if vs := in.query[k]; len(names) < 16 && len(vs) > 0 {
 			k = strings.ToLower(k)
 			vals[k], names = vs[0][:min(len(vs[0]), 512)], append(names, k)
 		}
@@ -476,7 +487,8 @@ func (g *Guard) probe(in mazeIn, last string, maxDelay time.Duration) (e effects
 			e.debug = true
 		}
 	}
-	e.sleep = min(time.Duration(seconds*float64(time.Second)), maxDelay)
+	// Capped as seconds: a huge number does not fit in a duration and would not wait.
+	e.sleep = time.Duration(min(seconds, maxDelay.Seconds()) * float64(time.Second))
 	if e.echo != "" {
 		e.echo = reSSTI.ReplaceAllStringFunc(e.echo, func(m string) string {
 			n := reSSTI.FindStringSubmatch(m)
@@ -733,6 +745,7 @@ func merge(a, b map[string]any) map[string]any {
 }
 
 func (g *Guard) collection(in mazeIn, fx effects, base, res string, from, n int) mazeOut {
+	in.edits = nil // what was changed in one record does not show in all of them
 	items := make([]map[string]any, 0, n+1)
 	if fx.union {
 		items = append(items, map[string]any{"id": 0, "name": "8.0.36-0ubuntu0.22.04.1", "email": "app_rw@example.com", "database": "app_prod"})
@@ -847,7 +860,8 @@ func (g *Guard) fetched(in mazeIn, target string) mazeOut {
 	low := strings.ToLower(target)
 	if strings.Contains(low, "169.254.169.254") || strings.Contains(low, "metadata.google.internal") || strings.Contains(low, "metadata.azure") {
 		return jsonOut(200, map[string]any{"Code": "Success", "Type": "AWS-HMAC", "AccessKeyId": "ASIA" + strings.ToUpper(strings.TrimPrefix(g.priv.Pseudonym("z", in.client), "z_")),
-			"SecretAccessKey": g.canary(in.client), "Expiration": "2026-12-31T00:00:00Z"})
+			// Always ahead, as the real service does it: an old date gives the maze away.
+			"SecretAccessKey": g.canary(in.client), "Expiration": g.now().UTC().Truncate(6 * time.Hour).Add(12 * time.Hour).Format(time.RFC3339)})
 	}
 	rng := g.mazeRand("f", target)
 	return jsonOut(200, map[string]any{"status": "fetched", "bytes": 800 + rng.IntN(60_000), "content_type": "text/html", "took_ms": 20 + rng.IntN(400)})

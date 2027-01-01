@@ -19,7 +19,7 @@ Others can make the browser of a customer send a request, with a page of their o
 
 Never in the maze: anybody who sends a session cookie or a token that the maze has not handed out, addresses that several regular users share, visitors that Tameng knows as regular users, networks in `allow_networks`, search engines that are verified, and assessments that identify themselves with a User-Agent from `maze.spare_agents` (default `ARTEX-Assessment/`, the label that ARTEX sends when an engagement asks for one). They are treated as before. Nobody enters from a log or from the port for web servers that ask (`auth_listen`): only the reverse proxy serves the maze.
 
-A visitor leaves when it has been quiet for `maze.hold_minutes`. Nobody is blocked for it: the incident says what gave the visitor away and that it was kept. The journal notes the catch, and again at 10, 100, 1,000 and 10,000 requests.
+A visitor leaves when it has been quiet for `maze.hold_minutes`, or at once when its incident is marked as not an attack, by you or by the AI panel. Nobody is blocked for it: the incident says what gave the visitor away and that it was kept. The journal notes the catch, and again at 10, 100, 1,000 and 10,000 requests.
 
 ## Settings
 
@@ -67,6 +67,6 @@ Nothing in the maze comes from a person. Addresses end in `example.com`, telepho
 
 ## Before you turn it on
 
-- **A mistake is visible to a person.** Whoever is taken for an attacker sees invented data. The rules for entering are strict on purpose, but have your Legal or Compliance team agree to the use of such a decoy on your site, and watch the incidents of the first days. Lower `hold_minutes` while you do.
+- **A mistake is visible to a person.** Whoever is taken for an attacker sees invented data. The rules for entering are strict on purpose, but have your Legal or Compliance team agree to the use of such a decoy on your site, and watch the incidents of the first days. Mark a mistake as not an attack to let the visitor out, and lower `hold_minutes` while you watch.
 - **Say it to the people who test you.** An assessment that you ordered should identify itself and be listed in `maze.spare_agents`, or it will spend its time in the maze as well, and its report will say that everything is vulnerable. Anybody can send that User-Agent, so it only spares them from the maze: the rest of Tameng still judges them.
 - **It cannot be perfect.** An attacker that checks a hole against a second source, or that has a way to tell invented data from real data, will see through it. A model that reads the pages does not know that the data is invented unless it looks at it carefully; it is not hidden that it is invented.
