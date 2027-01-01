@@ -25,7 +25,7 @@ func from(e *event.Event, address string) {
 
 // github reads the audit log of an organisation or enterprise, streamed or exported.
 func github(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !strings.Contains(o.str("action"), ".") || !o.has("actor") || !o.has("_document_id") && !o.has("operation_type") && !o.has("actor_location") {
 		return nil, false, nil
 	}
@@ -42,7 +42,7 @@ func github(in *Input) (*event.Event, bool, error) {
 // azure reads what Azure Monitor and Microsoft Entra export: sign-ins, and changes
 // of resources and of the directory.
 func azure(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("category") || !o.has("operationName") || !o.has("resourceId") && !o.has("tenantId") {
 		return nil, false, nil
 	}
@@ -73,7 +73,7 @@ func azure(in *Input) (*event.Event, bool, error) {
 }
 
 func okta(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("eventType") || !o.has("published") || !o.has("outcome.result") {
 		return nil, false, nil
 	}
@@ -94,7 +94,7 @@ func okta(in *Input) (*event.Event, bool, error) {
 
 // workspace reads the activities of Google Workspace.
 func workspace(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !strings.HasSuffix(o.str("kind"), "reports#activity") {
 		return nil, false, nil
 	}

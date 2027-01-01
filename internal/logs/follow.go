@@ -165,6 +165,7 @@ type tail struct {
 	f     *os.File
 	at    int64
 	rest  []byte
+	long  bool      // the line being read is too long and is left out up to its end
 	fresh time.Time // when something was last added
 }
 
@@ -182,11 +183,14 @@ func (l *tail) read(ctx context.Context, buf []byte, line func(string)) {
 			if i < 0 {
 				break
 			}
-			line(string(l.rest[:i]))
-			l.rest = l.rest[i+1:]
+			if !l.long {
+				line(string(l.rest[:i]))
+			}
+			l.rest, l.long = l.rest[i+1:], false
 		}
 		if len(l.rest) > maxLine {
-			l.rest = nil // not a log
+			// Not a log. What follows of this line must not be read as a line of its own.
+			l.rest, l.long = nil, true
 		}
 		if err != nil || n == 0 {
 			return
@@ -242,7 +246,7 @@ func (r *Reader) follow(ctx context.Context, path string, t *tally) {
 				before, now = now, nil
 				continue // read the new file at once
 			case emptied:
-				now.at, now.rest = 0, nil
+				now.at, now.rest, now.long = 0, nil, false
 				continue
 			}
 		}
@@ -284,7 +288,13 @@ func (r *Reader) listen(ctx context.Context, addr string, t *tally) {
 			}
 			return
 		}
-		for _, line := range strings.Split(strings.TrimRight(string(buf[:n]), "\r\n\x00"), "\n") {
+		lines := strings.Split(strings.TrimRight(string(buf[:n]), "\r\n\x00"), "\n")
+		// A datagram with a priority is one message (RFC 5426). A line break in it
+		// was chosen by somebody else, and what follows is not another message.
+		if strings.HasPrefix(lines[0], "<") {
+			lines = lines[:1]
+		}
+		for _, line := range lines {
 			r.line(t, line)
 		}
 	}

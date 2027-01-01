@@ -102,6 +102,24 @@ func (n *fanotify) read(buf []byte, do func(fanEvent)) error {
 	return nil
 }
 
+// follow reads until the group is closed. The kernel opens each file it tells
+// about, and that can fail for a single one; only a failure that stays ends it.
+func (n *fanotify) follow(do func(fanEvent)) error {
+	buf := make([]byte, 64<<10)
+	for failed := 0; ; {
+		err := n.read(buf, do)
+		switch {
+		case err == nil:
+			failed = 0
+		case errors.Is(err, os.ErrClosed) || failed == 100:
+			return err
+		default:
+			failed++
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+}
+
 func nameOf(f *os.File) string {
 	p, _ := os.Readlink("/proc/self/fd/" + strconv.Itoa(int(f.Fd())))
 	return strings.TrimSuffix(p, " (deleted)")
@@ -142,24 +160,20 @@ func (a *Agent) onAccess(ctx context.Context, wg *sync.WaitGroup, h *hunter) err
 	} else {
 		w := &integrity{ignore: append([]string{a.conf.DataDir + "/*"}, a.conf.Malware.Ignore...)}
 		wg.Go(func() {
-			buf := make([]byte, 64<<10)
-			for ctx.Err() == nil {
-				err := n.read(buf, func(e fanEvent) {
-					if e.file == nil {
-						a.add("malware_skipped", 1) // more than the kernel could remember
-						return
-					}
-					path := strings.TrimPrefix(nameOf(e.file), root)
-					if e.pid == os.Getpid() || !within(path, a.conf.Malware.Paths) || w.ignored(path) {
-						e.file.Close()
-						return
-					}
-					a.suspect(suspect{path: path, how: "written", file: e.file})
-				})
-				if err != nil && ctx.Err() == nil {
-					slog.Error("files are no longer looked at while they are written", "error", err)
+			err := n.follow(func(e fanEvent) {
+				if e.file == nil {
+					a.add("malware_skipped", 1) // more than the kernel could remember
 					return
 				}
+				path := strings.TrimPrefix(nameOf(e.file), root)
+				if e.pid == os.Getpid() || !within(path, a.conf.Malware.Paths) || w.ignored(path) {
+					e.file.Close()
+					return
+				}
+				a.suspect(suspect{path: path, how: "written", file: e.file})
+			})
+			if ctx.Err() == nil {
+				slog.Error("files are no longer looked at while they are written", "error", err)
 			}
 		})
 		slog.Info("files are looked at as soon as they are written", "places", marked)
@@ -344,17 +358,11 @@ func Gatekeeper(in io.Reader, out io.Writer) error {
 	end := make(chan error, 3)
 	go func() { _, err := io.Copy(io.Discard, r); end <- err }()
 	go func() {
-		buf := make([]byte, 64<<10)
-		for {
-			if err := d.n.read(buf, func(e fanEvent) {
-				d.since.Store(time.Now().UnixNano())
-				d.ask(e)
-				d.since.Store(0)
-			}); err != nil {
-				end <- err
-				return
-			}
-		}
+		end <- d.n.follow(func(e fanEvent) {
+			d.since.Store(time.Now().UnixNano())
+			d.ask(e)
+			d.since.Store(0)
+		})
 	}()
 	go func() { // apart from the answers, because the agent may not read for a while
 		err := w.Encode(note{Ready: true})
@@ -383,7 +391,6 @@ type gatekeeper struct {
 	n             *fanotify
 	mu            sync.Mutex
 	known         map[string]bool // file with its times and size -> refused
-	marked        map[string]bool // file systems
 	busy          chan struct{}
 	notes         chan note
 	skipped, late atomic.Int64
@@ -399,6 +406,9 @@ func (d *gatekeeper) tell(f *Finding, how string, pid int) {
 	}
 }
 
+// unmangle undoes how mountinfo writes the characters that separate its fields.
+var unmangle = strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`)
+
 // cover marks all file systems from which something can be started.
 func (d *gatekeeper) cover() error {
 	f, err := os.Open("/proc/self/mountinfo")
@@ -406,8 +416,12 @@ func (d *gatekeeper) cover() error {
 		return err
 	}
 	defer f.Close()
+	// Every file system is marked anew each time: the numbers of those that are
+	// gone are given to new ones, and a mark that is there already costs nothing.
 	now, done := map[string]bool{}, 0
-	for s := bufio.NewScanner(f); s.Scan(); {
+	s := bufio.NewScanner(f)
+	s.Buffer(nil, 1<<20) // the line of a container's file system names all its layers
+	for s.Scan() {
 		l := strings.Fields(s.Text())
 		i := slices.Index(l, "-")
 		if i < 6 || i+1 >= len(l) || slices.Contains([]string{"proc", "sysfs", "cgroup", "cgroup2", "devpts", "mqueue", "tracefs", "debugfs", "bpf", "securityfs", "pstore", "configfs", "fusectl", "hugetlbfs", "autofs", "binfmt_misc", "nsfs", "rpc_pipefs",
@@ -419,13 +433,12 @@ func (d *gatekeeper) cover() error {
 		if now[dev] {
 			continue
 		}
-		path := strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`).Replace(l[4])
-		if d.marked[dev] || d.n.mark(path, fanExecPerm) == nil {
+		path := unmangle.Replace(l[4])
+		if d.n.mark(path, fanExecPerm) == nil {
 			now[dev] = true
 			done++
 		}
 	}
-	d.marked = now
 	if done == 0 {
 		return errors.New("the kernel does not let the agent check programs before they start; it needs CONFIG_FANOTIFY_ACCESS_PERMISSIONS and Linux 5.0")
 	}
@@ -478,10 +491,15 @@ func (d *gatekeeper) ask(e fanEvent) {
 	go func() {
 		defer func() { <-d.busy }()
 		defer e.file.Close()
+		// The rules are decided long before the checksum of a large file is there.
+		verdict := make(chan string, 1)
 		result := make(chan *Finding, 1)
 		path := nameOf(e.file)
+		refuses := func(severity string) bool {
+			return (severity == "high" || severity == "critical") && !essential(path)
+		}
 		go func() {
-			f, err := d.s.File(e.file, path)
+			f, err := d.s.file(e.file, path, func(severity string) { verdict <- severity })
 			if err != nil {
 				f = nil
 			}
@@ -490,8 +508,12 @@ func (d *gatekeeper) ask(e fanEvent) {
 		late := time.NewTimer(verdictWithin)
 		defer late.Stop()
 		var f *Finding
+		no, read := false, false
 		select {
+		case severity := <-verdict:
+			no = refuses(severity)
 		case f = <-result:
+			no, read = f != nil && refuses(f.Severity), true
 		case <-late.C:
 			d.late.Add(1)
 			d.answer(e, false)
@@ -501,7 +523,6 @@ func (d *gatekeeper) ask(e fanEvent) {
 			}
 			return
 		}
-		no := f != nil && (f.Severity == "high" || f.Severity == "critical") && !essential(path)
 		d.answer(e, no)
 		d.mu.Lock()
 		if len(d.known) > 100_000 {
@@ -509,7 +530,10 @@ func (d *gatekeeper) ask(e fanEvent) {
 		}
 		d.known[key] = no
 		d.mu.Unlock()
-		if no {
+		if !read {
+			f = <-result
+		}
+		if no && f != nil {
 			d.tell(f, "refused", e.pid)
 		}
 	}()

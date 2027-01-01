@@ -83,6 +83,11 @@ func New(path string) (*Tameng, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() { // Caddy may try again and again; the writer of a failed try ends
+		if !ok {
+			log.Close()
+		}
+	}()
 	track, err := behaviour.New(cfg.Behaviour, time.Now)
 	if err != nil {
 		return nil, err

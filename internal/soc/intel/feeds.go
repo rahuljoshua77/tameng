@@ -98,6 +98,10 @@ func (c *cut) Error() string { return c.message }
 // maxFound is the number of indicators of one feed. Only a test changes it.
 var maxFound = 1_000_000
 
+// maxPages ends a server that offers one page after the other without end,
+// also when the pages are empty.
+const maxPages = 10_000
+
 func tooMany(n int) error {
 	return &cut{fmt.Sprintf("the feed is too long; only the first %d indicators were read. Choose a smaller collection, or fetch it more often", n)}
 }
@@ -384,8 +388,8 @@ func otxFeed(ctx context.Context, c *http.Client, f store.Feed, secret string) (
 	base.RawQuery = q.Encode()
 	next := base.String()
 	var out []found
-	for next != "" {
-		if len(out) > maxFound {
+	for page := 0; next != ""; page++ {
+		if len(out) > maxFound || page >= maxPages {
 			return out, "", tooMany(len(out))
 		}
 		r, err := request("GET", next, nil)
@@ -550,8 +554,8 @@ func taxiiFeed(ctx context.Context, c *http.Client, f store.Feed, secret string)
 		q.Set("added_after", f.LastOK.Add(-24*time.Hour).UTC().Format("2006-01-02T15:04:05.000Z"))
 	}
 	var out []found
-	for {
-		if len(out) > maxFound {
+	for page := 0; ; page++ {
+		if len(out) > maxFound || page >= maxPages {
 			return out, "", tooMany(len(out))
 		}
 		r, err := request("GET", base+"?"+q.Encode(), nil)

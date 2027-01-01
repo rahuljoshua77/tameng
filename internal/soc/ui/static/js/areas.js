@@ -96,8 +96,9 @@ function enroll(ctx) {
   ask("Add a machine", { about: "This makes a token with which agents can join. It is shown only once.", go: "Make a token", fields: [{ name: "name", label: "What it is for", required: true, placeholder: "web servers" }, { name: "uses", label: "How many machines", type: "number", min: 1, max: 10000, value: 1 }, { name: "hours", label: "Valid for", options: { 1: "1 hour", 24: "1 day", 168: "7 days", 720: "30 days" }, value: "24" }] }, async (v) => {
     const [t, c] = await Promise.all([api("/enrollments", "POST", { name: v.name, uses: v.uses, hours: Number(v.hours) }), api("/system/config")]);
     const url = c.file.public_url || location.origin;
+    const to = `-server ${url}${c.fingerprint ? " -fingerprint " + c.fingerprint : ""}`; // "run" needs it as well as "join"
     once("Add a machine", "Copy the tameng program to the machine, then run these commands there as root.",
-      `tameng agent join -server ${url}${c.fingerprint ? " -fingerprint " + c.fingerprint : ""} ${t.token}`, "tameng agent run",
+      `tameng agent join ${to} ${t.token}`, `tameng agent run ${to}`,
       h("p", { class: "soft" }, "The agent only watches until its own configuration allows measures. The folder deploy/systemd has a unit that starts it with the machine."));
     ctx.refresh();
   });

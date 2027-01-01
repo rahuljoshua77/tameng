@@ -11,7 +11,7 @@ import (
 // with what is in protoPayload; the request is kept as fields so that rules can
 // look at a source range or a policy.
 func gcpAudit(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("protoPayload.methodName") || !o.has("protoPayload.serviceName") {
 		return nil, false, nil
 	}

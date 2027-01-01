@@ -204,17 +204,24 @@ func structure(q *Request) []core.Signal {
 			keys[prefix] |= 16
 		}
 	}
+	// The order of a map is random: the same request gets the same verdict.
+	command, conf := "", 0.0
 	for prefix, k := range keys {
 		if k&24 == 24 {
 			return []core.Signal{sig("upload.in-json", "upload", core.FamProtocol, .85, "body:"+prefix, "a program as an uploaded file")}
 		}
 		if k&3 == 3 {
-			conf := .6
+			c := .6
 			if k&4 != 0 {
-				conf = .7
+				c = .7
 			}
-			return []core.Signal{sig("exec.object", "cmdi", core.FamProtocol, conf, "body:"+prefix, "a command with arguments")}
+			if c > conf || c == conf && prefix < command {
+				command, conf = prefix, c
+			}
 		}
 	}
-	return nil
+	if conf == 0 {
+		return nil
+	}
+	return []core.Signal{sig("exec.object", "cmdi", core.FamProtocol, conf, "body:"+command, "a command with arguments")}
 }

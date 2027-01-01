@@ -199,7 +199,13 @@ func (a *Agent) watchKernel(ctx context.Context) error {
 			return err
 		case e := <-events:
 			seen++
-			if err := a.report(x.observe(e, time.Now())...); err != nil {
+			found := x.observe(e, time.Now())
+			// What waits already goes out with it, in one write to the disk.
+			for n := len(events); n > 0 && len(found) < 500; n-- {
+				seen++
+				found = append(found, x.observe(<-events, time.Now())...)
+			}
+			if err := a.report(found...); err != nil {
 				return err
 			}
 		case <-look.C:

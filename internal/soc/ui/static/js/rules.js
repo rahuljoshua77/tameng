@@ -120,7 +120,8 @@ export function except(ctx, rule, entities) {
   ctx.ask("Make an exception", { about: "The rule stays quiet when all of these fields have these values. Choose as many as possible, so that an attack is still seen.", go: "Make the exception", fields: [
     ...(e.length ? e.map(([k, v]) => ({ name: "m:" + k, label: `${entityName(k)}: ${v}`, type: "checkbox", value: true })) : [{ name: "field", label: "Field", required: true, placeholder: "source.ip", value: "source.ip" }, { name: "value", label: "Value", required: true, placeholder: "203.0.113.5" }]),
     { name: "reason", label: "Why is this harmless?", required: true },
-    { name: "days", label: "Valid for", options: { 30: "30 days", 7: "7 days", 90: "90 days", 365: "1 year", 0: "Ever" } }] },
+    // The value is needed: keys that are numbers come in rising order, "Ever" first.
+    { name: "days", label: "Valid for", options: { 30: "30 days", 7: "7 days", 90: "90 days", 365: "1 year", 0: "Ever" }, value: "30" }] },
   (v) => {
     const match = e.length ? Object.fromEntries(e.filter(([k]) => v["m:" + k])) : { [v.field]: v.value };
     if (!Object.keys(match).length) throw new Error("Choose at least one field.");

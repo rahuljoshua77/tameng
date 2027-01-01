@@ -396,3 +396,20 @@ func TestLongTime(t *testing.T) {
 	}
 	t.Logf("8 at once: %d MB in %s", sum>>20, time.Since(at).Round(time.Millisecond))
 }
+
+// TestReputationOfADomain asks about a domain, for which no blocks and no events
+// are counted. The page takes the length of every list, so none may be null.
+func TestReputationOfADomain(t *testing.T) {
+	t.Parallel()
+	x := start(t, nil)
+	admin := &caller{x: x, role: "admin"}
+	code, out := admin.call("GET", "/reputation?value=example.com", "")
+	if code != 200 {
+		t.Fatal(code, short(out))
+	}
+	for _, k := range []string{"matches", "incidents", "decisions", "hosts", "users", "actions", "services"} {
+		if !strings.Contains(out, `"`+k+`":[`) {
+			t.Errorf("%s is not a list: %s", k, out)
+		}
+	}
+}

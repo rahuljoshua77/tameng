@@ -88,6 +88,14 @@ func find(dir string) (*running, error) {
 		if ip, err := netip.ParseAddr(host); err == nil && ip.IsUnspecified() {
 			host = "127.0.0.1"
 		}
+		// A running Tameng has written these files, unless its keys come from the
+		// environment. Making new ones here would leave files of the wrong user
+		// and then fail with a message that does not say why.
+		for _, k := range [][2]string{{"TAMENG_ADMIN_TOKEN", "admin.token"}, {"TAMENG_SECRET", "secret.key"}} {
+			if _, err := os.Stat(filepath.Join(d, k[1])); os.Getenv(k[0]) == "" && errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Errorf("the Tameng of %s takes %s from its environment; set it here too", d, k[0])
+			}
+		}
 		token, err := config.Secret("TAMENG_ADMIN_TOKEN", d, "admin.token", 24)
 		if err != nil {
 			return nil, err
@@ -373,6 +381,13 @@ func installWatch(cfg config.Config) error {
 	if os.Geteuid() != 0 {
 		return errors.New("installing a service needs root: run it with sudo")
 	}
+	for _, e := range cfg.Blocklists {
+		for _, hidden := range []string{"/home/", "/root/", "/tmp/"} {
+			if strings.HasPrefix(e.File, hidden) {
+				return fmt.Errorf("the service cannot write below %s; name a list elsewhere, such as %s/blocked.txt", hidden, watchData)
+			}
+		}
+	}
 	exe, err := program()
 	if err != nil {
 		return err
@@ -388,8 +403,12 @@ func installWatch(cfg config.Config) error {
 			friends = append(friends, config.Allow{CIDR: ip.String(), Reason: "from here Tameng was installed on " + time.Now().Format(time.DateOnly)})
 			fmt.Printf("Allows     %s, from where you are logged in. Change allow_networks if others use it too\n", ip)
 		}
-		raw, err := json.MarshalIndent(map[string]any{"listen": config.Off, "mode": "enforce", "firewall": true, "data_dir": watchData,
-			"logs": map[string]any{"files": cfg.Logs.Files, "syslog": cfg.Logs.Syslog}, "allow_networks": friends}, "", "  ")
+		settings := map[string]any{"listen": config.Off, "mode": "enforce", "firewall": true, "data_dir": watchData,
+			"logs": map[string]any{"files": cfg.Logs.Files, "syslog": cfg.Logs.Syslog}, "allow_networks": friends}
+		if len(cfg.Blocklists) > 0 {
+			settings["blocklists"] = cfg.Blocklists
+		}
+		raw, err := json.MarshalIndent(settings, "", "  ")
 		if err != nil {
 			return err
 		}
@@ -398,10 +417,15 @@ func installWatch(cfg config.Config) error {
 		}
 		fmt.Printf("Wrote      %s\n", watchConfig)
 	}
-	if _, err := config.Load(watchConfig); err != nil {
+	installed, err := config.Load(watchConfig)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(watchUnit, fmt.Appendf(nil, unitText, exe), 0o644); err != nil {
+	unit := fmt.Sprintf(unitText, exe)
+	for _, e := range installed.Blocklists { // the service may write only where it is told
+		unit = strings.Replace(unit, "ReadWritePaths=", fmt.Sprintf("ReadWritePaths=%q ", "-"+filepath.Dir(e.File)), 1)
+	}
+	if err := os.WriteFile(watchUnit, []byte(unit), 0o644); err != nil {
 		return err
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", watchName}, {"restart", watchName}} {

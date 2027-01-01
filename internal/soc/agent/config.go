@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -100,6 +101,9 @@ func ReadConfig(path string) (Config, error) {
 		d.DisallowUnknownFields()
 		if err := d.Decode(&c); err != nil {
 			return c, fmt.Errorf("%s: %w", path, err)
+		}
+		if _, err := d.Token(); err != io.EOF {
+			return c, fmt.Errorf("%s: something follows after the closing brace, and would have been ignored", path)
 		}
 	}
 	for name, to := range map[string]*string{"SERVER": &c.Server, "FINGERPRINT": &c.Fingerprint, "NAME": &c.Name, "DATA_DIR": &c.DataDir} {

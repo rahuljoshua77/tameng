@@ -304,12 +304,13 @@ func TestPoliciesAreChecked(t *testing.T) {
 		"for ever":                    {"propose", func(s *Spec) { s.Minutes = 0 }},
 		"no limit":                    {"propose", func(s *Spec) { s.MaxPerHour = 0 }},
 		"unknown":                     {"propose", func(s *Spec) { s.Action = "format_disk" }},
+		"a network no alert names":    {"propose", func(s *Spec) { s.Action = "block_network" }},
 		"mode":                        {"always", func(*Spec) {}},
 	} {
 		s := good
 		c.change(&s)
 		b, _ := json.Marshal(s)
-		if _, err := CheckPolicy(store.Policy{Name: "x", Mode: c.mode, Spec: b}); err == nil {
+		if _, err := CheckPolicy(store.Policy{Name: "x", Mode: c.mode, Spec: b, Enabled: true}); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}

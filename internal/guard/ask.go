@@ -50,6 +50,7 @@ func (g *Guard) Ask() http.Handler {
 		in := &http.Request{Method: strings.ToUpper(cmp.Or(method, http.MethodGet)),
 			URL: target, RequestURI: uri, Host: host, Header: h.Clone(), Body: http.NoBody, RemoteAddr: r.RemoteAddr, Proto: r.Proto}
 		ip := visitorOf(r, s.trusted)
+		st.exempt = inAny(ip, s.allow)
 		// Without a body there is nothing to wait for. One that the web server has cut
 		// off is inspected as far as it goes.
 		body, truncated, err := peek(r, s.inspectN)
@@ -77,7 +78,7 @@ func (g *Guard) Ask() http.Handler {
 		if g.stopped(w, in, st) {
 			return
 		}
-		j := g.judge(in, st, body, truncated, inAny(ip, s.allow))
+		j := g.judge(in, st, body, truncated, st.exempt)
 		refuse := false
 		// nginx throws the page away that comes with a refusal, so nobody could
 		// solve a puzzle there. Traefik and Caddy pass it on.

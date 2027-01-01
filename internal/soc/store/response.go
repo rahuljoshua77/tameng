@@ -264,6 +264,21 @@ func (s *Store) DueActions(ctx context.Context, status string, now time.Time) ([
 	return rows(ctx, s.r, scanAction, `SELECT `+actionColumns+` FROM actions WHERE status = ? AND next_try <= ? ORDER BY id LIMIT 200`, status, ms(now))
 }
 
+// DueQueued returns the queued webhooks whose time has come, or else everything
+// else that is queued. They are read apart, so that many webhooks which wait for
+// a slow server cannot push a block out of the first 200.
+func (s *Store) DueQueued(ctx context.Context, webhooks bool, now time.Time) ([]Action, error) {
+	return rows(ctx, s.r, scanAction, `SELECT `+actionColumns+` FROM actions WHERE status = 'queued' AND (kind = 'webhook') = ? AND next_try <= ? ORDER BY id LIMIT 200`, webhooks, ms(now))
+}
+
+// DoneActions returns the next actions that were carried out and not ended,
+// after the given ID, until there are none. Unlike pages, which stop at an
+// offset, this reaches every one of them.
+func (s *Store) DoneActions(ctx context.Context, after int64) ([]Action, error) {
+	// The + keeps SQLite on the order of the IDs instead of sorting every round.
+	return rows(ctx, s.r, scanAction, `SELECT `+actionColumns+` FROM actions WHERE +status = 'done' AND id > ? ORDER BY id LIMIT 500`, after)
+}
+
 // EndedActions returns finished actions whose effect has to end now.
 func (s *Store) EndedActions(ctx context.Context, now time.Time) ([]Action, error) {
 	return rows(ctx, s.r, scanAction, `SELECT `+actionColumns+` FROM actions WHERE status = 'done' AND until IS NOT NULL AND until <= ? ORDER BY id LIMIT 200`, ms(now))

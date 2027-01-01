@@ -135,18 +135,29 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return c, err
 	}
-	for _, e := range overrides(&c) {
+	c.environment()
+	return c, c.Validate()
+}
+
+// environment lays the variables over what the file says.
+func (c *Config) environment() {
+	for _, e := range overrides(c) {
 		if v := strings.TrimSpace(os.Getenv(e.env)); v != "" {
 			e.set(v)
 		}
 	}
+	c.Secrets()
+}
+
+// Secrets fills in what no file holds: the keys from the environment, and the
+// file in which the state is kept. Whoever starts without Load needs it too.
+func (c *Config) Secrets() {
 	c.AI.APIKey = os.Getenv("OPENROUTER_API_KEY")
 	c.Notify.URL, c.Notify.Secret = os.Getenv("TAMENG_WEBHOOK_URL"), os.Getenv("TAMENG_WEBHOOK_SECRET")
 	c.Peers.Key = os.Getenv("TAMENG_PEER_KEY")
 	c.Platform.Key = os.Getenv("TAMENG_PLATFORM_KEY")
 	c.CrowdSec.Key = os.Getenv("TAMENG_CROWDSEC_BOUNCER_KEY")
 	c.Brain.StatePath = filepath.Join(c.DataDir, "state.json")
-	return c, c.Validate()
 }
 
 // readFile reads path over the defaults. Unknown keys are errors: a misspelled
@@ -277,7 +288,11 @@ func Update(path string, patch []byte) (Config, error) {
 	if app.Exceptions == nil {
 		c.App.Exceptions = exceptions
 	}
-	if err := c.Validate(); err != nil {
+	// What is checked is what would run: without the keys of the environment a
+	// file with peers, a platform or CrowdSec would be refused as incomplete.
+	running := c
+	running.environment()
+	if err := running.Validate(); err != nil {
 		return none, err
 	}
 	raw, err := json.MarshalIndent(c, "", "  ")

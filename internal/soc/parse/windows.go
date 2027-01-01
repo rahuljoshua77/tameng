@@ -70,7 +70,7 @@ func windows(in *Input) (*event.Event, bool, error) {
 			data[d.Name] = strings.TrimSpace(d.Value)
 		}
 	case in.Data[0] == '{':
-		o, ok := parseObject(in.Data)
+		o, ok := in.object()
 		if !ok {
 			return nil, false, nil
 		}

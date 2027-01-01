@@ -355,7 +355,9 @@ func matchAll(f *Field, left *work) []core.Signal {
 	}
 	// Normalize keeps both ends of a long value. The rest follows in pieces that
 	// overlap, so that nothing is cut in two.
-	for at := maxFieldBytes / 2; left.left >= 0 && at < len(f.Raw)-maxFieldBytes/2; at += maxFieldBytes - overlap {
+	// The last piece overlaps the end that Normalize keeps as well, or a value of
+	// just the right length would have a payload cut in two there.
+	for at := maxFieldBytes / 2; len(f.Raw) > maxFieldBytes && left.left >= 0 && at < len(f.Raw)-maxFieldBytes/2+overlap; at += maxFieldBytes - overlap {
 		n := Normalize(f.Raw[at-overlap : min(len(f.Raw), at-overlap+maxFieldBytes)])
 		read(&n, "", true)
 	}
@@ -441,7 +443,9 @@ func pieces(s string, inside bool) []piece {
 // find returns the first match that also passes the extra conditions, or "".
 func (r *rule) find(re *regexp.Regexp, s string) string {
 	if r.check != nil {
-		for _, m := range re.FindAllStringSubmatch(s, 8) {
+		// Every match, or a few harmless comparisons in front would hide the one
+		// that counts. The pieces are short.
+		for _, m := range re.FindAllStringSubmatch(s, -1) {
 			if r.check(m) {
 				return m[0]
 			}

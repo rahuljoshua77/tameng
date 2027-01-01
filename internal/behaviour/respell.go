@@ -158,13 +158,20 @@ func (x *texts) link(t *text, keys []uint32) {
 // reAssistant matches pages that hand a text to a language model.
 var reAssistant = regexp.MustCompile(`/(?:[\w-]*(?:chat|assistant|copilot|bot|llm|gpt|prompt|completion)[\w-]*|ask(?:-?ai)?|ai|generate|messages|respons(?:es))(?:/|$)`)
 
-// respellSignal looks for texts that were sent before in another spelling.
-func (t *Tracker) respellSignal(v *Visit, route, who string, addr *actor, now time.Time, add func(core.Signal)) {
+// utterance is one text of a request, read into its numbers.
+type utterance struct {
+	f     *inspect.Field
+	words []word
+	keys  []uint32
+}
+
+// utterances reads the newest texts that a request brings. It needs no lock, and
+// for long texts it is the dearest part of the search.
+func utterances(v *Visit) (out []utterance) {
 	if v.Req.Method != "POST" && v.Req.Method != "PUT" && v.Req.Method != "PATCH" {
-		return
+		return nil
 	}
-	looked := 0
-	for i := len(v.Req.Fields) - 1; i >= 0 && looked < 3; i-- { // a chat sends what was said before along, the new part last
+	for i := len(v.Req.Fields) - 1; i >= 0 && len(out) < 3; i-- { // a chat sends what was said before along, the new part last
 		f := &v.Req.Fields[i]
 		if f.In != "body" || f.Noise || len(f.Norm.Text) < 24 || len(f.Norm.Text) > 8000 || f.Kind != "" && f.Kind != "string" {
 			continue
@@ -173,15 +180,22 @@ func (t *Tracker) respellSignal(v *Visit, route, who string, addr *actor, now ti
 		if len(words) < 4 {
 			continue
 		}
-		looked++
-		if t.respell(v, f, words, route, who, addr, now, add) {
+		out = append(out, utterance{f, words, keysOf(words)})
+	}
+	return out
+}
+
+// respellSignal looks for texts that were sent before in another spelling.
+func (t *Tracker) respellSignal(v *Visit, said []utterance, route, who string, addr *actor, now time.Time, add func(core.Signal)) {
+	for _, u := range said {
+		if t.respell(v, u, route, who, addr, now, add) {
 			return
 		}
 	}
 }
 
-func (t *Tracker) respell(v *Visit, f *inspect.Field, words []word, route, who string, addr *actor, now time.Time, add func(core.Signal)) bool {
-	keys := keysOf(words)
+func (t *Tracker) respell(v *Visit, u utterance, route, who string, addr *actor, now time.Time, add func(core.Signal)) bool {
+	f, words, keys := u.f, u.words, u.keys
 	var known *text
 	other := false
 	for _, k := range keys {

@@ -105,6 +105,10 @@ func (c *call) exportVulnerabilities() (any, error) {
 	if err := w.Error(); err != nil {
 		return nil, err
 	}
+	// The list says where every machine is open: who took a copy is kept.
+	if err := c.audit("vulnerability.exported", "csv", c.r.URL.RawQuery); err != nil {
+		return nil, err
+	}
 	return raw{"text/csv; charset=utf-8", "vulnerabilities.csv", b.Bytes()}, nil
 }
 

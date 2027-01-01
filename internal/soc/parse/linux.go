@@ -329,6 +329,9 @@ var reAudit = re(`^(?:node=(\S+) )?type=([A-Z0-9_]+) msg=audit\((\d+\.\d+):(\d+)
 // records with one serial number; EXECVE has the arguments and SYSCALL the
 // user, so the serial is kept for the correlation.
 func auditd(in *Input) (*event.Event, bool, error) {
+	if !strings.Contains(in.Data, "msg=audit(") { // no need to take every other line apart
+		return nil, false, nil
+	}
 	line := in.Data
 	host := ""
 	if l, ok := readSyslog(in); ok && (l.program == "audispd" || l.program == "audisp-syslog" || l.program == "auditd" || l.program == "audit") {
@@ -411,8 +414,17 @@ func auditPairs(s string) map[string]string {
 	for len(s) > 0 {
 		s = strings.TrimLeft(s, " \x1d")
 		k, rest, ok := strings.Cut(s, "=")
-		if !ok || strings.ContainsAny(k, " \"'") {
-			_, s, _ = strings.Cut(s, " ")
+		if !ok {
+			break
+		}
+		if strings.ContainsAny(k, " \"'") {
+			// Only the word before the = can be the name. Going there word by
+			// word would take time that grows with the square of their number.
+			if i := strings.LastIndexByte(k, ' '); i >= 0 {
+				s = s[i+1:]
+			} else {
+				_, s, _ = strings.Cut(s, " ")
+			}
 			continue
 		}
 		v := ""

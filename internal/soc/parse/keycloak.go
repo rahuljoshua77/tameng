@@ -57,7 +57,7 @@ func keycloakPlain(in *Input) *event.Event {
 	if m := reKCLevel.FindStringSubmatch(in.Data); m != nil {
 		level = m[1]
 	}
-	if o, ok := parseObject(in.Data); ok { // Keycloak with JSON logs
+	if o, ok := in.object(); ok { // Keycloak with JSON logs
 		e.Message, at, level = o.str("message"), o.str("timestamp"), o.str("level")
 		if e.Message == "" {
 			e.Message = in.Data
@@ -69,7 +69,7 @@ func keycloakPlain(in *Input) *event.Event {
 }
 
 func keycloakRead(in *Input) (*event.Event, bool, error) {
-	if o, ok := parseObject(in.Data); ok {
+	if o, ok := in.object(); ok {
 		if strings.HasPrefix(o.str("loggerName"), "org.keycloak.events") && o.str("message") != "" { // Keycloak with JSON logs
 			x, ok := in.within(o.str("message"))
 			if !ok {
@@ -88,6 +88,10 @@ func keycloakRead(in *Input) (*event.Event, bool, error) {
 }
 
 func keycloakLine(in *Input, at time.Time) (*event.Event, bool) {
+	// Every line of every log comes here, and the pattern is slow to say no.
+	if !strings.Contains(in.Data, ", realmId=") {
+		return nil, false
+	}
 	m := reKCAnchor.FindStringSubmatchIndex(in.Data)
 	if m == nil {
 		return nil, false

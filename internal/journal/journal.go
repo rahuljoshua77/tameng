@@ -4,6 +4,7 @@ package journal
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -220,10 +221,10 @@ func Scan(path string, p *core.Privacy, hint string, emit func(e Entry, evidence
 		}
 		return plain
 	}
-	broken := 0
+	broken, want := 0, []byte(hint)
 	for sc.Scan() {
 		line := sc.Bytes()
-		if len(line) == 0 || hint != "" && !strings.Contains(string(line), hint) {
+		if len(line) == 0 || !bytes.Contains(line, want) {
 			continue
 		}
 		var e Entry

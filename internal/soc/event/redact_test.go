@@ -41,3 +41,12 @@ func BenchmarkMask(b *testing.B) {
 		Mask(s)
 	}
 }
+
+// A name that calls the whole value a secret counts before the patterns do.
+func TestNameBeforePattern(t *testing.T) {
+	e := Event{Fields: map[string]string{"http.request.headers.cookie": "session_id=invented; other=invented"}}
+	e.Redact()
+	if v := e.Fields["http.request.headers.cookie"]; v != hidden {
+		t.Errorf("%s", v)
+	}
+}

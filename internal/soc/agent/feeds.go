@@ -19,6 +19,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/soc/event"
+	"github.com/rahuljoshua77/tameng/internal/soc/tail"
 )
 
 // Sources that are not files: the journal of systemd, the event log of Windows
@@ -70,7 +73,8 @@ func journalLine(b []byte) (line, cursor string, at time.Time, err error) {
 
 func (a *Agent) watchJournal(ctx context.Context) error {
 	state := filepath.Join(a.conf.DataDir, "journal")
-	args := []string{"--follow", "--output=json", "--priority=info", "--no-pager"}
+	// Without --all a field over 4 kB arrives empty: long commands and messages.
+	args := []string{"--follow", "--output=json", "--all", "--priority=info", "--no-pager"}
 	if b, err := os.ReadFile(state); err == nil && len(b) > 0 {
 		args = append(args, "--after-cursor="+strings.TrimSpace(string(b)))
 	} else {
@@ -100,10 +104,10 @@ func (a *Agent) watchJournal(ctx context.Context) error {
 	var batch []observation
 	for err == nil {
 		var b []byte
-		if b, err = in.ReadBytes('\n'); len(b) > 1 && len(b) < 1<<20 {
+		if b, err = entry(in); len(b) > 1 {
 			line, c, at, e := journalLine(b)
 			if e == nil && line != "" && !strings.Contains(line, "["+own+"]: ") {
-				batch = append(batch, observation{key: "journal " + c, at: at, format: "syslog", file: "journal", data: line})
+				batch = append(batch, observation{key: "journal " + c, at: at, format: "syslog", file: "journal", data: event.Clip(line, tail.MaxLine)})
 			}
 			if c != "" {
 				cursor = c
@@ -128,6 +132,23 @@ func (a *Agent) watchJournal(ctx context.Context) error {
 		return fmt.Errorf("journalctl has ended: %v %s", waited, bytes.TrimSpace(problem.Bytes()))
 	}
 	return err
+}
+
+// entry reads one line. One that is longer than the agent can use, such as one
+// with a core dump in it, is read to its end but not kept.
+func entry(in *bufio.Reader) (line []byte, err error) {
+	for long := false; ; {
+		part, err := in.ReadSlice('\n')
+		if long = long || len(line)+len(part) >= 1<<20; !long {
+			line = append(line, part...)
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			if long {
+				line = nil
+			}
+			return line, err
+		}
+	}
 }
 
 type limited struct {
@@ -195,10 +216,13 @@ func (a *Agent) watchChannel(ctx context.Context, channel string) error {
 			return err
 		}
 		top := recordID(newest[0])
-		if last == 0 || top < last { // the first time, or the log was emptied
-			if last = top - 1; top == 0 {
-				return nil
-			}
+		switch {
+		case top == 0:
+			return nil
+		case last == 0: // the first time
+			last = top - 1
+		case top < last: // the log was emptied, and everything in it is new
+			last = 0
 		}
 		for last < top {
 			l, err := ask("/c:500", fmt.Sprintf("/q:*[System[(EventRecordID>%d)]]", last))
@@ -208,7 +232,8 @@ func (a *Agent) watchChannel(ctx context.Context, channel string) error {
 			var batch []observation
 			for _, x := range l {
 				id := recordID(x)
-				batch = append(batch, observation{key: fmt.Sprintf("windows %s %d %d", channel, id, len(x)), format: "windows", file: channel, data: x})
+				// An emptied log counts from the beginning again.
+				batch = append(batch, observation{key: fmt.Sprintf("windows %s %d %s", channel, id, digest(x)), format: "windows", file: channel, data: x})
 				last = max(last, id)
 			}
 			if err := a.insist(ctx, batch); err != nil {

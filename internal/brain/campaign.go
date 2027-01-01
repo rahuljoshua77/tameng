@@ -125,7 +125,15 @@ func (b *Brain) join(in *Incident, r Report, now time.Time) *Campaign {
 	c.Addresses = appendNew(c.Addresses, maxMembers, address)
 	c.Programs = appendNew(c.Programs, 16, r.Program)
 	c.Incidents = appendNew(c.Incidents, maxMembers, in.ID)
-	b.index(c)
+	// Only what this request brought: index would walk every member each time.
+	for _, k := range []struct {
+		key string
+		in  []string
+	}{{r.Who.Client, c.Clients}, {account, c.Accounts}, {address, c.Addresses}} {
+		if k.key != "" && slices.Contains(k.in, k.key) {
+			b.member[k.key] = c
+		}
+	}
 	in.Campaign = c.ID
 	return c
 }
@@ -339,7 +347,7 @@ func (b *Brain) Campaigns(limit int) []Campaign {
 	defer b.mu.Unlock()
 	out := []Campaign{}
 	for _, c := range b.campaigns {
-		if len(c.Clients) > 1 || len(c.Stages) > 1 {
+		if c.listed() {
 			out = append(out, c.clone())
 		}
 	}
@@ -355,6 +363,9 @@ func (b *Brain) Campaigns(limit int) []Campaign {
 	})
 	return out[:min(limit, len(out))]
 }
+
+// listed tells whether a campaign says more than its one incident does.
+func (c *Campaign) listed() bool { return len(c.Clients) > 1 || len(c.Stages) > 1 }
 
 func (c *Campaign) clone() Campaign {
 	x := *c

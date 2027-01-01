@@ -31,6 +31,21 @@ type Input struct {
 	Live     bool // it was sent at the moment it was written, as syslog does
 
 	depth int // how many wrappers were taken off, such as a container log
+
+	parsed bool // Data was looked at as JSON
+	json   object
+}
+
+// object returns Data as a JSON object. Without a named format a dozen decoders
+// ask, and the record is read once for all of them.
+func (in *Input) object() (object, bool) {
+	if !in.parsed {
+		in.parsed = true
+		if o, ok := parseObject(in.Data); ok {
+			in.json = o
+		}
+	}
+	return in.json, in.json != nil
 }
 
 // within prepares the reading of a record that was found inside another one. It
@@ -39,6 +54,7 @@ type Input struct {
 func (in *Input) within(data string) (Input, bool) {
 	x := *in
 	x.Data, x.depth = strings.TrimSpace(data), in.depth+1
+	x.parsed, x.json = false, nil
 	return x, x.Data != "" && x.depth <= 3
 }
 
@@ -318,7 +334,12 @@ func flatten(e *event.Event, prefix string, v any, limit int) {
 		if prefix != "" {
 			full = prefix + "." + k
 		}
-		flatten(e, full, m[k], limit)
+		// A name that is not allowed would make Finish refuse the whole event,
+		// and whoever chooses the names could hide it that way. It also ends the
+		// descent into a deeply nested value.
+		if full != "" && len(full) <= event.MaxName {
+			flatten(e, full, m[k], limit)
+		}
 	}
 }
 

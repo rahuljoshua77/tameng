@@ -188,7 +188,7 @@ func (e *Event) Finish(received time.Time) error {
 	if len(e.Fields) > MaxFields {
 		return fmt.Errorf("the event has %d fields, more than %d", len(e.Fields), MaxFields)
 	}
-	total := len(e.Message)
+	total := min(len(e.Message), MaxValue) // what is left of it below
 	for k, v := range e.Fields {
 		if k == "" || len(k) > MaxName || !utf8.ValidString(k) {
 			return fmt.Errorf("the event has a field with an impossible name of %d bytes", len(k))

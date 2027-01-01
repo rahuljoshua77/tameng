@@ -19,7 +19,7 @@ The dashboard uses this cookie. A request with a cookie that is not a `GET`, and
 ## Conventions
 
 - Bodies are JSON, times are RFC 3339 in UTC. Unknown fields are refused. A body may have 1 MiB, a parameter 2,000 characters; deliveries of events have limits of their own.
-- Lists take `limit` (at most 500, 50 without it) and `offset` (at most 100,000) and answer `{"items": [...], "total": n}`. Events take `cursor` instead, from `next` of the page before.
+- Lists take `limit` (at most 500, 50 without it) and `offset` (at most 100,000; beyond that the list is empty) and answer `{"items": [...], "total": n}`. Events take `cursor` instead, from `next` of the page before.
 - Times are `from` and `to`, or `range` such as `24h` or `7d` that ends now, up to 400 days; no time may be longer than ten years. Without any of them most lists look at the last 24 hours and alerts at the last 30 days.
 - An error is `{"error": {"code": "...", "message": "..."}}` with a fitting status. The message is written for people.
 - 400 means that the body is not valid JSON, 401 signed out or a key that is not valid, 403 the wrong role, a missing `X-Tameng` or a password that has to be changed first, 404 that it does not exist, 409 that somebody else was faster, 413 that something is too large, 421 an unknown host name, 422 that the content does not make sense, 429 slow down or that the queue is full, 502 that a channel or a feed could not be reached, 503 that the server is busy or a search took too long.

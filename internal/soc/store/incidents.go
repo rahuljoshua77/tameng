@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -100,7 +101,7 @@ func (s *Store) Alerts(ctx context.Context, f AlertFilter, p Page) ([]Alert, int
 		w.add("a.src = ? AND a.src <> ''", f.Src)
 	}
 	if f.User != "" {
-		w.add("a.usr = ?", strings.ToLower(f.User))
+		w.add("a.usr = ? AND a.usr <> ''", strings.ToLower(f.User)) // the second lets SQLite use the partial index
 	}
 	if f.Host != "" {
 		w.add("a.host = ? AND a.host <> ''", f.Host)
@@ -498,7 +499,13 @@ func (c *Case) Criticality(hosts []string) (int, error) {
 	best := 0
 	for _, h := range hosts {
 		var n sql.NullInt64
-		if err := c.tx.QueryRowContext(c.ctx, `SELECT max(criticality) FROM assets WHERE name = ?1 OR EXISTS (SELECT 1 FROM json_each(addresses) WHERE value = ?1)`, h).Scan(&n); err != nil {
+		q := `SELECT max(criticality) FROM assets WHERE name = ?1`
+		// Looking into the addresses reads every asset, and only an address can
+		// be among them.
+		if _, err := netip.ParseAddr(h); err == nil {
+			q += ` OR EXISTS (SELECT 1 FROM json_each(addresses) WHERE value = ?1)`
+		}
+		if err := c.tx.QueryRowContext(c.ctx, q, h).Scan(&n); err != nil {
 			return 0, err
 		}
 		best = max(best, int(n.Int64))

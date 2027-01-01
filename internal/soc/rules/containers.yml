@@ -35,11 +35,12 @@ detection:
     kubernetes.verb: [create, update, patch]
     event.outcome: success
   privileged: {kubernetes.pod.privileged: 'true'}
+  network: {kubernetes.pod.hostNetwork: 'true'}
   pid: {kubernetes.pod.hostPID: 'true'}
   ipc: {kubernetes.pod.hostIPC: 'true'}
   path: {kubernetes.pod.host_path: ['/', /etc, /root, /var/run/docker.sock, /run/containerd/containerd.sock, /var/lib/kubelet, /proc]}
   system: {kubernetes.namespace: [kube-system, falco, calico-system, longhorn-system]}
-  condition: created and (privileged or pid or ipc or path) and not system
+  condition: created and (privileged or network or pid or ipc or path) and not system
 tameng:
   confidence: 0.75
   entity: [user.name, kubernetes.namespace, kubernetes.name]

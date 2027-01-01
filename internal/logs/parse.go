@@ -82,7 +82,16 @@ func parseAccess(line string) (e Event, ok bool) {
 	if len(head) < 3 {
 		return e, false
 	}
-	at := len(head) - 3 // address, identity, user
+	// Address, identity, user. The name of the user is what the visitor typed into
+	// a login and may hold blanks and anything else, so the address is the first
+	// one with the identity "-" behind it, not always the third word from the end.
+	at := len(head) - 3
+	for i := range at {
+		if _, known := address(head[i]); known && head[i+1] == "-" {
+			at = i
+			break
+		}
+	}
 	if e.IP, ok = address(head[at]); !ok {
 		return e, false
 	}

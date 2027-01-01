@@ -142,6 +142,8 @@ func (n *Notifier) Run(ctx context.Context) {
 	}
 }
 
+var slackEscape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 // Send delivers one event, with two more attempts when the receiver has a
 // temporary problem.
 func (n *Notifier) Send(ctx context.Context, e Event) error {
@@ -157,6 +159,9 @@ func (n *Notifier) Send(ctx context.Context, e Event) error {
 		if len(e.Why) > 0 {
 			text += "\n• " + strings.Join(e.Why, "\n• ")
 		}
+		// A text may name a route, which a visitor chose. Slack would read <!channel>
+		// or <http://...|a link> in it.
+		text = slackEscape.Replace(text)
 		if e.URL != "" {
 			text += "\n" + e.URL
 		}

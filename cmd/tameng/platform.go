@@ -46,7 +46,9 @@ const agentUsage = `tameng agent: watches this machine and reports to the server
   tameng agent join -server URL [-fingerprint F] [-config FILE] TOKEN
                                              join a server with a token from the
                                              dashboard (Endpoints, Add a machine)
-  tameng agent run [-config FILE]            run it
+  tameng agent run [-config FILE] [-server URL] [-fingerprint F]
+                                             run it; the server is named here or
+                                             in the file, as it was for join
   tameng agent check [-config FILE]          validate the configuration
   tameng agent audit [-vulnerabilities URL]  look once at how this machine is set up,
                                              without a server; with https://api.osv.dev

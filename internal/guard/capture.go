@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/textproto"
+	"slices"
 	"sort"
 	"strings"
 
@@ -36,8 +37,10 @@ func secretHeader(name string) bool {
 		return true
 	}
 	n := strings.ToLower(name)
-	return strings.Contains(n, "token") || strings.Contains(n, "secret") || strings.Contains(n, "password") || strings.Contains(n, "api-key")
+	return slices.ContainsFunc(secretWords, func(w string) bool { return strings.Contains(n, w) })
 }
+
+var secretWords = []string{"token", "secret", "password", "api-key", "apikey", "api_key", "session", "authorization", "credential", "signature"}
 
 // captured describes a suspicious request for somebody who follows it up: the
 // address that Tameng acted on, the one that really connected (a forged

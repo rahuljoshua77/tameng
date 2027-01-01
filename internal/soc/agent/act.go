@@ -38,6 +38,7 @@ type actor struct {
 	seq      int64
 	Isolated bool
 	applied  string
+	at       time.Time // when applied was written
 }
 
 func newActor(a *Agent) *actor {
@@ -144,7 +145,8 @@ func (x *actor) kill(target string) (string, error) {
 	if fs.fill(&p); p.exe == "" {
 		p.exe = p.name
 	}
-	if strconv.FormatUint(p.start, 10) != f[1] || p.exe != f[2] || p.kernelThread {
+	// The server knows the program as it was reported, with secrets masked.
+	if strconv.FormatUint(p.start, 10) != f[1] || p.exe != f[2] && told(p.exe) != f[2] || p.kernelThread {
 		return "", errors.New("the number belongs to another process by now")
 	}
 	if err := h.Kill(); err != nil {
@@ -170,7 +172,15 @@ func (x *actor) lock(ctx context.Context, name string, undo bool) (string, error
 		return "", errors.New("the agent runs as this user")
 	}
 	if undo {
-		return "the user can log in again", x.run(ctx, "", x.a.tool("usermod"), "--unlock", "--expiredate", "", "--", name)
+		// The expiry first, and on its own: usermod refuses to "unlock" an account
+		// that never had a password, and then would not change anything at all.
+		if err := x.run(ctx, "", x.a.tool("usermod"), "--expiredate", "", "--", name); err != nil {
+			return "", err
+		}
+		if err := x.run(ctx, "", x.a.tool("usermod"), "--unlock", "--", name); err != nil {
+			return "the user can log in again, but the password stays locked: " + err.Error(), nil
+		}
+		return "the user can log in again", nil
 	}
 	// The expiry also stops logins with a key, which a locked password does not.
 	if err := x.run(ctx, "", x.a.tool("usermod"), "--lock", "--expiredate", "1", "--", name); err != nil {
@@ -194,7 +204,9 @@ func (x *actor) isolate(ctx context.Context, on bool) (string, error) {
 	was := x.Isolated
 	back := func(err error) (string, error) {
 		x.Isolated = was
-		if e := x.apply(ctx, true); e != nil {
+		// Also while the agent is being stopped: an isolation that nobody can end
+		// must not stay in the kernel.
+		if e := x.apply(context.WithoutCancel(ctx), true); e != nil {
 			err = fmt.Errorf("%w; and it could not be taken back: %w", err, e)
 		}
 		return "", errors.Join(err, writeFile(x.file(), []byte(strconv.FormatBool(was))))
@@ -233,7 +245,7 @@ func (x *actor) isolate(ctx context.Context, on bool) (string, error) {
 func (x *actor) keep(ctx context.Context) error {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if !x.Isolated || x.applied != "" || !slices.Contains(x.can, "isolate_host") {
+	if !x.Isolated || x.applied != "" && time.Since(x.at) < rewriteAfter || !slices.Contains(x.can, "isolate_host") {
 		return nil
 	}
 	return x.apply(ctx, true)
@@ -273,8 +285,12 @@ func (x *actor) follow(ctx context.Context) error {
 	})
 }
 
+// rewriteAfter is when the table is written again although nothing has changed:
+// "nft flush ruleset", as a reload of nftables does, removes it without a word.
+const rewriteAfter = time.Minute
+
 // apply replaces the own table of nftables as a whole. Tables of others are not
-// touched, and without a change nothing happens.
+// touched, and without a change nothing happens for a while.
 func (x *actor) apply(ctx context.Context, must bool) error {
 	servers := x.a.link.server()
 	if x.Isolated && len(servers) == 0 {
@@ -284,13 +300,14 @@ func (x *actor) apply(ctx context.Context, must bool) error {
 		return nil // after a start: the first contact comes first
 	}
 	script := ruleset(x.blocks, servers, x.Isolated)
-	if script == x.applied || x.applied == "" && len(x.blocks) == 0 && !x.Isolated && !must {
+	stale := time.Since(x.at) >= rewriteAfter && (len(x.blocks) > 0 || x.Isolated)
+	if script == x.applied && !stale || x.applied == "" && len(x.blocks) == 0 && !x.Isolated && !must {
 		return nil
 	}
 	if err := x.run(ctx, script, x.a.tool("nft"), "-f", "-"); err != nil {
 		return err
 	}
-	x.applied = script
+	x.applied, x.at = script, time.Now()
 	return nil
 }
 

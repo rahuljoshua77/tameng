@@ -98,6 +98,7 @@ var paging = regexp.MustCompile(`(?i)^(?:limit|per_?page|page_?size|size|count|f
 // Before scores a request against history. Call After exactly once for each
 // Before, even when the request was denied.
 func (t *Tracker) Before(v *Visit) Pre {
+	said := utterances(v)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now()
@@ -131,7 +132,10 @@ func (t *Tracker) Before(v *Visit) Pre {
 		price = .1
 	}
 	who, known := t.identity(v)
-	if known {
+	// A token is only a claim until the application reports the account, or the
+	// same browser has kept using it. Otherwise a new made-up token with each
+	// request would have a full bucket each time.
+	if known && (t.accounts[v.Session] != "" || t.steady(v.Session)) {
 		bucket = t.get(who)
 	}
 	bucket.tokens = min(t.cfg.Burst, bucket.tokens+now.Sub(bucket.refill).Seconds()*t.cfg.RPS)
@@ -240,7 +244,7 @@ func (t *Tracker) Before(v *Visit) Pre {
 		person = t.get(who)
 	}
 	t.declineSignal(route, a, person, addr, now, add)
-	t.respellSignal(v, route, who, addr, now, add)
+	t.respellSignal(v, said, route, who, addr, now, add)
 
 	// Object ownership.
 	if until, ok := t.staff[who]; ok && now.Before(until) {

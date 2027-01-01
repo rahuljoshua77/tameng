@@ -273,8 +273,12 @@ func Parse(src []byte) ([]*Rule, error) {
 			}
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		if i < len(parts) {
-			r.source = parts[i]
+		// By the line, not by counting: a comment before the first mark or an empty
+		// document would give a rule the text of another, or none.
+		for _, p := range parts {
+			if p.line <= node.Content[0].Line {
+				r.source = p.text
+			}
 		}
 		r.Unknown = strange
 		out = append(out, r)
@@ -299,25 +303,35 @@ func Parse(src []byte) ([]*Rule, error) {
 	return out, nil
 }
 
+// A part is the text between two document marks, and the line where it begins.
+type part struct {
+	line int
+	text []byte
+}
+
 // split cuts the file at its document marks so that every rule keeps its text.
-func split(src []byte) [][]byte {
-	var out [][]byte
+func split(src []byte) []part {
+	var out []part
 	var cur []string
-	for _, l := range strings.Split(string(src), "\n") {
-		if strings.TrimRight(l, " \r") == "---" {
+	first := 0
+	for i, l := range strings.Split(string(src), "\n") {
+		if mark, rest, _ := strings.Cut(strings.TrimRight(l, " \r"), " "); mark == "---" && (rest == "" || strings.HasPrefix(strings.TrimSpace(rest), "#")) {
 			if len(cur) > 0 {
-				out = append(out, []byte(strings.Join(cur, "\n")+"\n"))
+				out = append(out, part{first, []byte(strings.Join(cur, "\n") + "\n")})
 			}
 			cur = nil
 			continue
 		}
-		if len(cur) == 0 && strings.TrimSpace(l) == "" {
-			continue
+		if len(cur) == 0 {
+			if strings.TrimSpace(l) == "" {
+				continue
+			}
+			first = i + 1
 		}
 		cur = append(cur, l)
 	}
 	if len(cur) > 0 {
-		out = append(out, []byte(strings.TrimRight(strings.Join(cur, "\n"), "\n")+"\n"))
+		out = append(out, part{first, []byte(strings.TrimRight(strings.Join(cur, "\n"), "\n") + "\n")})
 	}
 	return out
 }

@@ -59,6 +59,9 @@ func Installed(ctx context.Context, root string) (list []Package, ecosystem stri
 	case "almalinux":
 		ecosystem = "AlmaLinux:" + short
 	}
+	if version == "" {
+		ecosystem = "" // Debian testing and unstable have no number, and no advisories under none
+	}
 	if b, err := os.ReadFile(filepath.Join(root, "/var/lib/dpkg/status")); err == nil {
 		return dpkg(string(b)), ecosystem, nil
 	}

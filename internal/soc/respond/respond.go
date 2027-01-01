@@ -111,6 +111,12 @@ func CheckPolicy(p store.Policy) (Spec, error) {
 	if k == nil {
 		return s, fmt.Errorf("there is no measure called %q", s.Action)
 	}
+	// An alert names an address, a user or a machine. A policy for anything else
+	// would be saved and then never do anything. One that is off is let through,
+	// so that an old one can still be switched off.
+	if p.Enabled && !slices.Contains([]string{"ip", "user", "host", "text"}, k.Target) {
+		return s, fmt.Errorf("%q cannot be the measure of a policy, because an alert does not name what it would act on; ask for it from the incident", k.Name)
+	}
 	l, ok := sigma.ParseLevel(s.MinLevel)
 	if !ok {
 		return s, fmt.Errorf("%q is not a severity", s.MinLevel)
@@ -160,6 +166,7 @@ type Manager struct {
 	dry   atomic.Bool
 	queue chan int64
 	wake  chan struct{}
+	call  chan struct{}                   // the same for webhooks
 	known atomic.Pointer[[]store.Channel] // for messages when the database does not answer
 }
 
@@ -173,7 +180,7 @@ type Options struct {
 
 // NewManager prepares the response.
 func NewManager(st *store.Store, o Options) *Manager {
-	return &Manager{st: st, hooks: o.Client, never: o.Never, link: strings.TrimRight(o.PublicURL, "/"), own: o.Own, queue: make(chan int64, 1000), wake: make(chan struct{}, 1)}
+	return &Manager{st: st, hooks: o.Client, never: o.Never, link: strings.TrimRight(o.PublicURL, "/"), own: o.Own, queue: make(chan int64, 1000), wake: make(chan struct{}, 1), call: make(chan struct{}, 1)}
 }
 
 // Pause stops all automatic measures, or allows them again. Proposals are still
@@ -350,18 +357,19 @@ func (m *Manager) Release(ctx context.Context, by string) (ended []int64, err er
 		hosts[a.ID] = a.Name
 	}
 	var hit []int64
-	for p := (store.Page{Limit: 500}); ; p.Offset += p.Limit {
-		l, _, err := m.st.Actions(ctx, store.ActionFilter{Status: "done"}, p)
+	for after := int64(0); ; {
+		l, err := m.st.DoneActions(ctx, after)
 		if err != nil {
 			return nil, err
 		}
+		if len(l) == 0 {
+			break
+		}
 		for _, a := range l {
+			after = a.ID
 			if k := KindByID(a.Kind); k != nil && k.Undo && m.shielded(allowed, k, a.Target, hosts[a.Agent]) != nil {
 				hit = append(hit, a.ID)
 			}
-		}
-		if len(l) < p.Limit {
-			break
 		}
 	}
 	for _, id := range hit {
@@ -571,9 +579,11 @@ func decisionKind(kind string) string {
 }
 
 func (m *Manager) poke() {
-	select {
-	case m.wake <- struct{}{}:
-	default:
+	for _, c := range []chan struct{}{m.wake, m.call} {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
 	}
 }
 
@@ -595,6 +605,26 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 	m.CatchUp(ctx, time.Hour)
 	m.remind(ctx, time.Hour)
+	// A webhook that hangs must not hold back a block or its end, so they are
+	// called apart from everything else.
+	hooks := make(chan struct{})
+	defer func() { <-hooks }()
+	go func() {
+		defer close(hooks)
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-m.call:
+			case <-t.C:
+			}
+			if err := m.webhooks(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				slog.Error("a webhook could not be processed", "error", err)
+			}
+		}
+	}()
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	for n := 0; ; n++ {
@@ -609,7 +639,7 @@ func (m *Manager) Run(ctx context.Context) {
 		case <-m.wake:
 		case <-t.C:
 		}
-		if err := m.Step(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := m.step(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			slog.Error("a measure could not be processed", "error", err)
 		}
 		if n%150 == 149 {
@@ -849,7 +879,30 @@ func (m *Manager) agentOf(ctx context.Context, i store.Incident, target, kind st
 
 // Step carries out what is due: measures of the server, ends and time limits.
 func (m *Manager) Step(ctx context.Context, now time.Time) error {
-	due, err := m.st.DueActions(ctx, "queued", now)
+	if err := m.step(ctx, now); err != nil {
+		return err
+	}
+	return m.webhooks(ctx, now)
+}
+
+// webhooks calls those that are due.
+func (m *Manager) webhooks(ctx context.Context, now time.Time) error {
+	due, err := m.st.DueQueued(ctx, true, now)
+	if err != nil {
+		return err
+	}
+	for _, a := range due {
+		err := m.webhook(ctx, a, now)
+		if c := (*store.Conflict)(nil); err != nil && !errors.As(err, &c) {
+			return err
+		}
+	}
+	return nil
+}
+
+// step is everything that does not wait for somebody else.
+func (m *Manager) step(ctx context.Context, now time.Time) error {
+	due, err := m.st.DueQueued(ctx, false, now)
 	if err != nil {
 		return err
 	}
@@ -860,8 +913,6 @@ func (m *Manager) Step(ctx context.Context, now time.Time) error {
 			_, err = m.st.MoveAction(ctx, a.ID, []string{"queued"}, "failed", "tameng", "this version does not know the measure", nil)
 		case k.Where == "list":
 			err = m.list(ctx, a, now)
-		case k.Where == "webhook":
-			err = m.webhook(ctx, a, now)
 		case k.Where == "agent" && now.Sub(later(a.Requested, a.Decided)) > agentPatience:
 			_, err = m.st.MoveAction(ctx, a.ID, []string{"queued"}, "failed", "tameng", "the agent has not fetched it within ten minutes", nil)
 		}

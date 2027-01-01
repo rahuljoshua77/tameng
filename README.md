@@ -185,6 +185,19 @@ On ordinary requests the gateway took less time than CrowdSec's virtual patches 
 
 All of these are the author's own measurements, not an independent test.
 
+## To do: high priority
+
+**The agent in a container does not see the whole machine.** The DaemonSet for Kubernetes mounts only `/etc` and `/var/log` of the node, and the agent of Compose only `/var/log` and the Docker socket. **There is no list of packages and so no vulnerability management, and the search for malware sees only `/etc` (Kubernetes) or nothing of the machine (Compose)**. Nothing on the dashboard says so. Where you need them, install the agent on the machine itself, for example [with systemd](docs/platform/deployment.md).
+
+The plan, in this order:
+
+1. **Say it.** An agent in a container that finds no list of packages reports that as a problem, instead of waiting quietly.
+2. **Full view as a choice.** A second Kubernetes overlay and a second Compose profile mount, read-only under `/host`, what the agent needs and nothing else: `/etc`, `/usr/lib/os-release`, `/var/lib/dpkg`, `/lib/apk/db` or `/var/lib/rpm` for the packages, and `/tmp`, `/var/tmp`, `/dev/shm`, `/var/www`, `/srv`, `/home`, `/root` and `/var/spool/cron` for the search. Not `/` as a whole, which would open the secrets of other pods to the agent. The default stays as narrow as it is today.
+3. **RPM systems.** The image has no `rpm` program, so mounts alone give no list on Red Hat, Rocky and Alma. The agent reads the SQLite database of RPM itself (version 9 and later). Older versions stay with the agent on the machine.
+4. **Try it for real** on nodes with Ubuntu, Alpine and Rocky, in CI where possible. Done means: the packages of the node, not of the image, appear with their holes, and a harmless test file in `/tmp` of the node is reported.
+
+The price of step 2 is that the container can read the files of people on the node, which is why it is a choice and not the default. Node systems without a package database, such as Container-Optimized OS or Bottlerocket, stay without a list of packages.
+
 ## Work in progress
 
 - **One server.** No cluster and no automatic takeover. While the server is down, agents and gateways keep their events, but nothing is detected.

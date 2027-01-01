@@ -28,6 +28,7 @@ import (
 // watch is what the server knows about its own state.
 type watch struct {
 	one      sync.Mutex // examines at a time
+	backing  sync.Mutex // one backup at a time: a second one would remove the first as cut off
 	mu       sync.Mutex
 	problems map[string]api.Problem
 	before   ingest.Snapshot
@@ -546,6 +547,9 @@ func backups(dir string) ([]string, error) {
 // Backup writes a copy of the databases while everything goes on, and removes
 // the oldest copies.
 func (s *Server) Backup(ctx context.Context) (dir string, err error) {
+	// The scheduled one and one asked for by hand can be due at the same time.
+	s.watch.backing.Lock()
+	defer s.watch.backing.Unlock()
 	defer func() {
 		s.watch.mu.Lock()
 		defer s.watch.mu.Unlock()

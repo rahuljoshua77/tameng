@@ -255,18 +255,18 @@ func init() {
 	services = append(services,
 		service{re(`^dropbear$`), re(`^Bad (?:password|PAM password) attempt for '(?P<user>.*)' from ` + ip + `:\d+$`), Login, "ssh", true},
 		service{re(`^dropbear$`), re(`^Login attempt for nonexistent user (?:'(?P<user>.*)' )?from ` + ip + `:\d+$`), Login, "ssh", true},
-		service{re(`^exim4?$`), re(`^(?:\S+ )?\w+ authenticator failed for .*\[` + ip + `\](?::\d+)?(?: I=\S+)?: 535 Incorrect authentication data(?: \(set_id=(?P<user>.*)\))?$`), Login, "mail", true},
+		service{re(`^exim4?$`), re(`^(?:\S+ )?\w+ authenticator failed for .*?\[` + ip + `\](?::\d+)?(?: I=\S+)?: 535 Incorrect authentication data(?: \(set_id=(?P<user>.*)\))?$`), Login, "mail", true},
 		service{re(`^(?:imapd|pop3d|courier\S*)(?:-ssl)?$`), re(`^LOGIN FAILED, (?:method=\w+, )?(?:user=(?P<user>.*), )?ip=\[` + ip + `\](?:, port=\[\d+\])?$`), Login, "mail", true},
 		service{re(`^proftpd$`), re(`^\S+ \(\S+\[` + ip + `\]\)(?: -)? USER (?P<user>.*?)(?: \(Login failed\): .{0,80}|: no such user found.*)$`), Login, "ftp", true},
 		service{re(`^pure-ftpd$`), re(`^\(\?@` + ip + `\) \[WARNING\] Authentication failed for user \[(?P<user>.*)\]$`), Login, "ftp", true},
 		service{re(`^(?:ovpn-|openvpn)\S*$`), re(`^` + ip + `:\d+ TLS Auth Error: Auth Username/Password verification failed for peer$`), Login, "vpn", true},
 		service{re(`^asterisk$`), re(`^(?:\[.{0,40}\] )?NOTICE\S*:? \S+: Registration from '(?P<user>.*)' failed for '` + ip + `(?::\d+)?' - (?:Wrong password|No matching peer found|Username/auth name mismatch|Device does not match ACL)$`), Login, "sip", true},
-		service{re(`^(?:gitea|forgejo)$`), re(`^.{0,80}Failed authentication attempt for (?P<user>.*) from ` + ip + `(?::\d+)?(?:: .{0,200})?$`), Login, "git", true},
+		service{re(`^(?:gitea|forgejo)$`), re(`^.{0,80}?Failed authentication attempt for (?P<user>\S*) from ` + ip + `(?::\d+)?(?:: .{0,200})?$`), Login, "git", true},
 		service{re(`^(?:pvedaemon|pveproxy)$`), re(`^authentication failure; rhost=` + ip + ` user=(?P<user>.*) msg=.{0,200}$`), Login, "proxmox", true},
 		service{re(`^webmin$`), re(`^(?:Invalid login as|Non-existent login as) (?P<user>.*) from ` + ip + `$`), Login, "webmin", true},
 		service{re(`^phpMyAdmin$`), re(`^user denied: (?P<user>.*) \([\w-]+\) from ` + ip + `$`), Login, "phpmyadmin", true},
 		service{re(`^wordpress(?:\([\w.:-]+\))?$`), re(`^(?:Authentication (?:failure|attempt) for (?:unknown user )?(?P<user>.*)|XML-RPC authentication (?:failure|attempt)(?: for .*)?) from ` + ip + `$`), Login, "wordpress", true},
-		service{re(`^vaultwarden$`), re(`^.{0,120}Username or password is incorrect\. Try again\. IP: ` + ip + `\. Username: (?P<user>.*)\.$`), Login, "vaultwarden", true},
+		service{re(`^vaultwarden$`), re(`^.{0,120}?Username or password is incorrect\. Try again\. IP: ` + ip + `\. Username: (?P<user>.*)\.$`), Login, "vaultwarden", true},
 	)
 }
 

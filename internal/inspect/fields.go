@@ -49,6 +49,7 @@ type Request struct {
 	Upgrade   bool
 
 	opt     Options
+	nested  int           // multipart bodies inside one another
 	size    int           // of the body
 	listed  [4]int        // fields of each part in the list
 	found   []core.Signal // in fields that are not in the list
@@ -69,7 +70,8 @@ func Read(r *http.Request, body []byte, truncated bool, opt Options) *Request {
 		raw, _, _ = strings.Cut(u, "?")
 	}
 	q := &Request{
-		Method: r.Method, RawPath: raw, Path: CanonicalPath(raw), Header: r.Header,
+		Method: r.Method, RawPath: raw, Header: r.Header,
+		Fields:    make([]Field, 0, 8+len(r.Header)),
 		Truncated: truncated,
 		Upgrade:   strings.EqualFold(r.Header.Get("Upgrade"), "websocket"),
 		opt:       opt,
@@ -83,6 +85,7 @@ func Read(r *http.Request, body []byte, truncated bool, opt Options) *Request {
 	}()
 	q.override(r)
 	q.add(Field{In: "path", Name: "", Raw: raw})
+	q.Path = cleanPath(q.Fields[0].Norm.Text) // decoded once for both
 	for _, s := range strings.Split(raw, "/") {
 		if len(s) >= 12 && decodeBase64Text(decodePercent(s)) != "" {
 			q.add(Field{In: "path", Name: "", Raw: s})
@@ -138,7 +141,8 @@ func (q *Request) Shrink() {
 		}
 		f.Norm = Normalized{Text: strings.Clone(f.Norm.Text)}
 	}
-	q.GraphQL, q.found = nil, nil
+	clear(q.GraphQL) // NewTail still asks whether there was any
+	q.GraphQL, q.found = q.GraphQL[:min(len(q.GraphQL), 1)], nil
 }
 
 var overrideHeaders = []string{"X-Http-Method-Override", "X-Http-Method", "X-Method-Override"}
@@ -237,8 +241,10 @@ func queryDecode(s string) string {
 
 // CanonicalPath is the path rules, profiles and limits are keyed on, so that
 // /API//users/./1/ and /api/users/1 are the same place.
-func CanonicalPath(raw string) string {
-	p := Normalize(raw).Text
+func CanonicalPath(raw string) string { return cleanPath(Normalize(raw).Text) }
+
+// cleanPath does the same with a path that is already decoded.
+func cleanPath(p string) string {
 	if i := strings.IndexAny(p, "?#"); i >= 0 {
 		p = p[:i]
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"regexp/syntax"
 	"slices"
@@ -227,6 +228,9 @@ func ParseKnown(raw []byte) ([]Known, error) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&out); err != nil {
 		return nil, fmt.Errorf("a list of rules is expected: %w", err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, errors.New("there is more behind the list of rules; put all rules into one list")
 	}
 	if len(out) > 2000 {
 		return nil, errors.New("more than 2000 rules")

@@ -106,19 +106,24 @@ func (g *Guard) mazeEntry(st *state, j judgement, r *http.Request) string {
 	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay || st.crawler > 0 || j.failed || j.pre.Trusted || g.spared(m, r) {
 		return ""
 	}
-	if j.elsewhere || g.customer(st, r) || g.brain.Track.Shared(st.who.Address) {
+	if j.elsewhere {
 		return ""
 	}
+	why := ""
 	opened := r.Header.Get("Sec-Fetch-Mode") == "navigate"
 	switch d := j.decision; {
 	case st.decoy != "" && !opened:
-		return "used a decoy credential"
+		why = "used a decoy credential"
 	case st.set.traps[st.path] && !opened:
-		return "opened an address that exists only to be found"
+		why = "opened an address that exists only to be found"
 	case (d.Action == decide.Deny || d.Action == decide.Block) && automated[d.Method] && (!opened || gradual[d.Method]):
-		return "refused for the way of a program (" + d.Method + ")"
+		why = "refused for the way of a program (" + d.Method + ")"
 	}
-	return ""
+	// Asked last: most requests give no reason, and asking costs hashing and a lock.
+	if why == "" || g.customer(st, r) || g.brain.Track.Shared(st.who.Address) {
+		return ""
+	}
+	return why
 }
 
 // customer tells whether a request may carry the session of a real person. The
@@ -155,7 +160,13 @@ func (g *Guard) spared(m config.Maze, r *http.Request) bool {
 // mazeHolds renews and returns the record of a visitor that is in the maze.
 func (g *Guard) mazeHolds(st *state, r *http.Request) (h *held, n int) {
 	m := st.set.maze
-	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay || g.customer(st, r) {
+	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay {
+		return nil, 0
+	}
+	g.maze.mu.Lock()
+	caught := g.maze.held[st.who.Client] != nil
+	g.maze.mu.Unlock()
+	if !caught || g.customer(st, r) {
 		return nil, 0 // with a session it may be a customer who shares the address and the browser
 	}
 	g.maze.mu.Lock()
@@ -180,6 +191,14 @@ func (g *Guard) mazeCatch(st *state, why string) bool {
 	defer g.maze.mu.Unlock()
 	if g.maze.held == nil {
 		g.maze.held, g.maze.from = map[string]*held{}, map[string]int{}
+	}
+	// Requests sent at once all reach this place. Counting each would fill the
+	// room of the address for good, because a visitor leaves only once.
+	if h := g.maze.held[st.who.Client]; h != nil {
+		if now.Sub(h.last) <= ttl {
+			return true
+		}
+		g.maze.drop(st.who.Client)
 	}
 	if g.maze.from[st.who.Address] >= maxHeldAddress {
 		return false

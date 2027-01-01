@@ -69,16 +69,17 @@ func hasAny(s string, words []string) bool {
 func (e *Event) Redact() {
 	e.Message = Mask(e.Message)
 	for k, v := range e.Fields {
-		if m := Mask(v); m != v {
-			e.Fields[k] = m
-			continue
-		}
-		// A field can also say by its name that the whole value is a secret.
-		if i := strings.LastIndexByte(k, '.'); v != "" && len(v) > 3 {
+		// A field can say by its name that the whole value is a secret. That
+		// comes first: the patterns would leave the rest of a cookie readable.
+		if i := strings.LastIndexByte(k, '.'); len(v) > 3 {
 			switch strings.ToLower(k[i+1:]) {
 			case "password", "passwd", "secret", "token", "api_key", "apikey", "access_key", "authorization", "cookie":
 				e.Fields[k] = hidden
+				continue
 			}
+		}
+		if m := Mask(v); m != v {
+			e.Fields[k] = m
 		}
 	}
 }

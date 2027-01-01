@@ -79,6 +79,7 @@ func TestDecode(t *testing.T) {
 		{"falco", `{"hostname":"node-1","output":"Shell in container","priority":"Notice","rule":"Terminal shell in container","time":"2026-12-27T08:15:01.1Z","output_fields":{"proc.cmdline":"bash","container.id":"abc","k8s.ns.name":"shop","user.name":"root"}}`, []string{"dataset=falco.alert", "rule.name=Terminal shell in container", "event.severity_name=notice", "kubernetes.namespace=shop", "process.command_line=bash"}},
 		{"kubernetes", `{"kind":"Event","apiVersion":"audit.k8s.io/v1","stage":"ResponseComplete","requestURI":"/api/v1/namespaces/shop/pods/x/exec","verb":"create","user":{"username":"alice","groups":["dev"]},"sourceIPs":["198.51.100.7","10.0.0.1"],"objectRef":{"resource":"pods","subresource":"exec","namespace":"shop","name":"x"},"responseStatus":{"code":101},"requestReceivedTimestamp":"2026-12-27T08:15:01Z"}`, []string{"dataset=kubernetes.audit", "source.ip=198.51.100.7", "kubernetes.subresource=exec", "user.name=alice", "outcome=success", "log.service=audit"}},
 		{"kubernetes privileged", `{"kind":"Event","apiVersion":"audit.k8s.io/v1","verb":"create","objectRef":{"resource":"pods"},"requestObject":{"spec":{"hostPID":true,"volumes":[{"hostPath":{"path":"/"}}],"containers":[{"image":"x","securityContext":{"privileged":true}}]}},"requestReceivedTimestamp":"2026-12-27T08:15:01Z"}`, []string{"kubernetes.pod.privileged=true", "kubernetes.pod.hostPID=true", "kubernetes.pod.host_path=/"}},
+		{"kubernetes cron job", `{"kind":"Event","apiVersion":"audit.k8s.io/v1","verb":"create","objectRef":{"resource":"cronjobs"},"requestObject":{"spec":{"jobTemplate":{"spec":{"template":{"spec":{"volumes":[{"hostPath":{"path":"/etc/"}},{"hostPath":{"path":"/data"}}],"initContainers":[{"image":"x","securityContext":{"privileged":true}}],"containers":[{"image":"y"}]}}}}}},"requestReceivedTimestamp":"2026-12-27T08:15:01Z"}`, []string{"kubernetes.pod.privileged=true", "kubernetes.pod.host_path=/etc", "container.image.name=y"}},
 		{"github-audit", `{"@timestamp":1798099200000,"_document_id":"x","action":"protected_branch.destroy","actor":"alice","actor_ip":"203.0.113.9","org":"example","user_agent":"git/2","repo":"example/app"}`, []string{"dataset=github.audit", "category=configuration", "user.name=alice", "source.ip=203.0.113.9", "github.repo=example/app"}},
 		{"azure", `{"time":"2026-12-01T08:00:00Z","category":"SignInLogs","operationName":"Sign-in activity","tenantId":"00000000-0000-0000-0000-000000000000","resultType":"50126","properties":{"userPrincipalName":"alice@example.com","ipAddress":"203.0.113.9","status":{"errorCode":50126},"location":{"countryOrRegion":"ID"},"userAgent":"x"}}`, []string{"dataset=azure.signinlogs", "category=authentication", "outcome=failure", "user.name=alice@example.com", "source.ip=203.0.113.9", "source.geo.country_iso_code=ID"}},
 		{"azure", `{"time":"2026-12-01T08:00:00Z","category":"SignInLogs","operationName":"Sign-in activity","tenantId":"00000000-0000-0000-0000-000000000000","resultType":"0","properties":{"userPrincipalName":"alice@example.com","ipAddress":"203.0.113.9","status":{"errorCode":0},"location":{"countryOrRegion":"ID"},"userAgent":"x"}}`, []string{"outcome=success"}},
@@ -285,5 +286,19 @@ func TestTimeWithoutZone(t *testing.T) {
 		if z, err := Zone(bad); err == nil {
 			t.Errorf("%s became %v", bad, z)
 		}
+	}
+}
+
+// Names that are not allowed, and values nested without end, are left out of the
+// fields. The record itself is not refused, or it would never reach a rule.
+func TestNamesCannotHideARecord(t *testing.T) {
+	long := strings.Repeat("k", event.MaxName+1)
+	deep := strings.Repeat(`{"a":`, 200) + `1` + strings.Repeat(`}`, 200)
+	e, err := (&Set{}).Decode(Input{Data: `{"action":"x","` + long + `":"1","":"2","deep":` + deep + `}`, Received: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Finish(now); err != nil || e.Action != "x" {
+		t.Errorf("%v %+v", err, e)
 	}
 }

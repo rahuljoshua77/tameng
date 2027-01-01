@@ -11,3 +11,7 @@ testdata
 tools
 .env
 tameng.json
+tameng-data
+channel.key
+**/*.key
+**/.env

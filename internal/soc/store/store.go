@@ -111,7 +111,11 @@ func (s *Store) Dir() string { return s.dir }
 
 func dsn(path string, readOnly bool) string {
 	q := url.Values{}
-	for _, p := range []string{"busy_timeout(10000)", "journal_mode(wal)", "synchronous(normal)", "foreign_keys(on)", "cache_size(-32000)", "wal_autocheckpoint(4000)", "temp_store(memory)"} {
+	cache := "cache_size(-32000)"
+	if readOnly && filepath.Base(filepath.Dir(path)) == "events" {
+		cache = "cache_size(-8000)" // a search asks every day, each with a connection of its own
+	}
+	for _, p := range []string{"busy_timeout(10000)", "journal_mode(wal)", "synchronous(normal)", "foreign_keys(on)", cache, "wal_autocheckpoint(4000)", "temp_store(memory)"} {
 		q.Add("_pragma", p)
 	}
 	if readOnly {
@@ -141,6 +145,12 @@ func openFile(path, kind string) (w, r *sql.DB, err error) {
 	}
 	r.SetMaxOpenConns(8)
 	r.SetMaxIdleConns(4)
+	if kind == "events" {
+		// There is a file for each day that is kept, and a search opens all of
+		// them. Their connections give back the memory when nobody asks.
+		w.SetConnMaxIdleTime(time.Minute)
+		r.SetConnMaxIdleTime(time.Minute)
+	}
 	return w, r, nil
 }
 
@@ -238,8 +248,10 @@ func (s *Store) change(ctx context.Context, f func(*sql.Tx) error) error {
 	if err != nil {
 		return err
 	}
+	// Does nothing after a commit. Without it a panic in f, which a web server
+	// survives, would keep the only writer for ever.
+	defer func() { _ = tx.Rollback() }()
 	if err := f(tx); err != nil {
-		_ = tx.Rollback()
 		return err
 	}
 	return tx.Commit()
@@ -348,8 +360,15 @@ func (p Page) clean() (limit, offset int) {
 	if p.Limit <= 0 {
 		p.Limit = 50
 	}
-	return min(p.Limit, 500), min(max(p.Offset, 0), 100_000)
+	if p.Offset > maxOffset {
+		// Nothing, and not the last page again and again: whoever reads page by
+		// page until one is short would never end.
+		return 0, maxOffset
+	}
+	return min(p.Limit, 500), max(p.Offset, 0)
 }
+
+const maxOffset = 100_000
 
 // where collects conditions with their values.
 type where struct {

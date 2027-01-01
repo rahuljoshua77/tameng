@@ -182,6 +182,10 @@ func (a *Agent) watch(ctx context.Context, name string, f func(context.Context) 
 
 // --- into the spool
 
+// told is how the value of a field reaches the server. What the server sends back,
+// such as the path of a program, has to be compared with this form.
+func told(v string) string { return event.Mask(event.Clip(v, 8000)) }
+
 func (a *Agent) record(o observation) ([]byte, error) {
 	if o.at.IsZero() {
 		o.at = time.Now()
@@ -195,7 +199,7 @@ func (a *Agent) record(o observation) ([]byte, error) {
 				continue
 			}
 			// Passwords on command lines do not have to leave the machine.
-			o.fields[k] = event.Mask(event.Clip(v, 8000))
+			o.fields[k] = told(v)
 		}
 		b, err := json.Marshal(map[string]any{"tameng": "agent", "time": o.at.UTC().Format(time.RFC3339Nano), "dataset": o.dataset, "category": o.category, "action": o.action, "outcome": o.outcome, "message": event.Mask(o.message),
 			"log": map[string]string{"category": o.log[0], "product": o.log[1], "service": o.log[2]}, "fields": o.fields})
@@ -390,6 +394,8 @@ func (a *Agent) status() Status {
 			}
 		}
 	}
+	// Asked first: the actor can be busy with nft, and nothing that counts may wait for that.
+	s.Blocked, s.Isolated = a.act.state()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s.Sent, s.Lost = a.sent, a.lost
@@ -401,7 +407,6 @@ func (a *Agent) status() Status {
 			s.Problems[k] = v.text
 		}
 	}
-	s.Blocked, s.Isolated = a.act.state()
 	return s
 }
 
@@ -425,7 +430,8 @@ const inventoryEvery = 6 * time.Hour
 
 // talk reports to the server and carries out what it asks for.
 func (a *Agent) talk(ctx context.Context) error {
-	var sent time.Time
+	var sent, made time.Time
+	var list []byte // the inventory, until the server has it
 	return every(ctx, a.hello, func() error {
 		st, err := json.Marshal(a.status())
 		if err != nil {
@@ -434,9 +440,14 @@ func (a *Agent) talk(ctx context.Context) error {
 		h := wire.Hello{Version: a.version, OS: system().OS, Capabilities: a.act.can, Addresses: addresses(), Status: st}
 		full := time.Since(sent) > inventoryEvery
 		if full {
-			if h.Inventory, err = json.Marshal(inventory(ctx, a)); err != nil {
-				return err
+			// Reading it costs much, so it is not read again while the server is away.
+			if list == nil || time.Since(made) > inventoryEvery {
+				if list, err = json.Marshal(inventory(ctx, a)); err != nil {
+					return err
+				}
+				made = time.Now()
 			}
+			h.Inventory = list
 		}
 		var out wire.Orders
 		asked := time.Now()
@@ -446,10 +457,15 @@ func (a *Agent) talk(ctx context.Context) error {
 		}
 		a.compare(out.Time, asked, time.Now())
 		if full {
-			sent = time.Now()
+			sent, list = time.Now(), nil
 		}
+		// A failure here must not keep the measures from being carried out: the
+		// server counts them as running from now on.
 		if err := a.act.keep(ctx); err != nil {
-			return err
+			slog.Warn("the isolation could not be restored", "error", err)
+			a.mu.Lock()
+			a.problems["isolation"] = problem{event.Clip(err.Error(), 300), time.Now()}
+			a.mu.Unlock()
 		}
 		for _, o := range out.Actions {
 			res := a.act.do(ctx, o)

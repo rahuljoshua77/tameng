@@ -103,6 +103,7 @@ func (h *Hub) Send(ctx context.Context, list []netip.Prefix) {
 			c.sent, c.have = all, true
 			h.trouble[i], h.count, h.when = "", len(list), h.now()
 		} else if ctx.Err() == nil {
+			c.have = false // part of it may have arrived, so the old text says nothing
 			if h.trouble[i] != err.Error() {
 				slog.Error("the blocked addresses could not be handed over", "to", c.Type, "error", err)
 			}

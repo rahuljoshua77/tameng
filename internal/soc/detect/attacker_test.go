@@ -128,6 +128,11 @@ func TestJoinedLinesCountInFull(t *testing.T) {
 	if f := b.all[0]; f.Count != 10 {
 		t.Errorf("the finding counts %d of 10 events", f.Count)
 	}
+	// The same while the finding is open.
+	b.at(2*time.Second, "outcome", "failure", "source.ip", "203.0.113.9", "user.name", "a", "event.repeated", "20")
+	if f := b.last[b.all[0].ID]; f.Count != 30 {
+		t.Errorf("the finding counts %d of 30 events", f.Count)
+	}
 }
 
 // A rule of an operator must not be able to stop the engine.

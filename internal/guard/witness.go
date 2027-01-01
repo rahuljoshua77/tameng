@@ -26,7 +26,7 @@ func (g *Guard) Witness(e logs.Event) {
 	if r == nil || !e.IP.IsValid() || e.IP.IsLoopback() || inAny(e.IP, s.trusted) {
 		return // the web server in front of us is not a visitor
 	}
-	st := &state{ref: core.NewRef(), set: s, status: e.Status}
+	st := &state{ref: core.NewRef(), set: s, status: e.Status, exempt: inAny(e.IP, s.allow)}
 	g.identify(r, st, e.IP)
 	st.who.Seen = true
 	if e.Kind != logs.Request {
@@ -43,7 +43,7 @@ func (g *Guard) Witness(e logs.Event) {
 		st.login, st.status = true, http.StatusOK
 	}
 	g.tally(&g.Count.Witnessed, All)
-	j := g.judge(r, st, body, false, inAny(e.IP, s.allow))
+	j := g.judge(r, st, body, false, st.exempt)
 	if j.failed {
 		return
 	}

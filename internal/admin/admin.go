@@ -206,12 +206,7 @@ func (s *Server) Handler() http.Handler {
 		return map[string]bool{"ok": true}, nil
 	})
 	api("GET /api/catalog", func(*http.Request) (any, error) {
-		seen := map[string]int{}
-		for _, in := range s.Brain.List("", 0) {
-			for m, n := range in.Methods {
-				seen[m] += n
-			}
-		}
+		_, _, seen, _ := s.Brain.Counts()
 		return map[string]any{"methods": core.Catalog(), "seen": seen}, nil
 	})
 	api("GET /api/config", func(*http.Request) (any, error) { return s.Config().LiveSettings(), nil })
@@ -403,19 +398,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) overview(*http.Request) (any, error) {
 	c := &s.Guard.Count
-	levels, open := map[string]int{"P1": 0, "P2": 0, "P3": 0, "P4": 0}, 0
-	falsePos, confirmed := 0, 0
-	for _, in := range s.Brain.List("", 0) {
-		switch in.Status {
-		case brain.Open:
-			levels[in.Level]++
-			open++
-		case brain.FalsePositive, brain.AutoReleased:
-			falsePos++
-		case brain.Confirmed:
-			confirmed++
-		}
-	}
+	status, levels, _, campaigns := s.Brain.Counts()
 	// One visitor usually has an entry for the browser and one for the login.
 	blocked := map[string]bool{}
 	for _, b := range s.Brain.Enforce.List() {
@@ -427,7 +410,8 @@ func (s *Server) overview(*http.Request) (any, error) {
 		"enforce": s.Guard.Enforcing(), "started": s.Guard.Started(),
 		"requests": c.Requests.Load(), "allowed": c.Allowed.Load(), "observed": c.Observed.Load(), "slowed": c.Slowed.Load(),
 		"denied": c.Denied.Load(), "blocked": c.Blocked.Load(), "withheld": c.Withheld.Load(), "decoys": c.Decoys.Load(), "trapped": c.Trapped.Load(), "mazed": c.Mazed.Load(), "failures": c.Failures.Load(),
-		"campaigns": len(s.Brain.Campaigns(1000)), "exposures": len(s.Brain.Exposures()), "open": open, "levels": levels, "false_positives": falsePos, "confirmed": confirmed, "blocks": len(blocked),
+		"campaigns": campaigns, "exposures": len(s.Brain.Exposures()), "open": status[brain.Open], "levels": levels,
+		"false_positives": status[brain.FalsePositive] + status[brain.AutoReleased], "confirmed": status[brain.Confirmed], "blocks": len(blocked),
 		"actors": actors, "routes": routes, "mature": mature, "upstream": up, "upstream_error": upErr,
 		"ai": s.Brain.AI.Usage(), "journal_dropped": s.Log.Dropped.Load(),
 		"through": s.Config == nil || s.Config().Listen != config.Off, "witnessed": c.Witnessed.Load(), "challenged": c.Challenged.Load(),

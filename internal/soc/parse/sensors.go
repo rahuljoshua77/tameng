@@ -1,6 +1,8 @@
 package parse
 
 import (
+	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,7 +13,7 @@ import (
 var suricataSeverity = map[string]string{"1": "high", "2": "medium", "3": "low", "4": "informational"}
 
 func suricata(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("event_type") || !(o.has("flow_id") || o.has("src_ip") || o.has("stats")) {
 		return nil, false, nil
 	}
@@ -71,7 +73,7 @@ func lower(e *event.Event, field string) {
 // zeek reads Zeek's JSON logs. Without the _path that the json-streaming
 // package adds, the log is recognised by its fields.
 func zeek(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("ts") {
 		return nil, false, nil
 	}
@@ -146,7 +148,7 @@ func zeek(in *Input) (*event.Event, bool, error) {
 }
 
 func falco(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("rule") || !o.has("priority") || !(o.has("output_fields") || o.has("output")) {
 		return nil, false, nil
 	}
@@ -167,8 +169,11 @@ func falco(in *Input) (*event.Event, bool, error) {
 
 // --- containers and cloud
 
+// The directories of the machine that the rule kubernetes-privileged-pod names.
+var opensMachine = []string{"/", "/etc", "/root", "/var/run/docker.sock", "/run/containerd/containerd.sock", "/var/lib/kubelet", "/proc"}
+
 func kubernetes(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !strings.HasPrefix(o.str("apiVersion"), "audit.k8s.io/") || o.str("kind") != "Event" {
 		return nil, false, nil
 	}
@@ -191,8 +196,11 @@ func kubernetes(in *Input) (*event.Event, bool, error) {
 	// What a pod asks for, as far as attackers use it.
 	if spec, ok := o.at("requestObject.spec").(map[string]any); ok {
 		s := object(spec)
-		if t, ok := s.at("template.spec").(map[string]any); ok { // deployments and the like
-			s = object(t)
+		for _, at := range []string{"template.spec", "jobTemplate.spec.template.spec"} { // deployments and the like, and cron jobs
+			if t, ok := s.at(at).(map[string]any); ok {
+				s = object(t)
+				break
+			}
 		}
 		for _, k := range []string{"hostNetwork", "hostPID", "hostIPC"} {
 			if s.str(k) == "true" {
@@ -201,8 +209,13 @@ func kubernetes(in *Input) (*event.Event, bool, error) {
 		}
 		if v, ok := s["volumes"].([]any); ok {
 			for _, x := range v {
-				if m, ok := x.(map[string]any); ok {
-					e.Set("kubernetes.pod.host_path", object(m).str("hostPath.path"))
+				m, ok := x.(map[string]any)
+				if !ok {
+					continue
+				}
+				// A harmless volume must not hide one that opens the machine.
+				if p := object(m).str("hostPath.path"); p != "" && !slices.Contains(opensMachine, e.Get("kubernetes.pod.host_path")) {
+					e.Set("kubernetes.pod.host_path", path.Clean(p))
 				}
 			}
 		}
@@ -214,6 +227,14 @@ func kubernetes(in *Input) (*event.Event, bool, error) {
 						e.Set("kubernetes.pod.privileged", "true")
 					}
 					e.Set("container.image.name", c.str("image"))
+				}
+			}
+		}
+		for _, k := range []string{"initContainers", "ephemeralContainers"} { // they can be privileged as well
+			v, _ := s[k].([]any)
+			for _, x := range v {
+				if m, ok := x.(map[string]any); ok && object(m).str("securityContext.privileged") == "true" {
+					e.Set("kubernetes.pod.privileged", "true")
 				}
 			}
 		}
@@ -230,7 +251,7 @@ func kubernetes(in *Input) (*event.Event, bool, error) {
 }
 
 func cloudtrail(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("eventSource") || !o.has("eventName") || !o.has("awsRegion") {
 		return nil, false, nil
 	}
@@ -256,7 +277,7 @@ func cloudtrail(in *Input) (*event.Event, bool, error) {
 }
 
 func dockerEvent(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("Type") || !o.has("Action") || !(o.has("Actor") || o.has("timeNano")) {
 		return nil, false, nil
 	}
@@ -281,7 +302,7 @@ func inside(e *event.Event, host string) {
 }
 
 func dockerLog(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("log") || !o.has("stream") || !o.has("time") {
 		return nil, false, nil
 	}
@@ -323,7 +344,7 @@ func containerOf(file string) string {
 }
 
 func osquery(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || !o.has("name") || !o.has("hostIdentifier") || !(o.has("columns") || o.has("snapshot")) {
 		return nil, false, nil
 	}
@@ -350,7 +371,7 @@ func osquery(in *Input) (*event.Event, bool, error) {
 // --- Tameng itself
 
 func gateway(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || o.str("tameng") != "gateway" {
 		return nil, false, nil
 	}
@@ -370,7 +391,7 @@ func gateway(in *Input) (*event.Event, bool, error) {
 // agentRecord trusts the field names of the Tameng agent, which writes this
 // schema itself.
 func agentRecord(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok || o.str("tameng") != "agent" {
 		return nil, false, nil
 	}
@@ -405,7 +426,7 @@ func agentRecord(in *Input) (*event.Event, bool, error) {
 // generic accepts any JSON object. Names of the Elastic Common Schema and the
 // most usual short names are understood.
 func generic(in *Input) (*event.Event, bool, error) {
-	o, ok := parseObject(in.Data)
+	o, ok := in.object()
 	if !ok {
 		return nil, false, nil
 	}

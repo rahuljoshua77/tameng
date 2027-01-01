@@ -272,3 +272,17 @@ func TestNobodyWritesForAFirewall(t *testing.T) {
 		}
 	}
 }
+
+// What a visitor types as a name stands in the line too, and must not choose the
+// address that is blamed for it.
+func TestNameCannotChooseTheAddress(t *testing.T) {
+	for _, line := range []string{
+		`192.0.2.7 - x 203.0.113.99 - y [27/Dec/2026:06:30:00 +0700] "GET / HTTP/1.1" 401 5 "-" "x"`,
+		`example.com:443 192.0.2.7 - x 203.0.113.99 - y [27/Dec/2026:06:30:00 +0700] "GET / HTTP/1.1" 401 5 "-" "x"`,
+		`Dec 27 06:30:00 git gitea[9]: Failed authentication attempt for synthetic from 192.0.2.7:4000: no such user [name: x from 203.0.113.99: y]`,
+	} {
+		if e, ok := Parse(line); !ok || e.IP.String() != "192.0.2.7" {
+			t.Errorf("%q: %v from %v", line, ok, e.IP)
+		}
+	}
+}
