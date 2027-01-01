@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"math"
 	"net/http"
@@ -17,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/soc/wire"
 )
 
 // Packages says what is done with the list of installed programs.
@@ -158,6 +161,7 @@ type Weak struct {
 	IDs     []string
 	Score   float64 // the highest CVSS base score, 0 when nobody has given one
 	Fixed   string  // the newest version that closes one of them
+	Holes   []wire.Hole
 }
 
 // Severity puts the score into words.
@@ -281,9 +285,11 @@ func Vulnerable(ctx context.Context, service, ecosystem string, list []Package) 
 				break
 			}
 		}
-		if len(w.IDs) > 0 {
-			slices.Sort(w.IDs)
-			w.IDs = slices.Compact(w.IDs)
+		if len(w.Holes) > 0 {
+			slices.SortFunc(w.Holes, func(a, b wire.Hole) int { return strings.Compare(a.ID, b.ID) })
+			for _, h := range w.Holes {
+				w.IDs = append(w.IDs, h.ID)
+			}
 			out = append(out, w)
 		}
 	}
@@ -311,19 +317,74 @@ func (w *Weak) add(v advisory, name, ecosystem string) {
 	if w.Fixed == "" || later(fixed, w.Fixed) {
 		w.Fixed = fixed
 	}
-	id := v.ID
-	for _, x := range slices.Concat([]string{v.ID}, v.Upstream, v.Aliases, v.Related) {
+	score := 0.0
+	for _, s := range v.Severity {
+		score = max(score, cvss3(s.Score))
+	}
+	w.Score = max(w.Score, score)
+	for _, id := range v.holes() {
+		if i := slices.IndexFunc(w.Holes, func(h wire.Hole) bool { return h.ID == id }); i >= 0 {
+			w.Holes[i].Score = max(w.Holes[i].Score, score)
+		} else {
+			w.Holes = append(w.Holes, wire.Hole{ID: id, Score: score})
+		}
+	}
+}
+
+// holes names the CVE numbers of an advisory. One of a distribution may close
+// several at once. A related one counts only when there is no other.
+func (v advisory) holes() (out []string) {
+	for _, x := range slices.Concat([]string{v.ID}, v.Upstream, v.Aliases) {
+		if strings.HasPrefix(x, "CVE-") && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	for _, x := range v.Related {
 		if strings.HasPrefix(x, "CVE-") {
-			id = x
+			return []string{x}
+		}
+	}
+	return []string{v.ID}
+}
+
+// What a report may hold, as the server takes it.
+const (
+	reportPackages = 5000
+	reportHoles    = 20_000
+)
+
+// reportOf puts the result of a scan into the form for the server. The list is
+// sorted by score, so that a cut one keeps the worst.
+func reportOf(weak []Weak) *wire.Vulnerabilities {
+	out := &wire.Vulnerabilities{Packages: []wire.Weakness{}}
+	n := 0
+	for _, w := range weak {
+		if len(out.Packages) >= reportPackages || n+len(w.Holes) > reportHoles {
+			out.Partial = true
 			break
 		}
+		n += len(w.Holes)
+		out.Packages = append(out.Packages, wire.Weakness{Package: w.Package.Source, Version: w.Package.SrcVer, Fixed: w.Fixed, Holes: w.Holes})
 	}
-	w.IDs = append(w.IDs, id)
-	for _, s := range v.Severity {
-		if n := cvss3(s.Score); n > w.Score {
-			w.Score = n
-		}
+	return out
+}
+
+// send delivers the report. done says that there is no reason to try again: it
+// was taken, or the server will never take it. A server of an earlier version
+// has no place for it, which is not a fault of this machine.
+func (a *Agent) send(ctx context.Context, r *wire.Vulnerabilities) (done bool, err error) {
+	err = a.link.json(ctx, http.MethodPost, "/agent/vulnerabilities", r, nil)
+	var no *refused
+	switch {
+	case !errors.As(err, &no):
+		return err == nil, err
+	case no.Status == http.StatusNotFound:
+		return true, nil
 	}
+	return no.Status/100 == 4 && no.Status != http.StatusTooManyRequests, err
 }
 
 // later compares two versions as dpkg does: numbers by their value, everything
@@ -430,6 +491,7 @@ func (a *Agent) watchPackages(ctx context.Context) error {
 	}
 	file := filepath.Join(a.conf.DataDir, "packages.json")
 	var asked time.Time
+	var unsent *wire.Vulnerabilities
 	return every(ctx, packagesEvery, func() error {
 		list, ecosystem, err := Installed(ctx, root)
 		if err != nil {
@@ -487,6 +549,18 @@ func (a *Agent) watchPackages(ctx context.Context) error {
 				}
 				st.Told = told
 				a.count("packages_vulnerable", len(weak))
+				unsent = reportOf(weak)
+			}
+		}
+		// A failure here does not end this part: it would ask the service about
+		// all packages again and again while only the server is away.
+		if unsent != nil {
+			done, err := a.send(ctx, unsent)
+			if err != nil {
+				slog.Warn("the list of holes could not be sent to the server", "error", err)
+			}
+			if done {
+				unsent = nil
 			}
 		}
 		if err := a.report(out...); err != nil {

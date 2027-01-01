@@ -44,6 +44,28 @@ type Hello struct {
 	Inventory    json.RawMessage `json:"inventory,omitempty"`
 }
 
+// Hole is one published weakness of an installed package that an update closes.
+type Hole struct {
+	ID    string  `json:"id"`              // usually a CVE number
+	Score float64 `json:"score,omitempty"` // CVSS base score, 0 when nobody has given one
+}
+
+// Weakness is an installed package with its holes.
+type Weakness struct {
+	Package string `json:"package"` // the source package, as advisories name it
+	Version string `json:"version"`
+	Fixed   string `json:"fixed_version"` // closes all of them
+	Holes   []Hole `json:"holes"`
+}
+
+// Vulnerabilities is everything that the last scan of an agent has found. What
+// was reported before and is not in it any more is closed, unless Partial says
+// that the list was cut.
+type Vulnerabilities struct {
+	Packages []Weakness `json:"packages"`
+	Partial  bool       `json:"partial,omitempty"`
+}
+
 // Order is a measure that the agent has to carry out, or to take back.
 type Order struct {
 	ID     int64           `json:"id"`

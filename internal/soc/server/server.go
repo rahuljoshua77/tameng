@@ -31,6 +31,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/soc/store"
 	"github.com/rahuljoshua77/tameng/internal/soc/tail"
 	"github.com/rahuljoshua77/tameng/internal/soc/ui"
+	"github.com/rahuljoshua77/tameng/internal/soc/vuln"
 	"github.com/rahuljoshua77/tameng/internal/system"
 )
 
@@ -46,6 +47,7 @@ type Server struct {
 	intel   *intel.Manager
 	catalog *rules.Catalog
 	respond *respond.Manager
+	vulns   *vuln.Manager
 	api     *api.API
 	cert    *certificate
 	files   *tail.Follower
@@ -146,7 +148,8 @@ func Open(ctx context.Context, conf Config, version string) (s *Server, err erro
 		}
 		s.respond.Consider(c.Incident.ID)
 	}
-	s.api = &api.API{Store: s.st, Catalog: s.catalog, Pipe: s.pipe, Intake: s.in, Queue: s.q, Intel: s.intel, Respond: s.respond, Health: s, Version: version, Trusted: conf.proxies, Hosts: conf.hosts(), Plain: conf.TLS.Off, UI: ui.Handler()}
+	s.vulns = vuln.NewManager(s.st, vuln.Options{Dir: filepath.Join(conf.DataDir, "vuln"), KEV: conf.Vulns.KEVURL, EPSS: conf.Vulns.EPSSURL, Client: intel.Client(conf.private, 2*time.Minute), Tell: s.tellExploited})
+	s.api = &api.API{Store: s.st, Catalog: s.catalog, Pipe: s.pipe, Intake: s.in, Queue: s.q, Intel: s.intel, Respond: s.respond, Vulns: s.vulns, Health: s, Version: version, Trusted: conf.proxies, Hosts: conf.hosts(), Plain: conf.TLS.Off, UI: ui.Handler()}
 	s.pipe.Seen = s.api.Show
 	if len(conf.Files) > 0 {
 		if s.files, err = tail.New(conf.Files, filepath.Join(conf.DataDir, "files.json")); err != nil {
@@ -309,6 +312,7 @@ func (s *Server) Run(ctx context.Context) error {
 	run(&works, func() { s.respond.Run(work) })
 	run(&works, func() { s.respond.Deliver(work) })
 	run(&works, func() { s.intel.Run(work) })
+	run(&works, func() { s.vulns.Run(work) })
 	run(&works, func() { s.guard(work) })
 	run(&works, func() { s.housekeeping(work) })
 

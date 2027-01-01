@@ -35,6 +35,7 @@ type Config struct {
 	Protected      []string     `json:"protected_networks"` // never blocked, whatever happens
 	GeoCSV         string       `json:"geo_csv"`
 	Intel          Intel        `json:"intel"`
+	Vulns          Vulns        `json:"vulnerabilities"`
 	BackupDir      string       `json:"backup_dir"`
 	BackupHours    int          `json:"backup_every_hours"` // 0 = only by hand
 	BackupKeep     int          `json:"backup_keep"`
@@ -56,6 +57,14 @@ type Syslog struct {
 	TCP  string   `json:"tcp"`
 	TLS  bool     `json:"tls"`  // for TCP, with the certificate of the server
 	From []string `json:"from"` // networks that may send
+}
+
+// Vulns says where the lists come from that rank the holes which agents find.
+// Both are whole files, so nothing about this installation leaves the network.
+// Without an address nothing is fetched; files in data_dir/vuln are used.
+type Vulns struct {
+	KEVURL  string `json:"kev_url"`  // the catalogue of exploited holes of CISA
+	EPSSURL string `json:"epss_url"` // the scores of FIRST, CSV, gzip or not
 }
 
 // Intel holds what feeds and reputation services need. Keys come from the
@@ -87,7 +96,7 @@ func LoadConfig(path string) (Config, error) {
 			return c, fmt.Errorf("%s: %w", path, err)
 		}
 	}
-	for name, to := range map[string]*string{"LISTEN": &c.Listen, "PUBLIC_URL": &c.PublicURL, "DATA_DIR": &c.DataDir, "TLS_CERT": &c.TLS.Cert, "TLS_KEY": &c.TLS.Key, "SYSLOG_UDP": &c.Syslog.UDP, "SYSLOG_TCP": &c.Syslog.TCP, "BACKUP_DIR": &c.BackupDir, "GEO_CSV": &c.GeoCSV} {
+	for name, to := range map[string]*string{"LISTEN": &c.Listen, "PUBLIC_URL": &c.PublicURL, "DATA_DIR": &c.DataDir, "TLS_CERT": &c.TLS.Cert, "TLS_KEY": &c.TLS.Key, "SYSLOG_UDP": &c.Syslog.UDP, "SYSLOG_TCP": &c.Syslog.TCP, "BACKUP_DIR": &c.BackupDir, "GEO_CSV": &c.GeoCSV, "KEV_URL": &c.Vulns.KEVURL, "EPSS_URL": &c.Vulns.EPSSURL} {
 		if v := os.Getenv("TAMENG_SERVER_" + name); v != "" {
 			*to = v
 		}
@@ -164,6 +173,13 @@ func (c *Config) check() error {
 		if u != "" {
 			if err := intel.CheckURL(u); err != nil {
 				return fmt.Errorf("intel: %w", err)
+			}
+		}
+	}
+	for _, u := range []string{c.Vulns.KEVURL, c.Vulns.EPSSURL} {
+		if u != "" {
+			if err := intel.CheckURL(u); err != nil {
+				return fmt.Errorf("vulnerabilities: %w", err)
 			}
 		}
 	}

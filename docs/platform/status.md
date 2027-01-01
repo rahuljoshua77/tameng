@@ -14,7 +14,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 | Delivery over HTTP, files, syslog (UDP, TCP) and from an agent; repeated deliveries count once | `TestDelivery`, `TestSyslog`, `TestWithServer`, `TestDeliveryAgainstAllOdds` |
 | Nothing confirmed is lost, also when the process is killed in the middle | `TestCrash` compares with a run that was not disturbed; the load test counts what was sent and what arrived |
 | Decoding, times, masking of secrets | Examples for the built-in decoders (`TestDecode` and its neighbours), and the seed cases of the fuzz tests on every run. `make fuzz` (30 seconds each for the decoders and for the Sigma parser) is run by hand and is not part of the CI |
-| Every built-in rule | `TestBuiltinRules`: each of the 139 rules that alert has a description, a response, a confidence, an entity, an ATT&CK technique and tactic (the rules about Tameng itself need none), at least one test that fires and one that stays silent; 313 tests in all. The 44 rules that only select events are tested through those above them. The rules also ran over recorded logs of others, [see below](#recorded-logs-of-others) |
+| Every built-in rule | `TestBuiltinRules`: each of the 140 rules that alert has a description, a response, a confidence, an entity, an ATT&CK technique and tactic (the rules about Tameng itself need none), at least one test that fires and one that stays silent; 315 tests in all. The 44 rules that only select events are tested through those above them. The rules also ran over recorded logs of others, [see below](#recorded-logs-of-others) |
 | Counting, sequences, unusual values, silence | Tests of the engine, and through the server |
 | Ten attack scenarios, from the line to the alert, the incident, the notification, the block and its end | `TestScenarios`, through the real interface |
 | Work on incidents: assign, note, escalate, close with a result, export. Overview, list, rule and audit log agree afterwards | `TestWorkOnIncidents` |
@@ -35,6 +35,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 
 | | What is missing |
 |---|---|
+| [Vulnerabilities](vulnerabilities.md) of the fleet | Tests with invented lists and an invented report cover the ranking, the alert and the page's routes. No real fleet has reported to it, the dashboard page was not tried in a browser, and the download of the real lists was not run from the server |
 | Agent on Linux and Windows | The tests of the agent run on Linux in the CI, and its kernel sensor and the checks of files while they are written run as root against real kernels (see above). It was built for Windows and has not run there; it ran on macOS. The programs that it calls (`nft`, `usermod`, `loginctl`, `journalctl`, `wevtutil`) were replaced by stand-ins in the tests, so no measure was carried out for real on Linux or Windows |
 | Kubernetes, systemd units, the agent container, the Compose file of the gateway | Checked by the tools that read them (`kustomize`, `docker compose config`, `systemd-analyze verify`), never started |
 | auditd rules | Written after the documentation, never loaded |
@@ -55,7 +56,7 @@ What works, how that is known, and what is missing. The four groups are meant li
 | Scenarios of CrowdSec | Can be expressed as correlations. Its YAML files are not read |
 | Cloud and services | AWS, Google Cloud, Azure, Microsoft Entra, GitHub, Okta, Google Workspace: decoders after the documentation, a few rules each. They deliver through a relay that you set up, because the server fetches nothing from a cloud by itself. [Keycloak](keycloak.md): events and admin events, nine rules for the common and critical problems |
 | Setup of a machine | About 30 checks on Linux, 4 on macOS, none on Windows. Common advice, not the text of a standard |
-| Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen |
+| Vulnerable packages | Debian, Ubuntu, Alpine, Rocky and Alma, through the API of OSV. Tried with real images of Debian 12 and Alpine 3.18. Programs that did not come as a package are not seen. Only holes that an update closes are listed. See [Vulnerabilities](vulnerabilities.md) |
 | Databases | The logs of PostgreSQL and MySQL. No connection to a database |
 | Endpoint | On Linux from 5.8 with BTF, on amd64 and arm64, the [kernel](kernel.md) reports every program and connection. On other Linux systems the agent looks at `/proc` every two seconds, and what lives shorter needs auditd. On Windows it reads the event log (with Sysmon, programs and connections); on macOS it does not see programs and connections at all |
 | Measures on machines | Linux only. Windows and macOS are only watched |

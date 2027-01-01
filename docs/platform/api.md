@@ -167,6 +167,11 @@ Labels hold names of sources, such as `syslog:192.0.2.1` or `agent:web-1`, and o
 | POST | `/api/v1/channels` | admin | Create or change a notification channel |
 | POST | `/api/v1/channels/{id}/test` | admin | Send a test message |
 | DELETE | `/api/v1/channels/{id}` | admin | Remove a notification channel |
+| GET | `/api/v1/vulnerabilities` | viewer, analyst, responder, admin | Holes of installed packages, the most urgent first |
+| GET | `/api/v1/vulnerabilities/summary` | viewer, analyst, responder, admin | How many holes are open, where, and how fresh the lists are |
+| GET | `/api/v1/vulnerabilities/export` | viewer, analyst, responder, admin | The same list as CSV, at most 10,000 rows |
+| POST | `/api/v1/vulnerabilities/{id}/accept` | analyst, responder, admin | Accept the risk of a hole for a while, with a reason |
+| DELETE | `/api/v1/vulnerabilities/{id}/accept` | analyst, responder, admin | Take the acceptance back |
 | GET | `/api/v1/feeds` | viewer, analyst, responder, admin | List intelligence feeds and their state |
 | POST | `/api/v1/feeds` | admin | Create or change a feed |
 | POST | `/api/v1/feeds/{id}/sync` | analyst, responder, admin | Fetch a feed now |
@@ -205,5 +210,6 @@ Labels hold names of sources, such as `syslog:192.0.2.1` or `agent:web-1`, and o
 | POST | `/api/v1/agent/events` | agent | Deliver observations, one JSON object on each line |
 | POST | `/api/v1/agent/hello` | agent | Report the state and fetch work |
 | POST | `/api/v1/agent/actions/{id}` | agent | Report what became of a measure |
+| POST | `/api/v1/agent/vulnerabilities` | agent | Report all holes of the installed packages |
 
 <!-- end routes -->

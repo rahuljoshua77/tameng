@@ -366,6 +366,19 @@ func (s *Server) tell(now time.Time, action string, fields map[string]string, te
 	return err
 }
 
+// tellExploited puts an event about a machine with exploited holes into the
+// pipeline, so that the rules, incidents and channels treat it like any other.
+func (s *Server) tellExploited(fields map[string]string, text string) error {
+	now := time.Now().UTC()
+	b, err := json.Marshal(map[string]any{"tameng": "agent", "time": now.Format(time.RFC3339Nano), "dataset": "host.packages", "category": "configuration", "action": "vulnerability-exploited", "outcome": "failure", "message": text,
+		"log": map[string]string{"product": "tameng", "service": "vulnerabilities"}, "fields": fields})
+	if err != nil {
+		return err
+	}
+	// An error is returned also when the queue is full, so that it is tried again.
+	return s.in.Add(ingest.Record{Source: "tameng", Format: "tameng-agent", Received: now, Data: string(b)})
+}
+
 // Problems lists what is wrong, the serious things first.
 func (s *Server) Problems() []api.Problem {
 	s.watch.mu.Lock()

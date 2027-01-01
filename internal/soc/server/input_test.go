@@ -186,6 +186,7 @@ func TestMissingIds(t *testing.T) {
 	good := map[string]string{
 		"/users/{id}": `{"role":"viewer"}`, "/incidents/{id}": `{"status":"investigating"}`, "/incidents/{id}/notes": `{"text":"x"}`, "/rules/{id}/enabled": `{"on":true}`, "/agents/{id}/enabled": `{"on":true}`,
 		"/actions/{id}/reject": `{"reason":"x"}`, "/agent/actions/{id}": `{"ok":true,"result":"x"}`,
+		"/vulnerabilities/{id}/accept": `{"reason":"x","days":30}`,
 	}
 	n := 0
 	for _, e := range api.Table() {

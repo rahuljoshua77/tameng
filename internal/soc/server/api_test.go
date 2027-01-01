@@ -38,6 +38,7 @@ var lowest = map[string]string{
 	"POST /feeds": "admin", "POST /feeds/{id}/sync": "analyst", "DELETE /feeds/{id}": "admin", "POST /reputation/ask": "analyst",
 	"PUT /agents/{id}/enabled": "admin", "DELETE /agents/{id}": "admin", "GET /enrollments": "admin", "POST /enrollments": "admin", "DELETE /enrollments/{id}": "admin",
 	"POST /assets": "analyst", "DELETE /assets/{id}": "admin", "PUT /sources": "analyst",
+	"POST /vulnerabilities/{id}/accept": "analyst", "DELETE /vulnerabilities/{id}/accept": "analyst",
 	"GET /system/config": "admin", "PUT /system/settings": "admin", "POST /system/pause": "responder", "POST /system/backup": "admin",
 	"GET /audit": "admin", "GET /audit/check": "admin", "GET /dead-letters": "analyst", "POST /dead-letters/retry": "analyst", "DELETE /dead-letters": "admin",
 }
@@ -53,7 +54,7 @@ func TestEveryRouteWithEveryRole(t *testing.T) {
 	}
 	nobody := &client{x: x, http: http.DefaultClient}
 	open := map[string]bool{"POST /login": true, "GET /openapi.json": true, "POST /agent/enroll": true}
-	machines := map[string][]string{"POST /ingest": {"ingest", "gateway", "admin"}, "GET /enforce/decisions": {"enforcer", "gateway", "agent", "admin"}, "GET /enforce/blocklist": {"enforcer", "gateway", "admin"}, "POST /agent/events": {"agent"}, "POST /agent/hello": {"agent"}, "POST /agent/actions/{id}": {"agent"}}
+	machines := map[string][]string{"POST /ingest": {"ingest", "gateway", "admin"}, "GET /enforce/decisions": {"enforcer", "gateway", "agent", "admin"}, "GET /enforce/blocklist": {"enforcer", "gateway", "admin"}, "POST /agent/events": {"agent"}, "POST /agent/hello": {"agent"}, "POST /agent/actions/{id}": {"agent"}, "POST /agent/vulnerabilities": {"agent"}}
 	n := 0
 	for _, e := range api.Table() {
 		name := e.Method + " " + e.Path

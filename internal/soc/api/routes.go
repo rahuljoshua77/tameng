@@ -8,6 +8,7 @@ import (
 )
 
 var (
+	holeQ  = []string{"q: text in the identifier, package or machine", "host: one machine", "priority: now, soon, planned or low", "status: open (without it), accepted, resolved or all"}
 	paging = []string{"limit: at most 500, 50 without it", "offset: how many to skip"}
 	times  = []string{"range: for example 24h or 7d, ending now", "from: RFC 3339", "to: RFC 3339"}
 	eventQ = append([]string{"source", "agent", "host", "dataset", "category", "action", "outcome", "src: source address", "dst: destination address", "ip: either of them", "user", "q: text", "field.NAME: value of any other field, * at the end as wildcard"}, times...)
@@ -97,6 +98,13 @@ func (a *API) routes() []route {
 		{"POST", "/channels/{id}/test", Admin, "Send a test message", nil, nil, (*call).testChannel, nil},
 		{"DELETE", "/channels/{id}", Admin, "Remove a notification channel", nil, nil, (*call).dropChannel, nil},
 
+		// Holes of installed packages
+		{"GET", "/vulnerabilities", viewers, "Holes of installed packages, the most urgent first", nil, List[store.Vulnerability]{}, (*call).vulnerabilities, join(holeQ, paging)},
+		{"GET", "/vulnerabilities/summary", viewers, "How many holes are open, where, and how fresh the lists are", nil, vulnerabilitySummary{}, (*call).vulnerabilityCounts, nil},
+		{"GET", "/vulnerabilities/export", viewers, "The same list as CSV, at most 10,000 rows", nil, nil, (*call).exportVulnerabilities, holeQ},
+		{"POST", "/vulnerabilities/{id}/accept", analysts, "Accept the risk of a hole for a while, with a reason", acceptIn{}, nil, (*call).acceptVulnerability, nil},
+		{"DELETE", "/vulnerabilities/{id}/accept", analysts, "Take the acceptance back", nil, nil, (*call).unacceptVulnerability, nil},
+
 		// Intelligence
 		{"GET", "/feeds", viewers, "List intelligence feeds and their state", nil, feedsOut{}, (*call).feeds, nil},
 		{"POST", "/feeds", Admin, "Create or change a feed", feedIn{}, idOut{}, (*call).saveFeed, nil},
@@ -142,6 +150,7 @@ func (a *API) routes() []route {
 		{"POST", "/agent/events", Agent, "Deliver observations, one JSON object on each line", nil, ingestOut{}, (*call).agentEvents, nil},
 		{"POST", "/agent/hello", Agent, "Report the state and fetch work", wire.Hello{}, wire.Orders{}, (*call).hello, nil},
 		{"POST", "/agent/actions/{id}", Agent, "Report what became of a measure", wire.Result{}, nil, (*call).result, nil},
+		{"POST", "/agent/vulnerabilities", Agent, "Report all holes of the installed packages", wire.Vulnerabilities{}, nil, (*call).agentVulnerabilities, nil},
 	}
 }
 

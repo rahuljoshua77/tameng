@@ -56,6 +56,24 @@ tameng:
     - {name: critical, fires: true, events: [{event.category: configuration, event.action: package-vulnerable, package.name: openssl, vulnerability.severity: critical, host.name: app-1, log.product: tameng, log.service: packages}]}
     - {name: medium, fires: false, events: [{event.category: configuration, event.action: package-vulnerable, package.name: openssl, vulnerability.severity: medium, host.name: app-1, log.product: tameng, log.service: packages}]}
 ---
+title: Installed package has a hole that is exploited in the wild
+id: package-exploited
+description: A hole of an installed package stands in the catalogue of known exploited vulnerabilities of CISA, so attacks that use it happen. This needs packages.vulnerabilities at the agent, and the catalogue at the server.
+tags: [attack.initial_access, attack.t1190]
+falsepositives: [A package that is installed and not used, 'A distribution that has closed the hole in its own version, when the advisory does not know']
+level: high
+logsource: {product: tameng, service: vulnerabilities}
+detection:
+  selection: {event.action: vulnerability-exploited}
+  condition: selection
+tameng:
+  confidence: 0.8
+  entity: [host.name, package.name]
+  response: [Install the version in package.fixed_version or a newer one today., 'Look for traces of an attack on this machine, because the hole is being used.']
+  tests:
+    - {name: exploited, fires: true, events: [{event.category: configuration, event.action: vulnerability-exploited, package.name: openssl, host.name: app-1, log.product: tameng, log.service: vulnerabilities}]}
+    - {name: only scanned, fires: false, events: [{event.category: configuration, event.action: package-vulnerable, package.name: openssl, vulnerability.severity: medium, host.name: app-1, log.product: tameng, log.service: packages}]}
+---
 title: Attack tool was installed as a package
 id: package-attack-tool
 description: A program for scanning, guessing passwords or tunnelling was installed from the packages of the distribution. On a server it has no business.
