@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/rahuljoshua77/tameng/compare/v0.3.0...v0.4.0) (2027-01-01)
+
+
+### Features
+
+* connect AWS, Google Cloud and Kong, and show all live settings ([4f58d07](https://github.com/rahuljoshua77/tameng/commit/4f58d070698502e3d0efee56c29cd0133cbde27a))
+* connect AWS, Google Cloud and Kong, and show all live settings ([bcbe943](https://github.com/rahuljoshua77/tameng/commit/bcbe94314568e618a1f50b2424a4f086e32f9505))
+
+
+### Bug Fixes
+
+* keep attack addresses in evidence, mask more personal data, and bring docs and config in line with the code ([f97a752](https://github.com/rahuljoshua77/tameng/commit/f97a7520d349442e6caed4084e5159d3c1724127))
+* keep attack addresses in evidence, mask more personal data, and bring docs and config in line with the code ([8eb7aa6](https://github.com/rahuljoshua77/tameng/commit/8eb7aa66ec2d94024c1d40801376b464938d9218))
+
 ## [0.3.0](https://github.com/rahuljoshua77/tameng/compare/v0.2.0...v0.3.0) (2026-12-31)
 
 
