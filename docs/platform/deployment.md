@@ -50,7 +50,7 @@ docker compose -f deploy/platform/docker-compose.yml up -d --build
 docker compose -f deploy/platform/docker-compose.yml logs server | grep -A3 Dashboard
 ```
 
-[The file](../../deploy/platform/docker-compose.yml) publishes the port on 127.0.0.1 only. Change that when agents on other machines have to reach it. The container has no root, no capabilities and a read-only file system. The profile `agent` also watches the machine that Docker runs on.
+[The file](../../deploy/platform/docker-compose.yml) publishes the port on 127.0.0.1 only. Change that when agents on other machines have to reach it. The container has no root, no capabilities and a read-only file system. The profile `agent` also watches the machine that Docker runs on. It does not yet see its packages or files; see [what is still to do](../../README.md#to-do-high-priority).
 
 ## Kubernetes
 
@@ -73,7 +73,7 @@ kubectl -n tameng create secret generic tameng-agent \
 kubectl apply -k deploy/kubernetes/agent -n tameng
 ```
 
-The agents read the log of the nodes, important files, processes and the audit log of the API server. The audit log has to be [switched on](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/) in the API server first; managed clusters deliver it through the log service of the provider, from where it has to be sent to `/api/v1/ingest`.
+The agents read the log of the nodes, important files, processes and the audit log of the API server. They do not yet list the packages of the node or search its files for malware; see [what is still to do](../../README.md#to-do-high-priority). The audit log has to be [switched on](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/) in the API server first; managed clusters deliver it through the log service of the provider, from where it has to be sent to `/api/v1/ingest`.
 
 ## Behind a reverse proxy
 
