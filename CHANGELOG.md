@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.2](https://github.com/rahuljoshua77/tameng/compare/v0.5.1...v0.5.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* update bundled dependency license versions ([8882200](https://github.com/rahuljoshua77/tameng/commit/8882200c8ec2dc7bffb1094f0d6b62019bafc518))
+* update vulnerable libraries of the Caddy module, harden defaults and scan for malware ([2a9c27b](https://github.com/rahuljoshua77/tameng/commit/2a9c27bf53030acc973dc1a7f2482a4fbda0e969))
+* update vulnerable libraries of the Caddy module, harden defaults and scan for malware ([4b32789](https://github.com/rahuljoshua77/tameng/commit/4b32789f2cf6916122a3b72670fe263d8ff87c5e))
+
 ## [0.5.1](https://github.com/rahuljoshua77/tameng/compare/v0.5.0...v0.5.1) (2027-01-01)
 
 
