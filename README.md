@@ -7,6 +7,7 @@
 **Threat detection and response in one program: machines, networks, clouds and websites, from the log line to the block that ends by itself.**
 
 [![CI](https://github.com/rahuljoshua77/tameng/actions/workflows/ci.yml/badge.svg)](https://github.com/rahuljoshua77/tameng/actions/workflows/ci.yml)
+[![Virus scan](https://github.com/rahuljoshua77/tameng/actions/workflows/virus-scan.yml/badge.svg)](https://github.com/rahuljoshua77/tameng/actions/workflows/virus-scan.yml)
 [![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -57,6 +58,17 @@ For real use, start with [Getting started](docs/platform/getting-started.md): a 
 | `tameng readiness` | Says what enforce mode would have refused so far, and which of it looks like a mistake |
 
 One Linux machine without a server: `sudo tameng watch -install` blocks whoever attacks it, from now on and after every start, also at the ports of containers. `tameng blocks` shows who is blocked, `tameng block` and `tameng unblock` add or lift one. [How it works and how to take it back](docs/logs.md#protect-a-machine).
+
+## Check before you trust it
+
+| Check | How |
+|---|---|
+| The download is whole | The installer compares it with `SHA256SUMS` of the release, and installs nothing when they differ |
+| The binary was built here, from this code | `gh attestation verify <file> --repo rahuljoshua77/tameng`, with the [GitHub CLI](https://cli.github.com). Releases after 0.5.1 carry this proof |
+| No known malware | [ClamAV scans](https://github.com/rahuljoshua77/tameng/actions/workflows/virus-scan.yml) the code and the binaries on every change and every week, and a release is not published when it finds something |
+| You want to see it yourself | `scripts/virus-scan.sh` runs the same scan on your clone, with Docker |
+
+A virus scan finds known malware only, so a clean result is not proof that software is safe. The code is open to read. Tameng detects attacks, so its rules and tests contain patterns of attacks, and another antivirus program may warn about them in a clone.
 
 ## See an attack
 

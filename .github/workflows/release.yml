@@ -39,6 +39,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write # the three are for the proof of where the binaries come from
+      attestations: write
+      artifact-metadata: write
     env:
       TAG: ${{ needs.release-please.outputs.tag }}
     steps:
@@ -52,6 +55,12 @@ jobs:
           cache: false
       - run: make test
       - run: make release VERSION="$TAG"
+      - name: No known malware in what is published
+        run: scripts/virus-scan.sh dist
+      # Anybody can then check a download with: gh attestation verify <file> --repo <this repository>
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/tameng_*
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
