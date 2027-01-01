@@ -4,7 +4,7 @@ SIL Open Font License 1.1, and the names of the techniques of MITRE ATT&CK, whic
 (c) 2026 The MITRE Corporation, reproduced and distributed with its permission.
 
 
-==== github.com/dustin/go-humanize v1.0.1 (LICENSE)
+==== github.com/dustin/go-humanize v1.1.0 (LICENSE)
 
 Copyright (c) 2005-2008  Dustin Sallings <dustin@spy.net>
 
@@ -60,7 +60,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== github.com/mattn/go-isatty v0.0.20 (LICENSE)
+==== github.com/mattn/go-isatty v0.0.24 (LICENSE)
 
 Copyright (c) Yasuhiro MATSUMOTO <mattn.jp@gmail.com>
 
@@ -73,7 +73,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-==== github.com/ncruces/go-strftime v1.0.0 (LICENSE)
+==== github.com/ncruces/go-strftime v1.1.0 (LICENSE)
 
 MIT License
 
@@ -129,7 +129,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== go.yaml.in/yaml/v3 v3.0.4 (LICENSE)
+==== go.yaml.in/yaml/v3 v3.0.6 (LICENSE)
 
 
 This project is covered by two different licenses: MIT and Apache.
@@ -183,7 +183,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 
-==== go.yaml.in/yaml/v3 v3.0.4 (NOTICE)
+==== go.yaml.in/yaml/v3 v3.0.6 (NOTICE)
 
 Copyright 2011-2016 Canonical Ltd.
 
@@ -262,7 +262,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== modernc.org/libc v1.67.6 (LICENSE)
+==== modernc.org/libc v1.80.1 (LICENSE)
 
 Copyright (c) 2017 The Libc Authors. All rights reserved.
 
@@ -293,7 +293,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== modernc.org/libc v1.67.6 (LICENSE-3RD-PARTY.md)
+==== modernc.org/libc v1.80.1 (LICENSE-3RD-PARTY.md)
 
 # Third-Party Software Notices
 
@@ -633,7 +633,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== modernc.org/memory v1.11.0 (LICENSE)
+==== modernc.org/memory v1.12.1 (LICENSE)
 
 Copyright (c) 2017 The Memory Authors. All rights reserved.
 
@@ -664,7 +664,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== modernc.org/memory v1.11.0 (LICENSE-GO)
+==== modernc.org/memory v1.12.1 (LICENSE-GO)
 
 Copyright (c) 2009 The Go Authors. All rights reserved.
 
@@ -695,7 +695,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-==== modernc.org/memory v1.11.0 (LICENSE-MMAP-GO)
+==== modernc.org/memory v1.12.1 (LICENSE-MMAP-GO)
 
 Copyright (c) 2011, Evan Shaw <edsrzf@gmail.com>
 All rights reserved.
@@ -724,7 +724,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 
-==== modernc.org/sqlite v1.46.1 (LICENSE)
+==== modernc.org/sqlite v1.64.0 (LICENSE)
 
 Copyright (c) 2017 The Sqlite Authors. All rights reserved.
 
