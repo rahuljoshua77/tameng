@@ -1,12 +1,16 @@
 Tameng
 Copyright 2026 rahuljoshua77
 
-The dashboard bundles the B612 typeface, Copyright 2012 The B612 Project Authors,
-under the SIL Open Font License 1.1 (internal/admin/ui/fonts/OFL.txt).
+The dashboards bundle the B612 typeface, Copyright 2012 The B612 Project Authors,
+under the SIL Open Font License 1.1 (internal/admin/ui/fonts/OFL.txt and
+internal/soc/ui/static/fonts/OFL.txt).
 
 The names and numbers of tactics and techniques are those of MITRE ATT&CK.
 (c) 2026 The MITRE Corporation. This work is reproduced and distributed with the
 permission of The MITRE Corporation.
+
+The programs for the kernel in internal/soc/kernel/programs.go can be used under
+Apache-2.0 or GPL-2.0-only, as its SPDX line says.
 
 The program contains the libraries modernc.org/sqlite (BSD-3-Clause) and
 go.yaml.in/yaml/v3 (MIT and Apache-2.0) with those that they need. All licence

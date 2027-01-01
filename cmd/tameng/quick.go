@@ -21,11 +21,11 @@ func protect(args []string) error {
 	enforce := fs.Bool("enforce", false, "refuse attacks from the start instead of only reporting them")
 	listen := fs.String("listen", "", "address for visitors (default 127.0.0.1:8080, or a free port)")
 	data := fs.String("data", "tameng-data", "folder for keys, logs and what was learned")
-	_ = fs.Parse(args)
-	target := fs.Arg(0)
-	if target == "" || fs.NArg() > 1 {
+	rest := parse(fs, args) // flags may stand after the address: tameng protect URL -enforce
+	if len(rest) != 1 || rest[0] == "" {
 		return errors.New("name the address of your application, for example: tameng protect http://127.0.0.1:3000")
 	}
+	target := rest[0]
 	if !strings.Contains(target, "://") {
 		target = "http://" + target
 	}

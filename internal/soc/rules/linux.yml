@@ -448,7 +448,9 @@ detection:
     event.action: kernel-module-loaded
   known:
     driver.name: [nvidia, nvidia_drm, nvidia_uvm, vboxdrv, vboxnetflt, vmmon, vmnet, zfs, spl, wl, falco, wireguard]
-  condition: selection and not known
+  sensor:
+    kernel.module.name|exists: true
+  condition: selection and not known and not sensor
 tameng:
   confidence: 0.55
   entity: [host.name, driver.name]
@@ -456,6 +458,7 @@ tameng:
   tests:
     - {name: rootkit, fires: true, lines: ['Dec  1 08:00:00 web-1 kernel: [  123.456789] diamorphine: loading out-of-tree module taints kernel.']}
     - {name: graphics card, fires: false, lines: ['Dec  1 08:00:00 web-1 kernel: [  123.456789] nvidia: loading out-of-tree module taints kernel.']}
+    - {name: the kernel sensor has its own rule, fires: false, events: [{event.category: process, event.action: kernel-module-loaded, process.name: insmod, kernel.module.name: x, host.name: web-1, log.product: tameng, log.service: kernel}]}
 ---
 title: Logs were stopped or removed
 id: linux-logs-tampered

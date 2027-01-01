@@ -96,6 +96,9 @@ func main() {
 		fmt.Print(usage)
 		os.Exit(2)
 	}
+	if os.Getenv("TAMENG_LOG") == "json" {
+		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	}
 	if own := map[string]func([]string) error{"protect": protect, "watch": watchLogs, "logs": readLogs, "server": runServer, "agent": runAgent, "rules": runRules, "doctor": doctor, "blocks": showBlocks, "block": blockOne, "unblock": unblock}[os.Args[1]]; own != nil {
 		if err := own(os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "Error:", err)
@@ -109,9 +112,6 @@ func main() {
 	days := fs.Int("days", 14, "readiness only: how far to look back")
 	adapt := fs.Bool("agents", false, "drill only: play attackers that adapt, without and with protection")
 	_ = fs.Parse(os.Args[2:])
-	if os.Getenv("TAMENG_LOG") == "json" {
-		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
-	}
 	var err error
 	switch os.Args[1] {
 	case "init":

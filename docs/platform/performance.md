@@ -1,10 +1,10 @@
 # Performance of the platform
 
-Measured with `make load` on an Apple M3 laptop (8 processors, macOS, SSD) with go1.26.12 on 27 December 2026. The test starts a server of its own in an empty directory, delivers invented logs over HTTP and uses the dashboard's interface as people would. **The sender runs on the same machine** and takes processor time from the server.
+Measured with `make load` on an Apple M3 laptop (8 processors, macOS, SSD) with go1.26.12 on 27 December 2026. The test starts a server of its own in an empty directory, delivers invented logs over HTTP and uses the dashboard's interface as people would. **The sender runs on the same machine** and takes processor time from the server. The server listens on a loopback address with TLS switched off, so the cost of TLS is not in the numbers.
 
 ## Steady load
 
-A mix of SSH, web, firewall and application events, 20 seconds for each row:
+A mix of SSH, web, firewall and application events, 20 seconds for each row. 70 of 100 records are lines of a web access log, 10 are SSH logins, 10 are firewall messages and 10 are JSON events of an application. Four senders deliver ten times a second, compressed with gzip, each with an `Idempotency-Key`: at 1,000 events a second a delivery holds 25 records, at 10,000 it holds 250. "Processors used" is the processor time of the server process for each second, and "Memory" is the memory that it holds at the end of the row.
 
 | Events a second | Processed a second | Delay, middle | 95% | 99% | Processors used | Memory |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -49,10 +49,14 @@ Sent 540,715 records, processed 540,715. The data directory then had 731 MB, or 
 
 - **Weeks.** The longest run took a few minutes. How a database with a month of events behaves was not measured.
 - **Other machines.** A small virtual server with a slow disk will be slower. Run `make load` there.
+- **TLS and a network.** Sender and server were on one machine without TLS. Every sign-in and every request over TLS costs more.
+- **Many sources.** The senders were four connections that deliver one kind of mix. Thousands of syslog senders or agents were not tried.
 - **Your events.** Windows and Kubernetes events are longer, and take more time and space.
 - **Other products.** No comparable measurement of Wazuh, CrowdSec or others was made, so there is no claim that Tameng is faster than they are as a platform. Only the [gateway](../benchmark.md#speed) was measured next to CrowdSec and Coraza.
 
 ## Repeat it
+
+`make load` takes 15 seconds for each row; add `-each 20s` for the length of the first table.
 
 ```sh
 make load                                       # about three minutes

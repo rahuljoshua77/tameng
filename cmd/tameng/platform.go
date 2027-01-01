@@ -266,11 +266,14 @@ func runRules(args []string) error {
 			return err
 		}
 		for _, t := range r.Tests {
-			mark := "ok    "
-			if t.Error != "" {
+			mark, note := "ok    ", t.Error
+			if !t.OK() {
 				mark = "FAILED"
+				if note == "" {
+					note = fmt.Sprintf("a finding was expected: %t, it came: %t", t.Want, t.Got)
+				}
 			}
-			fmt.Printf("%s  %s: %s %s\n", mark, t.Rule, t.Test, t.Error)
+			fmt.Printf("%s  %s: %s %s\n", mark, t.Rule, t.Test, note)
 		}
 		for _, a := range r.Advice {
 			fmt.Println("note   ", a)

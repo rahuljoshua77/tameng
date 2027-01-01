@@ -15,7 +15,19 @@ body:
       label: Steps to reproduce
     validations:
       required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - Gateway (tameng serve, protect)
+        - Server (tameng server)
+        - Agent (tameng agent)
+        - Module for Caddy
+        - Command line on one machine (watch, logs, doctor)
+        - Documentation or deployment files
   - type: input
     id: version
     attributes:
-      label: Commit, Go version and operating system
+      label: Version, operating system and how you run it
+      description: The output of `tameng version`, or the commit. For example "v0.3.0, Ubuntu 24.04, systemd".

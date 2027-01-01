@@ -1,8 +1,13 @@
 .git
+.github
+AUDIT
 bin
+caddy
 data
 deploy
+dist
 docs
 testdata
+tools
 .env
 tameng.json

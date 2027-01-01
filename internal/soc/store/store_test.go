@@ -187,6 +187,28 @@ func TestUsers(t *testing.T) {
 	}
 }
 
+// An address from which somebody signed in stays that of a person for the whole
+// day, also after the session ended by a logout or a new password.
+func TestRecentLoginsOutliveTheSession(t *testing.T) {
+	s := fresh(t)
+	id, err := s.AddUser(ctx, "Admin", "admin", "hash", true)
+	must(t, err)
+	now := time.Now()
+	must(t, s.AddSession(ctx, Session{Hash: "h", UserID: id, Created: now, Seen: now, Expires: now.Add(time.Hour), IP: "203.0.113.5"}))
+	must(t, s.Audit(ctx, Entry{Actor: "Admin", IP: "203.0.113.5", Action: "login"}))
+	must(t, s.Audit(ctx, Entry{Actor: "Admin", IP: "203.0.113.9", Action: "login.failed"}))
+	if l, err := s.RecentLogins(ctx, now.Add(-time.Hour)); err != nil || len(l) != 1 || l[0] != "203.0.113.5" {
+		t.Errorf("%v %v", l, err)
+	}
+	must(t, s.DropSession(ctx, "h"))
+	if l, err := s.RecentLogins(ctx, now.Add(-time.Hour)); err != nil || len(l) != 1 || l[0] != "203.0.113.5" {
+		t.Errorf("after the logout, the address is no longer known: %v %v", l, err)
+	}
+	if l, _ := s.RecentLogins(ctx, now.Add(time.Hour)); len(l) != 0 {
+		t.Errorf("a login of the past is not recent: %v", l)
+	}
+}
+
 func TestEnrollment(t *testing.T) {
 	s := fresh(t)
 	must(t, s.AddEnrollment(ctx, "servers", "e", "alice", time.Now().Add(time.Hour), 1))

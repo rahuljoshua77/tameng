@@ -14,7 +14,7 @@ The steps and the rules were run against Keycloak 26.8.4: its console log, its J
 kc.sh start --log="console,file" --log-level="info,org.keycloak.events:debug"   # or KC_LOG and KC_LOG_LEVEL
 ```
 
-`--log=console,file` also writes `data/log/keycloak.log`. **Never use `trace` for the events**: the log listener then adds the cookies of the visitor to every line. In the admin console, switch on *Realm settings, Events, Admin events settings, Save events* for the administration. The representation of what was changed is only needed for `keycloak-realm-admin-given`; it also needs the option `include-representation` of the `jboss-logging` listener (`--spi-events-listener--jboss-logging--include-representation=true`). Tameng keeps neither the representation nor the e-mail address of an event.
+`--log=console,file` also writes `data/log/keycloak.log`. **Never use `trace` for the events**: the log listener then adds the cookies of the visitor to every line. In the admin console, switch on *Realm settings, Events, Admin events settings, Save events* for the administration. The representation of what was changed is only needed for `keycloak-realm-admin-given`; it also needs the option `include-representation` of the `jboss-logging` listener (`--spi-events-listener--jboss-logging--include-representation=true`). Tameng reads it only to see whether the role `realm-admin` is given, and does not keep it. It also removes the `email` detail of an event. See [What Tameng keeps](#what-tameng-keeps) for what stays.
 
 **2. Switch on the access log, or use the one of your proxy.** `--http-access-log-enabled=true --http-access-log-file-enabled=true` writes `data/log/keycloak-http-access.log`. Behind a reverse proxy, use its access log instead. For the addresses of visitors to be right in both logs, Keycloak needs `--proxy-headers=xforwarded` (or `forwarded`).
 
@@ -35,7 +35,7 @@ kc.sh start --log="console,file" --log-level="info,org.keycloak.events:debug"   
 | In Kubernetes | Mount a volume for `data/log` and read it with an agent, or send lines from your log shipper to `POST /api/v1/ingest?format=keycloak` |
 | Without an agent | The events of the Admin REST API (`GET /admin/realms/{realm}/events`, `/admin-events`) also go to `POST /api/v1/ingest?format=keycloak` |
 
-The `keycloak` format reads the line of the log listener, the JSON log of Keycloak (`--log-console-output=json`) and the JSON of the Admin REST API. The rest of the log of Keycloak is kept as plain lines. A failed login in Keycloak is a failed login for every rule about [guessing and spraying](rule-catalogue.md), with nothing to configure.
+The `keycloak` format reads the line of the log listener, the JSON log of Keycloak (`--log-console-output=json`, where the line sits in `message` and the logger is `org.keycloak.events`) and the JSON of the Admin REST API (one object, or the array that `/events` and `/admin-events` return). The values may be quoted or not. When the format is named, as in the lists above, the rest of the log of Keycloak is kept as plain lines (dataset `keycloak.log`, with the level), so that one file can be read whole. Without a name, only events are taken for Keycloak. A failed login in Keycloak is a failed login for every rule about [guessing and spraying](rule-catalogue.md#logins), with nothing to configure.
 
 ## Try it, and check it
 
@@ -57,13 +57,28 @@ The second line starts with `read as: keycloak.events N`. If something is silent
 
 Usernames are kept, because a rule must say whose account is attacked. In Keycloak they are often e-mail addresses. They are stored like the data of every other source, in the store of the server.
 
+## What Tameng keeps
+
+An event of Keycloak becomes an event with the same names as every other source:
+
+| Field | From |
+|---|---|
+| `event.action`, `event.outcome` | `login` for `LOGIN`, `LOGIN_ERROR` and `CLIENT_LOGIN_ERROR`; otherwise the type of the event or the operation. The outcome is a failure when the event has an `error` |
+| `source.ip`, `user.name` | `ipAddress`, and the `username` detail, or else the id of the user. A failed login of a client without a name uses the id of the client |
+| `keycloak.event`, `keycloak.operation`, `keycloak.resource_type`, `keycloak.resource_path` | The type of an event, and of an admin event the operation and what it touched |
+| `keycloak.realm`, `keycloak.client`, `keycloak.user` | The realm (its name, else its id), the client and the id of the user |
+| `keycloak.privileged` | `true` when a role mapping gives `realm-admin`, or the role `admin` of the master realm. Needs the representation (step 1) |
+| `keycloak.forged` | `true` when a line looks forged, see the last row of the table below. Such an event has no address and no user, so nothing can be blocked because of it |
+
+The events have the datasets `keycloak.events` and `keycloak.admin`, and `log.product` is `keycloak`. The message is the line as Keycloak wrote it, with the representation replaced by `[omitted]` and without the details that name a person: `email`, `first_name`, `last_name`, their `previous_` and `updated_` forms, and `identity_provider_identity`. **Every other detail stays in the message**, for example redirect addresses and other values of a profile that Keycloak writes. Tameng does not know all of them. Look at a few events of that kind before you keep Keycloak events for long, and shorten the time that events are kept if they hold what you do not want to have. See [Personal data](security.md#personal-data).
+
 ## What is covered
 
 Researched in the [security advisories of Keycloak](https://github.com/keycloak/keycloak/security/advisories) and its [advice for a reverse proxy](https://www.keycloak.org/server/reverseproxy). Only the common and the critical are here.
 
 | Problem | Rules | Remarks |
 |---|---|---|
-| Guessing and spraying on the login | `login-brute-force`, `login-spraying`, `login-distributed`, `login-guessed` | Also for the login of clients (`CLIENT_LOGIN_ERROR`) |
+| Guessing and spraying on the login | `login-brute-force`, `login-spraying`, `login-distributed`, and with a success after them `login-guessed-account`, `login-spraying-success`, `login-distributed-success` | Also for the login of clients (`CLIENT_LOGIN_ERROR`, by the id of the client). The rules for SSH, such as `login-guessed`, do not apply: Keycloak events are not SSH |
 | Account takeover through the reset of a password ([GHSA-6qm4-x97f-55fh](https://github.com/keycloak/keycloak/security/advisories/GHSA-6qm4-x97f-55fh), critical, fixed in 26.4.15, 26.6.6 and 26.7.2) | `keycloak-reset-flood`, `keycloak-takeover` | Sees the attempts and what follows. Only the update removes the flaw |
 | Second factor deleted with a known password ([GHSA-8g9r-9wjw-37j4](https://github.com/advisories/GHSA-8g9r-9wjw-37j4), moderate) | `keycloak-takeover` | Only when it follows a reset |
 | Administrators: rights escalated, realm administrator given ([GHSA-2qxf-v3g6-73v9](https://github.com/keycloak/keycloak/security/advisories/GHSA-2qxf-v3g6-73v9)) | `keycloak-rights-given`, `keycloak-realm-admin-given` | Needs the admin events |

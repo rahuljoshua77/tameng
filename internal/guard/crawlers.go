@@ -97,6 +97,9 @@ func (c *crawlers) check(agent string, ip netip.Addr, now time.Time) int8 {
 // CrawlerKnown reports whether an address has been checked.
 func (g *Guard) CrawlerKnown(ip netip.Addr) bool {
 	c := g.crawlers
+	if c == nil { // verify_crawlers is off
+		return false
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.known[ip].result != 0

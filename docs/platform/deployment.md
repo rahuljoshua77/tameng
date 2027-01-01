@@ -23,16 +23,29 @@ An event took about 1.35 KB in the [load test](performance.md), including the or
 
 Shorten the time under **Settings** if the disk is smaller. Alerts, incidents and the events that prove them are kept separately and need little. Add twice the size of the queue, and the space for backups if they are on the same disk. The server warns when less than 5% or 2 GB are free. It calls that critical below 512 MB, or below 2 GB if this is less than 2% of the disk.
 
+## Ports
+
+| Port | Setting | Who may reach it |
+|---|---|---|
+| 8443 | `listen` | People with a browser, agents, gateways and the programs that deliver or read events. Loopback by default |
+| your choice, for example 5514 (UDP and TCP) or 6514 (TCP with TLS) | `syslog.udp`, `syslog.tcp` | Only the devices in `syslog.from`. Off unless you set it |
+
+The server answers with HTTPS. Without files it makes a certificate itself and agents check its fingerprint; for a certificate of your own, or a proxy that ends TLS, see [TLS](configuration.md#tls) and [Behind a reverse proxy](#behind-a-reverse-proxy).
+
+An agent listens on no port. Agents and gateways connect to the server, so only that port has to be open to them. The server connects out to the feeds, reputation services and notification channels that you set up on the dashboard.
+
 ## systemd
 
-[`deploy/systemd/tameng-server.service`](../../deploy/systemd/tameng-server.service) contains the commands as comments. The server runs as its own user, without capabilities apart from low ports, and can write only to `/var/lib/tameng-server`.
+Install the program with [`scripts/install.sh`](../../scripts/install.sh), see [Linux service](../deployment.md#linux-service), or build it with `make build`.
+
+[`deploy/systemd/tameng-server.service`](../../deploy/systemd/tameng-server.service) contains the commands as comments. The server runs as its own user, without capabilities apart from low ports, and can write only to `/var/lib/tameng-server`. A `backup_dir` outside of it needs `ReadWritePaths=` in the unit.
 
 [`deploy/systemd/tameng-agent.service`](../../deploy/systemd/tameng-agent.service) runs as root, because logs, processes of other users and nftables need it, but with most capabilities taken away.
 
 ## Docker
 
 ```sh
-cp .env.example deploy/platform/.env      # set TAMENG_SERVER_PUBLIC_URL and TAMENG_SERVER_KEY
+cp .env.example deploy/platform/.env      # uncomment and set TAMENG_SERVER_PUBLIC_URL and TAMENG_SERVER_KEY
 docker compose -f deploy/platform/docker-compose.yml up -d --build
 docker compose -f deploy/platform/docker-compose.yml logs server | grep -A3 Dashboard
 ```
@@ -51,7 +64,7 @@ kubectl apply -k deploy/kubernetes/server -n tameng
 kubectl -n tameng port-forward service/tameng-server 8443
 ```
 
-There is one replica and no more, with a volume. A network policy allows only what is needed. For the nodes, make a token under **Endpoints** that is valid for as many machines as there are nodes:
+There is one replica and no more, with a volume. A network policy allows only what is needed. `server.json` puts the backups on the same volume as the data, so copy them elsewhere, or mount a second volume for `backup_dir`. For the nodes, make a token under **Endpoints** that is valid for as many machines as there are nodes:
 
 ```sh
 kubectl label namespace tameng pod-security.kubernetes.io/enforce=privileged
@@ -104,6 +117,14 @@ One server cannot take over from another by itself. What this means:
 - Departments or sites that must be independent get a server each.
 
 If you need uninterrupted detection over several machines, use a product that was built for clusters, such as Wazuh with OpenSearch.
+
+## Upgrade and remove
+
+How to [upgrade](operations.md#upgrade) is in the operations guide: make a backup, replace the program, restart, and upgrade the agents afterwards. With Docker Compose, `git pull` and `docker compose -f deploy/platform/docker-compose.yml up -d --build` replace the program. With Kubernetes, set `newTag` in the `kustomization.yaml` files to the new release and apply them again.
+
+To remove the server, stop it (`sudo systemctl disable --now tameng-server`) and delete the unit, `/etc/tameng-server` and `/var/lib/tameng-server`. The directory holds the databases with events, incidents and the audit log, and `master.key`. Delete it, and the backups, when your rules for keeping data allow it. With Compose, `down -v` deletes the volume as well. With Kubernetes, `kubectl delete -k deploy/kubernetes/server -n tameng` leaves the volume `data-tameng-server-0` and the secret `tameng-server`.
+
+To remove an agent, choose **Refuse this agent** under **Endpoints**, stop the agent (`sudo systemctl disable --now tameng-agent`), and delete the unit, `/etc/tameng-agent` and `/var/lib/tameng-agent`. Blocks and an isolation that the agent made stay in the firewall of the machine until you run `sudo nft delete table inet tameng_agent`.
 
 ## Before you rely on it
 

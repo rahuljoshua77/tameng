@@ -190,6 +190,7 @@ title: Malware found by the virus scanner
 id: windows-malware-found
 description: The virus protection of Windows found something.
 tags: [attack.execution, attack.t1204.002]
+falsepositives: ['A test file such as EICAR that an administrator uses to try the virus protection', 'A harmless file that the protection flagged wrongly; the name of the threat tells']
 level: medium
 detection:
   selection: {event.action: malware-found}

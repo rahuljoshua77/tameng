@@ -120,6 +120,7 @@ type API struct {
 	hub      hub
 	stats    []*routeStat
 	closing  atomic.Bool
+	beat     heartbeat
 	replays  sync.Mutex // one at a time, because it reads a lot
 	retries  sync.Mutex
 	backups  sync.Mutex
@@ -221,13 +222,33 @@ func (a *API) Close() {
 }
 
 func (a *API) ready(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-	defer cancel()
-	if a.closing.Load() || a.Store.Ping(ctx) != nil {
+	if a.closing.Load() || !a.alive(r.Context()) {
 		http.Error(w, "not ready", http.StatusServiceUnavailable)
 		return
 	}
 	fmt.Fprintln(w, "ready")
+}
+
+// heartbeat is the last answer of the database to /readyz.
+type heartbeat struct {
+	mu sync.Mutex
+	at time.Time
+	ok bool
+}
+
+// alive asks the database at most once a second. Everybody may call /readyz and
+// /statusz, and a question is a write, so that a flood of probes must not become
+// a flood of writes.
+func (a *API) alive(ctx context.Context) bool {
+	a.beat.mu.Lock()
+	defer a.beat.mu.Unlock()
+	if !a.beat.at.IsZero() && time.Since(a.beat.at) < time.Second {
+		return a.beat.ok
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	a.beat.at, a.beat.ok = time.Now(), a.Store.Ping(ctx) == nil
+	return a.beat.ok
 }
 
 // status is for monitoring from outside. Unlike /readyz it also fails when the

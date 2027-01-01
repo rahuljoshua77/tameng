@@ -13,17 +13,29 @@ It is off by default. Turn it on in the configuration and restart:
 Only a visitor that no customer resembles, and only in `enforce` mode:
 
 - it opened an address from `decoy_paths`, or used a decoy credential (see [Hide a decoy](autonomous-attackers.md#what-you-can-do))
-- or it was refused for the way of a program: scanning, guessing paths or parameters, probing with payloads, asking for secret files or the API documentation, scraping
+- or it was refused for the way of a program: scanning tools, guessing paths or parameters, probing with payloads, asking for secret files, for the API documentation or for a GraphQL schema, reading the scripts of the site, scraping. In the [attack map](attack-map.md) these are the methods `scanner-tooling`, `content-discovery`, `param-mining`, `payload-probing`, `secret-file-probe`, `spec-probe`, `graphql-introspection`, `frontend-harvest` and `data-scrape`
 
-Others can make the browser of a customer send a request, with a page of their own or with a link. So a request that comes from another site never counts, and one that opens an address counts only for what takes many requests, such as guessing paths.
+Others can make the browser of a customer send a request, with a page of their own or with a link. So a request that comes from another site never counts, and one that opens an address (a navigation of the browser) counts only for guessing paths or parameters and probing with payloads, which take many requests.
 
-Never in the maze: anybody who sends a session cookie or a token that the maze has not handed out, addresses that several regular users share, visitors that Tameng knows as regular users, networks in `allow_networks`, search engines that are verified, and assessments that identify themselves with a User-Agent from `maze.spare_agents` (default `ARTEX-Assessment/`, the label that ARTEX sends when an engagement asks for one). They are treated as before.
+Never in the maze: anybody who sends a session cookie or a token that the maze has not handed out, addresses that several regular users share, visitors that Tameng knows as regular users, networks in `allow_networks`, search engines that are verified, and assessments that identify themselves with a User-Agent from `maze.spare_agents` (default `ARTEX-Assessment/`, the label that ARTEX sends when an engagement asks for one). They are treated as before. Nobody enters from a log or from the port for web servers that ask (`auth_listen`): only the reverse proxy serves the maze.
 
-A visitor leaves when it has been quiet for `maze.hold_minutes`. Nobody is blocked for it: the incident says what gave the visitor away and that it was kept.
+A visitor leaves when it has been quiet for `maze.hold_minutes`. Nobody is blocked for it: the incident says what gave the visitor away and that it was kept. The journal notes the catch, and again at 10, 100, 1,000 and 10,000 requests.
+
+## Settings
+
+| Setting | Default | Allowed |
+|---|---|---|
+| `maze.enabled` | `false` | `true` or `false` |
+| `maze.hold_minutes` | 60 | 1 to 1,440 |
+| `maze.delay_ms` | 200 | 0 to 5,000 |
+| `maze.max_delay_seconds` | 5 | 0 to 30 |
+| `maze.spare_agents` | `["ARTEX-Assessment/"]` | Each prefix has at least four characters, or every visitor would be spared |
+
+A wrong value stops Tameng from starting. The [configuration](configuration.md) has the other settings.
 
 ## What it finds there
 
-Every path exists and none of it is read from your application or your database. The pages are made from a keyed hash of the address, so the same address always gives the same page, which is what an attacker that checks its own findings twice needs to see.
+Every path exists and none of it is read from your application or your database. The pages are made from a keyed hash of the path, so the same path always gives the same page, which is what an attacker that checks its own findings twice needs to see. Only the keys and passwords, and what the visitor changed itself, differ from one visitor to the next.
 
 | It looks for | It finds |
 |---|---|
@@ -34,6 +46,7 @@ Every path exists and none of it is read from your application or your database.
 | Files and requests it should not reach | A path out of the directory returns a system file, an address of the metadata service returns a credential |
 | A way around a refusal | The console says no to the outside, and yes to a header of the inside, a token that nobody checks, or a path trick |
 | Secrets | `.env`, `.git/config`, dumps and configuration files with a credential |
+| A debug switch | `debug=1` and similar parameters add internal details and a key to the answer |
 | A login | Weak passwords of the administrator, and the credentials that it found |
 | Changing and deleting | The answer is yes, and what it changed stays changed for this visitor |
 

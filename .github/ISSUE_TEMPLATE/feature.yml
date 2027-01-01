@@ -1,0 +1,19 @@
+name: Feature or missed attack
+description: Something Tameng should do, or an attack that gets through
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An attack that gets through and could hurt many sites is better reported in private, see the security policy. Do not paste real traffic: use invented names, emails and addresses.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should happen?
+      description: For an attack, say what the attacker sends and which log line or request shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it needed, and how do you do it today?

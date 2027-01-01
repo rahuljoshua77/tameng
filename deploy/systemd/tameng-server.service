@@ -5,6 +5,9 @@
 # sudo cp tameng-server.service /etc/systemd/system/ && sudo systemctl enable --now tameng-server
 # sudo journalctl -u tameng-server | grep -A3 Dashboard                                 (the first password)
 # Secrets go to /etc/tameng-server/server.env, one NAME=value per line, mode 0600.
+# Upgrade: replace /usr/local/bin/tameng, then sudo systemctl restart tameng-server.
+# The unit sets TAMENG_SERVER_DATA_DIR. When you run "tameng server restore" or
+# "password" by hand, set the same variable, or put data_dir in server.json.
 [Unit]
 Description=Tameng server: detection and response
 Documentation=https://github.com/rahuljoshua77/tameng
@@ -27,6 +30,8 @@ MemoryMax=4G
 StateDirectory=tameng-server
 StateDirectoryMode=0700
 # To read logs of this machine ("files" in server.json): SupplementaryGroups=adm
+# Backups go to "backup_dir" in server.json. Outside of /var/lib/tameng-server the
+# unit has to be allowed to write there: ReadWritePaths=/backup/tameng
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes

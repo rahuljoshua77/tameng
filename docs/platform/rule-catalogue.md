@@ -2,11 +2,13 @@
 
 The rules that come with Tameng. Their text, with the tests and the advice for each alert, is on the dashboard under **Detection rules** and in [`internal/soc/rules`](../../internal/soc/rules). The [guide](rules.md) explains how to write your own.
 
-Confidence is the estimate of the author, not a measured rate. The dashboard shows the share of false positives that your own results give for each rule.
+Confidence is the estimate of the author, not a measured rate. The dashboard shows the share of false positives that your own results give for each rule. Severity is the `level` of the rule. The harmless causes that the author knows of are in the `falsepositives` of each rule, which the dashboard shows next to every alert.
+
+Rules that only select events for other rules, such as a failed login, are counted in the first line below but not listed. They are in the same files and never alert by themselves.
 
 <!-- begin rules, written by make docs -->
 
-139 rules raise alerts and carry 312 tests. 44 more only select events for them. Together they touch 105 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+139 rules raise alerts and carry 313 tests. 44 more only select events for them. Together they touch 105 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 

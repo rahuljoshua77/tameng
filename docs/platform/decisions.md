@@ -14,7 +14,7 @@ What was decided, why, and what it costs. The sources are the documentation of t
 
 **Decision.** State and events are SQLite files, through [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite), a translation of SQLite to Go. One file of events for each day.
 
-**Why.** Nothing to install, to update or to secure. One writer and many readers fit this work exactly. A backup is a copy of files. The driver needs no C compiler, so one binary runs everywhere.
+**Why.** Nothing to install, to update or to secure. One writer and many readers fit this work exactly. A backup is a set of files that is made while the server runs, and a restore puts them back. The driver needs no C compiler, so one binary runs everywhere.
 
 **Alternatives.** PostgreSQL would allow several servers and costs an installation. OpenSearch gives full-text search and costs gigabytes of memory. ClickHouse is made for this, but for amounts far beyond the aim.
 
@@ -40,7 +40,7 @@ What was decided, why, and what it costs. The sources are the documentation of t
 
 **Why.** Load comes in bursts, and attackers can cause them. Wazuh describes [a queue in memory that drops events when it is full](https://documentation.wazuh.com/current/user-manual/manager/wazuh-server-queue.html). Here a full queue slows down the senders, who have their own store on the disk.
 
-**Cost.** Each batch waits for the disk once, which takes a few milliseconds.
+**Cost.** Each batch waits for the disk once, which takes a few milliseconds. Deliveries that arrive at the same time share one flush.
 
 ## 6. Correlate in one goroutine, match in many
 

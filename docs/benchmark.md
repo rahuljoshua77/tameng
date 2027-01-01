@@ -153,3 +153,27 @@ go run ./cmd/benchmark -half b -new-visitor -rules ordinary legitimate.zip
 ```
 
 The program reads the archives without unpacking them, sends nothing over the network and prints no value of any request. The first command takes about a minute, the second about ten on a laptop.
+
+The flags go before `attacks`, `ordinary` or `tests`:
+
+| Flag | Meaning |
+|---|---|
+| `-half a\|b\|all` | `a` is the half that the rules were tuned on, `b` the other one, `all` (the default) both |
+| `-limit N` | For `ordinary`: at most `N` requests of each site, `0` for all |
+| `-new-visitor` | For `ordinary`: after a refusal the next request comes from somebody else, so that only the causes count and not their consequences |
+| `-rules` | For `ordinary`: list the rules behind the refusals |
+| `-level N` | For `tests`: the highest paranoia level of the rules whose tests are used (default `4`) |
+| `-strict` | For `tests`: with [`app.strict_paths`](configuration.md#app) for the whole site |
+| `-show` | For `tests`: list every test with the wrong outcome |
+
+The tests of the Core Rule Set and the CrowdSec hub need two files that a script makes from their repositories. It needs Ruby 3 or newer, reads the folders and sends nothing. `FOLDER` and `OUTPUT` are existing folders:
+
+```sh
+git clone --depth 1 https://github.com/coreruleset/coreruleset FOLDER/crs
+git clone --depth 1 https://github.com/crowdsecurity/hub FOLDER/cshub
+ruby scripts/convert-tests.rb FOLDER OUTPUT
+
+go run ./cmd/benchmark -half b tests OUTPUT/crs.jsonl
+go run ./cmd/benchmark -half b -strict tests OUTPUT/crs.jsonl
+go run ./cmd/benchmark -half b tests OUTPUT/cve.jsonl
+```

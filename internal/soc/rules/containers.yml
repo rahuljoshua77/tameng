@@ -74,6 +74,7 @@ title: Anonymous access to the Kubernetes API
 id: kubernetes-anonymous
 description: Somebody without an account got an answer from the API, other than for health and version.
 tags: [attack.initial_access, attack.discovery, attack.t1190, attack.t1613]
+falsepositives: ['A cluster that opens some paths to everybody on purpose, such as the keys for service account tokens', 'A load balancer or a monitor of the provider that asks for other paths without an account']
 level: high
 logsource: {product: kubernetes, service: audit}
 detection:
@@ -133,6 +134,7 @@ title: Alert of Falco
 id: falco-alert
 description: Falco reported something inside a container that it considers serious.
 tags: [attack.execution, attack.t1610]
+falsepositives: ['A shell that an administrator opened in a container to debug', 'A Falco rule that was not tuned for the workloads of this cluster']
 level: medium
 logsource: {product: falco}
 detection:

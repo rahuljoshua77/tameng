@@ -1,5 +1,12 @@
 /bin/
 /data/
 /dist/
+/tameng
+/tameng-data/
 /tameng.json
 .env
+channel.key
+*.test
+.DS_Store
+# A local working note of an audit, not part of the project.
+/AUDIT/

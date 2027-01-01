@@ -31,7 +31,7 @@ ADDRESS       VERDICT  WHAT                               REQUESTS  LAST SEEN   
 203.0.113.40  watch    Port scan                          5         12-26 15:38  scan.ports: tried 11 closed ports
 ```
 
-`-list plain` prints the addresses alone, the other [formats](#hand-the-blocks-to-a-firewall) in theirs.
+`-list plain` prints the addresses alone, the other [formats](#hand-the-blocks-to-a-firewall) in theirs. `-n 100` shows more than the first 25 visitors. A log that holds no line in a known format ends with an error.
 
 ## Protect a machine
 
@@ -47,15 +47,19 @@ There is nothing to configure. Whoever attacks a service of the machine is dropp
 |---|---|
 | `sudo tameng blocks` | Who is blocked, why and for how long |
 | `sudo tameng unblock IP` | Lets somebody in again, at once |
-| `sudo tameng block IP -for 2h -why TEXT` | Blocks somebody yourself |
+| `sudo tameng block IP -for 2h -why TEXT` | Blocks somebody yourself, for 24 hours unless `-for` says otherwise, at most 720 hours |
 | `sudo tameng watch -install -allow 198.51.100.0/24` | Never blocks this network; can be repeated |
-| `sudo tameng watch -remove` | Takes back the service and all blocks |
+| `sudo tameng watch -remove` | Takes back the service and all blocks. The files stay |
 
-**You do not lock yourself out.** The address from which you are logged in by SSH when you start or install it, the addresses of the machine itself, its name servers, `allow_networks` and `trusted_proxies` are never dropped. If your address changes and you do get blocked, wait: every block ends by itself, even when Tameng is no longer running.
+These commands talk to the Tameng that runs on this machine. They look for it in the folders `tameng-data`, `data` and `/var/lib/tameng-watch`; name another one with `-data FOLDER`. A folder that belongs to root needs `sudo`.
 
-`-install` writes `/etc/tameng/watch.json`, `/var/lib/tameng-watch` and the service `tameng-watch`. The service may change the firewall and read logs, and nothing else. An existing `watch.json` is kept.
+**You do not lock yourself out.** The address from which you are logged in by SSH when you start or install it, the addresses of the machine itself, its name servers, `allow_networks` and `trusted_proxies` are never dropped. If your address changes and you do get blocked, wait: every block ends by itself, even when Tameng is no longer running. A block lasts 5 minutes the first time, then 30 minutes, 2 hours and 24 hours for somebody who comes back; one that was made from a log starts at 2 hours, and one made by hand lasts as long as you say. The steps begin again 24 hours after a block has ended.
 
-Without file names, Tameng looks for the usual logs of nginx, Apache, Caddy, Traefik, logins, mail and the firewall, and for the system log of systemd. It starts at the end of each file: what happened before does not get anybody blocked. The dashboard works as always.
+`-install` writes `/etc/tameng/watch.json`, `/var/lib/tameng-watch` and the service `tameng-watch`. The service may change the firewall and read logs, and nothing else. An existing `watch.json` is kept. When the program does not stand under `/usr` or `/opt`, a copy goes to `/usr/local/bin/tameng`, because a service cannot start a program from a home folder. `-remove` leaves `watch.json` and `/var/lib/tameng-watch` in place.
+
+Without file names, Tameng looks for the usual logs of nginx, Apache, Caddy, Traefik, logins, mail and the firewall, and for the system log of systemd. It reads the system log through `journalctl` only when neither `/var/log/auth.log` nor `/var/log/secure` can be read. It starts at the end of each file: what happened before does not get anybody blocked. A file that appears later is read from its beginning. The dashboard works as always, on a free port when `127.0.0.1:9797` is taken: `tameng doctor` prints where.
+
+Lines about the machine itself (loopback) and about a proxy that is named in `trusted_proxies` are skipped. `-syslog 127.0.0.1:5514` also takes system log messages by UDP.
 
 For a permanent service, name them in the configuration:
 
@@ -118,7 +122,7 @@ The file is replaced as a whole within five seconds after a change, and only the
 [`deploy/firewall`](../deploy/firewall/tameng-firewall.path) contains two systemd units that load the nftables file whenever it changes.
 
 - Blocks while observing are not exported, and neither are addresses that several visitors share. For IPv6 the network of the customer (/64) is listed.
-- Blocks end by themselves, and disappear from the file.
+- Blocks end by themselves, and disappear from the file. The kernel holds at most 60,000 addresses; if there are more, those whose blocks end last stay.
 - **Privacy.** Tameng otherwise stores pseudonyms only. With `firewall` or a block list it keeps the addresses of blocked visitors, encrypted in its state and readable in the firewall or that file. An address can be personal data, so have your legal or compliance team agree first.
 
 Firewalls that fetch lists by themselves, such as those of Palo Alto, Fortinet and OPNsense, take the `plain` file. Publish it with your web server, for the address of the firewall only.
@@ -147,14 +151,14 @@ Whoever is blocked should not even reach the machine:
       "ipv4": { "name": "tameng4", "id": "..." }, "ipv6": { "name": "tameng6", "id": "..." } } ] }
 ```
 
-- **Cloudflare:** create an IP list, and a rule that blocks what is in it: `ip.src in $tameng`. The token needs *Account Filter Lists: Edit* and nothing else.
-- **AWS WAF:** create the IP sets, and a rule in the web ACL that blocks them. The account needs `wafv2:GetIPSet` and `wafv2:UpdateIPSet` for these two. For CloudFront use the region `us-east-1` and the scope `CLOUDFRONT`.
+- **Cloudflare:** create an IP list, and a rule that blocks what is in it: `ip.src in $tameng`. `account` and `list` are the numbers of the account and of the list, 32 hexadecimal digits each. The token comes from `TAMENG_CLOUDFLARE_TOKEN` and needs *Account Filter Lists: Edit* and nothing else.
+- **AWS WAF:** create the IP sets, and a rule in the web ACL that blocks them. `ipv4` and `ipv6` name the sets (`name` and `id`); one of the two is enough. The keys come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN`), and the account needs `wafv2:GetIPSet` and `wafv2:UpdateIPSet` for these sets. For CloudFront use the region `us-east-1` and the scope `CLOUDFRONT`.
 - **The whole list is replaced**, so give Tameng a list of its own. Changes arrive within 30 seconds, at most 10,000 addresses.
 - The same addresses are left out as in a file, and the same applies to privacy: blocked addresses leave your network and are stored by that provider.
 - **After setting it up**, block a test address such as `192.0.2.1` on the dashboard and look whether it appears in the list of the provider within 30 seconds. If it does not, the log of Tameng says what the provider answered.
 
 ## Wazuh, Splunk and other SIEMs
 
-Every decision is one line of JSON in `data_dir/journal/events-DATE.jsonl`, with pseudonyms instead of addresses. [`deploy/wazuh/tameng_rules.xml`](../deploy/wazuh/tameng_rules.xml) turns them into alerts and shows the lines for the agent. The rules follow the documentation of Wazuh and have not been run in a Wazuh installation yet.
+Every decision is one line of JSON in `data_dir/journal/events-DATE.jsonl`, with pseudonyms instead of addresses. The fields are `time`, `ref`, `event` (`request`, `verdict`, `patch`, `operator` or `system`), `client`, `session`, `route`, `status`, `action`, `enforced`, `observed`, `score`, `method`, `rules`, `incident`, `note` and `evidence_enc`, the evidence masked and encrypted. With [capture](configuration.md#capture-for-follow-up), `capture_enc` holds addresses, device and request, or `capture` when you chose plain text. The file of one day stops at 512 MiB, and what is left out is counted in `tameng_journal_dropped_total`. `tameng journal FILE` reads a file with the evidence decrypted. [`deploy/wazuh/tameng_rules.xml`](../deploy/wazuh/tameng_rules.xml) turns them into alerts and shows the lines for the agent. The rules follow the documentation of Wazuh and have not been run in a Wazuh installation yet.
 
 The gateway watches what comes in over the network. Files, processes, packages and the setup of a machine are the work of the [Tameng agent](platform/getting-started.md), or of Wazuh if you have it.

@@ -17,14 +17,18 @@ import (
 // event, and a login is a login for every rule about guessing and spraying.
 
 var (
-	reKCAnchor = regexp.MustCompile(`(?:^|[\s\])])((?:type|operationType)=["']?[A-Za-z_]+["']?, realmId=.*)$`)
-	reKCTime   = regexp.MustCompile(`^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?)`)
-	reKCPair   = regexp.MustCompile(`^(\w+)=("[^"]*"|'[^']*'|[^,\s]*)(?:, |$)`)
-	reKCType   = regexp.MustCompile(`^[A-Z][A-Z_]{2,80}$`)
-	reKCEmail  = regexp.MustCompile(`(, email=)(?:"[^"]*"|'[^']*'|[^,]*)`)
-	reKCUser   = regexp.MustCompile(`(?:^|, )username=(?:"([^"]*)"|'([^']*)'|([^,]*))`)
-	reKCLevel  = regexp.MustCompile(`^\d{4}-\d\d-\d\d[ T][\d:.,]+\s+([A-Z]{4,5})\s`)
+	reKCAnchor   = regexp.MustCompile(`(?:^|[\s\])])((?:type|operationType)=["']?[A-Za-z_]+["']?, realmId=.*)$`)
+	reKCTime     = regexp.MustCompile(`^(\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?)`)
+	reKCPair     = regexp.MustCompile(`^(\w+)=("[^"]*"|'[^']*'|[^,\s]*)(?:, |$)`)
+	reKCType     = regexp.MustCompile(`^[A-Z][A-Z_]{2,80}$`)
+	reKCPersonal = regexp.MustCompile(`(, (?:(?:previous_|updated_)?(?:email|first_name|last_name)|identity_provider_identity)=)(?:"[^"]*"|'[^']*'|[^,]*)`)
+	reKCUser     = regexp.MustCompile(`(?:^|, )username=(?:"([^"]*)"|'([^']*)'|([^,]*))`)
+	reKCLevel    = regexp.MustCompile(`^\d{4}-\d\d-\d\d[ T][\d:.,]+\s+([A-Z]{4,5})\s`)
 )
+
+// kcPersonal are the details of an event that name a person. A rule has no use
+// for them, and the user of an event is known by username and id.
+var kcPersonal = []string{"email", "first_name", "last_name", "previous_email", "updated_email", "previous_first_name", "updated_first_name", "previous_last_name", "updated_last_name", "identity_provider_identity"}
 
 // The fields that Keycloak writes before the details, which a visitor can
 // influence. Only these are read from the front of a line.
@@ -116,10 +120,11 @@ func keycloakLine(in *Input, at time.Time) (*event.Event, bool) {
 	}
 	r.realm, r.client, r.user, r.ip, r.errText = cmp.Or(seen["realmName"], seen["realmId"]), seen["clientId"], seen["userId"], seen["ipAddress"], seen["error"]
 	r.resourceType, r.resourcePath = seen["resourceType"], seen["resourcePath"]
-	message := reKCEmail.ReplaceAllString(in.Data, "${1}[omitted]") // the address is of no use to a rule
-	if i := strings.Index(rest, ", representation="); i >= 0 {      // what was changed may hold personal data
+	// The e-mail address and the names of a person are of no use to a rule.
+	message := reKCPersonal.ReplaceAllString(in.Data, "${1}[omitted]")
+	if i := strings.Index(rest, ", representation="); i >= 0 { // what was changed may hold personal data
 		r.privileged = kcPrivileged(r.realm, rest[i:])
-		message = reKCEmail.ReplaceAllString(in.Data[:m[2]+i], "${1}[omitted]") + ", representation=[omitted]"
+		message = reKCPersonal.ReplaceAllString(in.Data[:m[2]+i], "${1}[omitted]") + ", representation=[omitted]"
 	}
 	if at.IsZero() {
 		if t := reKCTime.FindString(in.Data); t != "" {
@@ -147,7 +152,9 @@ func keycloakJSON(in *Input, o object) (*event.Event, bool, error) {
 	}
 	delete(o, "representation")
 	if d, ok := o["details"].(map[string]any); ok {
-		delete(d, "email")
+		for _, k := range kcPersonal {
+			delete(d, k)
+		}
 	}
 	message := in.Data
 	if b, err := json.Marshal(o); err == nil {
