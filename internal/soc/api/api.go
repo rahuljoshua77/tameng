@@ -34,6 +34,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/soc/respond"
 	"github.com/rahuljoshua77/tameng/internal/soc/rules"
 	"github.com/rahuljoshua77/tameng/internal/soc/store"
+	"github.com/rahuljoshua77/tameng/internal/soc/vuln"
 )
 
 // Role is what somebody may do. People have one of the first four, and each of
@@ -100,6 +101,7 @@ type API struct {
 	Queue   *queue.Queue
 	Intel   *intel.Manager
 	Respond *respond.Manager
+	Vulns   *vuln.Manager
 	Health  Health
 	Version string
 
@@ -411,7 +413,7 @@ func (c *call) run(rt route) (any, error) {
 		c.w.Header().Set("Retry-After", "5")
 		return nil, fail(429, "too_many_requests", "too many requests, wait a few seconds")
 	}
-	if rt.path != "/ingest" && rt.path != "/agent/events" { // these have a limit of their own
+	if rt.path != "/ingest" && rt.path != "/agent/events" && rt.path != "/agent/vulnerabilities" { // these have a limit of their own
 		c.r.Body = http.MaxBytesReader(c.w, c.r.Body, maxBody)
 	}
 	for name, l := range c.r.URL.Query() {

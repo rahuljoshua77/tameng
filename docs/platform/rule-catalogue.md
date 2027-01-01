@@ -8,7 +8,7 @@ Rules that only select events for other rules, such as a failed login, are count
 
 <!-- begin rules, written by make docs -->
 
-139 rules raise alerts and carry 313 tests. 44 more only select events for them. Together they touch 105 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
+140 rules raise alerts and carry 315 tests. 44 more only select events for them. Together they touch 105 techniques of ATT&CK 20.2. That a technique is touched does not mean that every way of carrying it out is noticed: each rule says what it looks for.
 
 ## Any machine
 
@@ -203,6 +203,7 @@ Rules that only select events for other rules, such as a failed login, are count
 | `host-exposed` | **Machine is open to everybody.** Something is set up so that anybody who reaches the machine, or anybody on it, can take it over. An account without a password, a second root, readable password hashes, or Docker without a lock. | high | 0.75 | T1078.003 |
 | `host-weakened` | **Protection of a machine was taken away.** A setting that was safe before is not any more, for example the rights of a file, the login over SSH or a protection of the kernel. Intruders do this to stay, and administrators by mistake. | high | 0.65 | T1685 |
 | `package-attack-tool` | **Attack tool was installed as a package.** A program for scanning, guessing passwords or tunnelling was installed from the packages of the distribution. On a server it has no business. | medium | 0.60 | T1046 |
+| `package-exploited` | **Installed package has a hole that is exploited in the wild.** A hole of an installed package stands in the catalogue of known exploited vulnerabilities of CISA, so attacks that use it happen. This needs packages.vulnerabilities at the agent, and the catalogue at the server. | high | 0.80 | T1190 |
 | `package-vulnerable` | **Installed package has critical holes.** A package on a machine has published holes of the highest severity, and an update closes them. This needs packages.vulnerabilities in the configuration of the agent. | medium | 0.60 | T1190 |
 
 ## The platform itself

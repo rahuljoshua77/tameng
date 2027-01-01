@@ -62,9 +62,16 @@ func (s *Store) DisableAgent(ctx context.Context, id string, disabled bool) erro
 	return changed(s.w.ExecContext(ctx, `UPDATE agents SET disabled = ? WHERE id = ?`, disabled, id))
 }
 
-// DropAgent forgets an agent that is refused already.
+// DropAgent forgets an agent that is refused already, and what it had found on
+// its machine.
 func (s *Store) DropAgent(ctx context.Context, id string) error {
-	err := changed(s.w.ExecContext(ctx, `DELETE FROM agents WHERE id = ? AND disabled = 1`, id))
+	err := s.change(ctx, func(tx *sql.Tx) error {
+		if err := changed(tx.ExecContext(ctx, `DELETE FROM agents WHERE id = ? AND disabled = 1`, id)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM vulnerabilities WHERE agent = ?`, id)
+		return err
+	})
 	if errors.Is(err, ErrNotFound) {
 		if _, e := s.Agent(ctx, id); e == nil {
 			return &Conflict{"refuse the agent first; one that is accepted cannot be removed"}

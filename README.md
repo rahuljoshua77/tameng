@@ -96,6 +96,7 @@ The [catalogue](docs/platform/rule-catalogue.md) has all rules with their ATT&CK
 
 ## What is different
 
+- **It knows which holes matter.** Agents report the packages with holes; the server ranks them by the [catalogue of exploited vulnerabilities](docs/platform/vulnerabilities.md) of CISA and the scores of FIRST, raises an incident for what is being attacked in the wild, and raises the risk of attacks on a machine that is exposed.
 - **It says how sure it is, and why.** Severity, confidence and risk are three numbers, and each incident shows how they came about. No score that nobody can explain.
 - **An automatic response with a leash.** Only single addresses, only for a while, only on strong evidence, and never your own networks, addresses with a recent login, or addresses that many people share. No policy can switch this off. [All limits](docs/platform/response.md#limits-that-no-policy-can-lift).
 - **A threat feed is a hint.** A match alone never blocks anybody.
@@ -208,6 +209,7 @@ The platform stores real addresses and user names, because nobody could repair a
 | [Configuration](docs/platform/configuration.md) and [deployment](docs/platform/deployment.md) | Every setting; systemd, Docker, Kubernetes, sizing |
 | [Operations](docs/platform/operations.md) and [security](docs/platform/security.md) | Backup, upgrades, troubleshooting; roles, hardening, personal data |
 | [Rules](docs/platform/rules.md) and [catalogue](docs/platform/rule-catalogue.md) | Writing and tuning; what is built in |
+| [Vulnerabilities](docs/platform/vulnerabilities.md) | Holes of installed packages on all machines, ranked by what attackers really use |
 | [Threat intelligence](docs/platform/threat-intelligence.md), [malware](docs/platform/malware.md), [the kernel](docs/platform/kernel.md) and [response](docs/platform/response.md) | Feeds and their weight; files and programs; measures, policies, limits |
 | [API](docs/platform/api.md) | All routes |
 | [Performance](docs/platform/performance.md) and [status](docs/platform/status.md) | What was measured; what is verified and what is not |

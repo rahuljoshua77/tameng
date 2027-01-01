@@ -247,8 +247,8 @@ func (p *Pipeline) one(set *detect.Set, dec *parse.Set, q queue.Record) (it item
 		return it
 	}
 	e.Source, e.Agent = r.Source, r.Agent
-	if e.Log.Service == "health" && e.Log.Product == "tameng" && r.Source != "tameng" {
-		e.Log.Service = "" // only the server speaks about its own state
+	if (e.Log.Service == "health" || e.Log.Service == "vulnerabilities") && e.Log.Product == "tameng" && r.Source != "tameng" {
+		e.Log.Service = "" // only the server speaks about its own state, and ranks holes
 	}
 	if e.Host == "" {
 		e.Host = r.Host

@@ -189,7 +189,7 @@ func TestUpdateFromTheFirstSchema(t *testing.T) {
 		if l, _, err := s.Indicators(ctx, "", "", 3, Page{}); err != nil || len(l) != 1 {
 			t.Errorf("indicators: %+v %v", l, err)
 		}
-		if v, err := s.Schema(ctx); v != 2 || err != nil {
+		if v, err := s.Schema(ctx); v != 3 || err != nil {
 			t.Errorf("schema %d %v", v, err)
 		}
 		must(t, s.CheckAll(ctx))

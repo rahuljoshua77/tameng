@@ -6,11 +6,12 @@ import { logins, network, endpoints } from "./areas.js";
 import { response, reputation } from "./respond.js";
 import { rules, coverage, intelligence } from "./rules.js";
 import { assets, health, audit, settings } from "./manage.js";
+import { vulnerabilities } from "./vulns.js";
 
-const pages = { overview, incidents, alerts, timeline, events, logins, network, endpoints, response, reputation, rules, coverage, intelligence, assets, health, audit, settings };
+const pages = { overview, incidents, alerts, timeline, events, logins, network, endpoints, vulnerabilities, response, reputation, rules, coverage, intelligence, assets, health, audit, settings };
 const NAV = [
   ["overview", "Overview"], ["incidents", "Incidents"], ["alerts", "Alerts"], ["timeline", "Attack timeline"], ["events", "Events"], null,
-  ["logins", "Logins"], ["network", "Network"], ["endpoints", "Endpoints"], null,
+  ["logins", "Logins"], ["network", "Network"], ["endpoints", "Endpoints"], ["vulnerabilities", "Vulnerabilities"], null,
   ["response", "Response"], ["reputation", "Reputation"], ["intelligence", "Threat intelligence"], null,
   ["rules", "Detection rules"], ["coverage", "ATT&CK coverage"], null,
   ["assets", "Assets"], ["health", "System health"], ["audit", "Audit log", "admin"], ["settings", "Settings"]];

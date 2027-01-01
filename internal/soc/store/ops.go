@@ -294,6 +294,8 @@ func (s *Store) Cleanup(ctx context.Context, k Keep, now time.Time) (days []stri
 		{`DELETE FROM enrollments WHERE expires < ?`, []any{old}},
 		{`DELETE FROM sources WHERE last_seen < ?`, []any{old}},
 		{`DELETE FROM agents WHERE disabled = 1 AND last_seen < ?`, []any{old}},
+		{`DELETE FROM vulnerabilities WHERE resolved IS NOT NULL AND resolved < ?`, []any{old}},
+		{`DELETE FROM vulnerabilities WHERE agent NOT IN (SELECT id FROM agents)`, nil},
 	} {
 		if _, err := s.w.ExecContext(ctx, q.sql, q.args...); err != nil {
 			return days, fmt.Errorf("%s: %w", q.sql, err)

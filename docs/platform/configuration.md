@@ -27,6 +27,7 @@ Lists in variables, such as `TAMENG_SERVER_SYSLOG_FROM`, are separated by commas
 | `geo_csv` | none | `TAMENG_SERVER_GEO_CSV` | A CSV file with the country of address ranges: `first address,last address,country`, or `network,country`. The lookup is done on the server; no address is sent anywhere. No such file is included, because the free ones have licences of their own |
 | `intel.private_networks` | none | `TAMENG_SERVER_INTEL_PRIVATE_NETWORKS` | Private networks that feeds and webhooks may reach, for an own MISP server. Everything else private is refused |
 | `intel.crowdsec_url`, `intel.abuseipdb_url`, `intel.virustotal_url` | the services | | Other addresses, for example of a proxy. The key of the service is sent to that address |
+| `vulnerabilities.kev_url`, `vulnerabilities.epss_url` | none | `TAMENG_SERVER_KEV_URL`, `TAMENG_SERVER_EPSS_URL` | The two public lists that rank the holes of packages, see [Vulnerabilities](vulnerabilities.md). Nothing is fetched without them |
 | `backup_dir` | none; a backup by hand goes to `backups` in the data directory | `TAMENG_SERVER_BACKUP_DIR` | Where backups go. Better another disk. Required when `backup_every_hours` is set |
 | `backup_every_hours` | `0` | | `0` means only by hand |
 | `backup_keep` | `7` | | At least 1. Older ones are removed |
@@ -64,6 +65,7 @@ Lists in variables, such as `TAMENG_SERVER_SYSLOG_FROM`, are separated by commas
 | `master.key` | The key for secrets, when `TAMENG_SERVER_KEY` is not set |
 | `tls.crt`, `tls.key` | The certificate that the server made itself |
 | `files.json` | How far each file of `files` was read |
+| `vuln/` | The lists of [vulnerabilities](vulnerabilities.md), fetched or copied there by hand |
 | `lock` | Keeps a second server away |
 | `backups/` | Backups by hand, when `backup_dir` is not set. A backup is a directory `tameng-YYYYMMDD-HHMMSS` |
 

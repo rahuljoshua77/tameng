@@ -246,7 +246,24 @@ func (m *Manager) assess(c *store.Case, i store.Incident) (store.Incident, error
 	if err != nil {
 		return i, err
 	}
-	return Assess(i, list, crit), nil
+	out := Assess(i, list, crit)
+	n, err := c.Exposed(names)
+	if err != nil {
+		return i, err
+	}
+	return exposed(out, n), nil
+}
+
+const exposedRisk = 10
+
+// exposed raises the risk of an attack on a machine that has holes which
+// attackers are known to use.
+func exposed(i store.Incident, holes int) store.Incident {
+	if holes > 0 {
+		i.Risk = min(i.Risk+exposedRisk, 100)
+		i.Why = append(i.Why, fmt.Sprintf("Open holes on the machine that are exploited in the wild: %d. Close them.", holes))
+	}
+	return i
 }
 
 var weight = [...]float64{5, 25, 45, 70, 90}
