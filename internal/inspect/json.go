@@ -23,6 +23,9 @@ type jsonReader struct {
 // maxLevels are read one by one. What lies deeper is inspected as text.
 const maxLevels = 32
 
+// maxName is what is kept of a long name where it would be copied again and again.
+const maxName = 80
+
 func (q *Request) parseJSON(b []byte) (loose bool) {
 	r := jsonReader{q: q, b: b}
 	for r.more() {
@@ -147,6 +150,11 @@ func (r *jsonReader) object() {
 			r.q.odd("body.json-key", .4, "a JSON key occurs twice: "+name)
 		}
 		r.path = append(r.path, name)
+		// name keeps only the beginning of such a name. Whoever chose it could
+		// hide the rest, so it is read as a value as well.
+		if len(name) > maxName && r.size() > maxPath {
+			r.q.add(Field{In: "body", Name: "(key)", Raw: name, Kind: "string"})
+		}
 		r.value()
 		r.path = r.path[:len(r.path)-1]
 	}
@@ -386,21 +394,28 @@ func (r *jsonReader) put(raw, kind string) {
 	// Few of so many values need their full name.
 	if n := len(r.path); n > 0 {
 		if f.Name = r.path[n-1]; f.Name == "[]" && n > 1 {
-			f.Name = r.path[n-2] + ".[]"
+			// A copy for every element: {"<megabytes>": [1,1,1,...]} must stay cheap.
+			f.Name = r.path[n-2][:min(len(r.path[n-2]), maxName)] + ".[]"
 		}
 	}
 	r.q.extra(f, r.name)
 }
 
-func (r *jsonReader) name() string {
-	size := 0
+// maxPath is how long a full name may be before each part of it is cut.
+const maxPath = 400
+
+func (r *jsonReader) size() (n int) {
 	for _, s := range r.path {
-		size += len(s) + 1
+		n += len(s) + 1
 	}
-	if size > 400 { // it is stored with every value below it
+	return n
+}
+
+func (r *jsonReader) name() string {
+	if r.size() > maxPath { // it is stored with every value below it
 		short := make([]string, len(r.path))
 		for i, s := range r.path {
-			short[i] = s[:min(len(s), 80)]
+			short[i] = s[:min(len(s), maxName)]
 		}
 		return strings.Join(short, ".")
 	}

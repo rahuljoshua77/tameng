@@ -15,12 +15,14 @@ const NAV = [
   ["response", "Response"], ["reputation", "Reputation"], ["intelligence", "Threat intelligence"], null,
   ["rules", "Detection rules"], ["coverage", "ATT&CK coverage"], null,
   ["assets", "Assets"], ["health", "System health"], ["audit", "Audit log", "admin"], ["settings", "Settings"]];
-let me = null, busy = false, seq = 0, drawn = "", stop = null;
+let me = null, busy = false, seq = 0, since = 0, drawn = "", stop = null;
 
+// An address that somebody has typed or cut off may not decode; it is taken as it is.
+const plain = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 function here() {
   const [path, q] = location.hash.replace(/^#\/?/, "").split("?");
   const [page, ...rest] = path.split("/");
-  return { page: pages[page] ? page : "overview", id: rest.length ? decodeURIComponent(rest.join("/")) : "", q: new URLSearchParams(q) };
+  return { page: pages[page] ? page : "overview", id: rest.length ? plain(rest.join("/")) : "", q: new URLSearchParams(q) };
 }
 
 let kept = false; // the message belongs to the page that is about to come
@@ -78,14 +80,15 @@ function frame(o, page) {
 async function refresh() {
   const mine = ++seq, { page, id, q } = here(), place = page + "/" + id, fresh = drawn !== place;
   Object.assign(ctx, { id, q, me });
+  since = Date.now();
   const slow = fresh && setTimeout(() => { if (mine === seq) $("view").replaceChildren(h("p", { class: "empty", role: "status" }, "Loading…")); }, 250);
   try {
     const range = page === "overview" ? q.get("range") || "24h" : "24h";
     const [o, day] = await Promise.all([api("/overview" + query({ range })), range === "24h" ? null : api("/overview?range=24h")]);
     ctx.overview = o;
     let after = null;
-    ctx.until = (f) => { after = f; };
-    const nodes = await pages[page](ctx, id);
+    // Each round has its own, so that a slow one cannot hand what it keeps running to a newer one.
+    const nodes = await pages[page]({ ...ctx, until: (f) => { after = f; } }, id);
     if (mine !== seq) return after?.(); // a newer refresh already won
     stop?.(); stop = after;
     show(true); frame(o, page); stretch(day || o);
@@ -100,9 +103,9 @@ async function refresh() {
     if (e instanceof SignedOut) return door();
     if (mine !== seq) return;
     show(true);
-    if (fresh) $("view").replaceChildren(panel(e.code === "not_found" ? "This does not exist, or not any more" : "This could not be loaded", {}, empty(e.message, " "), h("p", { class: "body" }, button("Try again", refresh))));
+    if (fresh) { stop?.(); stop = null; $("view").replaceChildren(panel(e.code === "not_found" ? "This does not exist, or not any more" : "This could not be loaded", {}, empty(e.message, " "), h("p", { class: "body" }, button("Try again", refresh)))); }
     else say(e.message, true);
-  } finally { clearTimeout(slow); }
+  } finally { clearTimeout(slow); if (mine === seq) since = 0; }
 }
 addEventListener("hashchange", () => { if (!kept) say(""); kept = false; refresh(); });
 $("find").addEventListener("submit", (e) => { e.preventDefault(); const v = $("find-text").value.trim(); if (v) { $("find-text").value = ""; ctx.go("reputation/" + encodeURIComponent(v)); } });
@@ -152,9 +155,10 @@ function enter(password) {
 }
 
 // Do not redraw under someone who is typing, reading a selection or using the
-// keyboard inside the page.
+// keyboard inside the page. A round that is still loading is given a minute: a
+// newer one would throw its result away, and a slow server would show nothing.
 setInterval(() => {
-  if (!$("app").hidden && !busy && !document.hidden && !document.querySelector("dialog") && getSelection().isCollapsed && !$("view").querySelector(":focus-visible, [data-still]")) refresh();
+  if (!$("app").hidden && !busy && Date.now() - since > 60000 && !document.hidden && !document.querySelector("dialog") && getSelection().isCollapsed && !$("view").querySelector(":focus-visible, [data-still]")) refresh();
 }, 10000);
 
 try { me = await api("/me"); if (me.must_change_password) door(); else enter(); } catch (e) { if (e instanceof SignedOut) door(); else { show(false); $("door-form").replaceChildren(h("p", {}, e.message), button("Try again", () => location.reload(), "do")); } }

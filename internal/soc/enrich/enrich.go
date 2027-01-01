@@ -128,7 +128,10 @@ func (x *Enricher) intel(e *event.Event) {
 	var fields []string
 	add := func(field string, m []store.Match) {
 		if len(m) > 0 && len(all) < 10 {
-			all, fields = append(all, m...), append(fields, field)
+			all = append(all, m...)
+			for range m {
+				fields = append(fields, field) // where each match was found
+			}
 		}
 	}
 	for _, f := range []string{"source.ip", "destination.ip"} {
@@ -157,12 +160,12 @@ func (x *Enricher) intel(e *event.Event) {
 	if len(all) == 0 {
 		return
 	}
-	best := all[0]
+	best, at := all[0], 0
 	feeds := map[string]bool{}
-	for _, m := range all {
+	for n, m := range all {
 		feeds[m.Feed] = true
 		if m.Confidence > best.Confidence {
-			best = m
+			best, at = m, n
 		}
 	}
 	e.Set("threat.indicator.value", best.Value)
@@ -170,7 +173,7 @@ func (x *Enricher) intel(e *event.Event) {
 	e.Set("threat.indicator.confidence", strconv.Itoa(best.Confidence))
 	e.Set("threat.indicator.provider", best.Feed)
 	e.Set("threat.indicator.description", best.About)
-	e.Set("threat.indicator.field", fields[0])
+	e.Set("threat.indicator.field", fields[at])
 	e.Set("threat.indicator.feeds", strconv.Itoa(len(feeds)))
 	b, _ := json.Marshal(all)
 	e.Set("threat.matches", string(b))

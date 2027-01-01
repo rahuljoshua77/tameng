@@ -110,8 +110,16 @@ export function timeChart(points, series, { stacked, format = num, height = 188,
       box.replaceChildren(...kids, cursor);
       fig.point();
     }
-    new ResizeObserver(() => { if (fig.clientWidth && fig.clientWidth !== w) { w = fig.clientWidth; draw(); } }).observe(fig);
-    live.add(fig);
+    new ResizeObserver(() => {
+      if (!fig.clientWidth) return;
+      // The page draws new charts every few seconds; those that are gone must not
+      // stay in the set, or they are never freed.
+      if (!live.has(fig)) {
+        for (const c of live) if (!c.isConnected) live.delete(c);
+        live.add(fig);
+      }
+      if (fig.clientWidth !== w) { w = fig.clientWidth; draw(); }
+    }).observe(fig);
     return fig;
   }
   const table = () => h("div", { class: "scroll short", tabindex: "0" }, h("table", {},

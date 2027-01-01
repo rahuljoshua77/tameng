@@ -80,7 +80,7 @@ async function policies(ctx) {
   const [r, ch] = await Promise.all([api("/policies"), api("/channels")]);
   const says = (p) => `${kindName(p.spec.action)}${p.spec.minutes ? " for " + (TIMES[p.spec.minutes] || p.spec.minutes + " minutes") : ""} when an alert is ${p.spec.min_level}${p.spec.min_level === "critical" ? "" : " or higher"} and at least ${pct(p.spec.min_confidence)} sure${p.spec.rules?.length ? ", from the rules " + p.spec.rules.join(", ") : ""}; at most ${p.spec.max_per_hour} in an hour.`;
   const edit = (p) => {
-    const s = p?.spec || {}, auto = kinds.filter((k) => k.where !== "agent");
+    const s = p?.spec || {}, auto = kinds.filter((k) => k.where !== "agent" && k.target !== "network" && k.target !== "session"); // an alert names neither
     ctx.ask(p ? "Change the policy" : "New policy", { about: "A policy that acts by itself can only block single addresses or call a webhook, for a day at most, and only on sure alerts. Protected things are never hit.", fields: [
       { name: "name", label: "Name", value: p?.name, required: true },
       { name: "mode", label: "What it does", options: { propose: "Asks a person first", automatic: "Acts by itself" }, value: p?.mode },

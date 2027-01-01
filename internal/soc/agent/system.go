@@ -5,12 +5,15 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/soc/event"
 )
 
 // machine describes the operating system.
@@ -34,6 +37,7 @@ var system = sync.OnceValue(func() machine {
 	case "windows":
 		m.OS = output("cmd", "/c", "ver")
 	}
+	m.OS = event.Clip(m.OS, 60) // the server refuses every greeting with a longer one
 	return m
 })
 
@@ -112,11 +116,12 @@ func inventory(ctx context.Context, a *Agent) Inventory {
 			}
 		}
 	}
+	root := a.conf.Integrity.Root // in a container, the files of the machine itself
 	if runtime.GOOS != "windows" {
-		b, _ := os.ReadFile("/etc/passwd")
+		b, _ := os.ReadFile(filepath.Join(root, "/etc/passwd"))
 		i.Accounts = accounts(string(b))
 	}
-	if i.Packages = packages(ctx); len(i.Packages) > maxPackages {
+	if i.Packages = packages(ctx, root); len(i.Packages) > maxPackages {
 		i.Packages, i.Cut = i.Packages[:maxPackages], true
 	}
 	return i
@@ -135,18 +140,22 @@ func accounts(passwd string) []account {
 }
 
 // packages lists the installed software.
-func packages(ctx context.Context) []pack {
+func packages(ctx context.Context, root string) []pack {
 	out := []pack{}
-	if f, err := os.Open("/var/lib/dpkg/status"); err == nil {
+	if f, err := os.Open(filepath.Join(root, "/var/lib/dpkg/status")); err == nil {
 		defer f.Close()
 		out = paragraphs(bufio.NewScanner(f), "Package: ", "Version: ", "Status: ")
-	} else if f, err := os.Open("/lib/apk/db/installed"); err == nil {
+	} else if f, err := os.Open(filepath.Join(root, "/lib/apk/db/installed")); err == nil {
 		defer f.Close()
 		out = paragraphs(bufio.NewScanner(f), "P:", "V:", "")
 	} else if _, err := exec.LookPath("rpm"); err == nil {
 		ctx, cancel := context.WithTimeout(ctx, time.Minute)
 		defer cancel()
-		b, err := exec.CommandContext(ctx, "rpm", "-qa", "--qf", `%{NAME} %{VERSION}-%{RELEASE}\n`).Output()
+		args := []string{"-qa", "--qf", `%{NAME} %{VERSION}-%{RELEASE}\n`}
+		if root != "" {
+			args = append(args, "--root", root)
+		}
+		b, err := exec.CommandContext(ctx, "rpm", args...).Output()
 		if err == nil {
 			for _, l := range strings.Split(string(b), "\n") {
 				if n, v, ok := strings.Cut(l, " "); ok {

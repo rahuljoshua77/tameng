@@ -196,3 +196,11 @@ func TestMisspeltKeys(t *testing.T) {
 		t.Errorf("%v %v", rs, err)
 	}
 }
+
+// Each rule keeps its own text, whatever stands between the documents.
+func TestSourceOfEveryRule(t *testing.T) {
+	rs, err := Parse([]byte("# ours\n---\ntitle: One\nid: one\ndetection: {s: {a: b}, condition: s}\n---\n---\ntitle: Two\nid: two\ndetection: {s: {a: c}, condition: s}\n"))
+	if err != nil || len(rs) != 2 || !strings.HasPrefix(rs[0].Source(), "title: One") || !strings.HasPrefix(rs[1].Source(), "title: Two") {
+		t.Fatalf("%d rules, %v", len(rs), err)
+	}
+}

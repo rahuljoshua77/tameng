@@ -31,8 +31,10 @@ Sign in as `admin` with the printed password. You have to choose your own (at le
 
 ```sh
 sudo tameng agent join -server https://soc.example.com:8443 -fingerprint <FINGERPRINT> <TOKEN>
-sudo tameng agent run
+sudo tameng agent run -server https://soc.example.com:8443 -fingerprint <FINGERPRINT>
 ```
+
+`run` does not remember what `join` was told: name the server again, or put `server` and `fingerprint` in a file for `-config`, as the [systemd unit](../../deploy/systemd/tameng-agent.service) does. Leave out `-fingerprint` when a known authority has signed the certificate.
 
 The agent reads the usual logs, watches important files, processes and connections, and reports. It changes nothing unless its own configuration [allows it](response.md#what-an-agent-may-do).
 

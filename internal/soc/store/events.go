@@ -99,7 +99,12 @@ func (s *Store) addDay(ctx context.Context, day string, list []*event.Event) err
 	}
 	_, err = s.w.ExecContext(ctx, `INSERT INTO partitions VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET
 		first = excluded.first, last = excluded.last, events = excluded.events`, day, first, last, n)
-	return err
+	if err != nil {
+		// %v, not %w: damage to the main database must not make AddEvents put
+		// the sound file of this day aside.
+		return fmt.Errorf("the overview of the days: %v", err)
+	}
+	return nil
 }
 
 // insertEvents returns how many events the day has now, and from when to when.

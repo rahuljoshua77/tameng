@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -97,7 +98,12 @@ func (s *Store) SyncBuiltin(ctx context.Context, sources map[string]string, rele
 			}
 		}
 		for id, src := range sources {
-			if _, err := saveRule(ctx, tx, id, "builtin", src, "tameng", release); err != nil {
+			_, err := saveRule(ctx, tx, id, "builtin", src, "tameng", release)
+			if c := (*Conflict)(nil); errors.As(err, &c) {
+				// Somebody gave a rule this identifier before the program did. The
+				// server has to start all the same; theirs stays in use.
+				slog.Warn("a rule of your own has the identifier of a built-in one, which is not used", "rule", id)
+			} else if err != nil {
 				return err
 			}
 		}

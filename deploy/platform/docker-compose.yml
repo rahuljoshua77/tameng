@@ -43,8 +43,12 @@ services:
     profiles: [agent]
     build: ../..
     command: [agent, run]
+    # The network of the machine: so the agent sees its connections, and reaches
+    # the server by an address. The server answers 421 to a host name that its
+    # public URL does not name, such as "server".
+    network_mode: host
     environment: # by name, because .env also holds the secrets of the server
-      TAMENG_AGENT_SERVER: https://server:8443
+      TAMENG_AGENT_SERVER: https://127.0.0.1:8443
       TAMENG_AGENT_TOKEN: ${TAMENG_AGENT_TOKEN:-}
       TAMENG_AGENT_FINGERPRINT: ${TAMENG_AGENT_FINGERPRINT:-}
       TAMENG_AGENT_NAME: ${TAMENG_AGENT_NAME:-docker-host}

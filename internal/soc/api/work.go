@@ -810,7 +810,10 @@ func (c *call) reputation() (any, error) {
 	if !ok {
 		return nil, invalid("this is neither an address, nor a domain, nor the checksum of a file")
 	}
-	o := reputationOut{Kind: kind, Value: value, Matches: []store.Match{}, Services: []string{}}
+	// Empty lists and not none: only for an address are they all filled, and the
+	// page takes the length of each.
+	o := reputationOut{Kind: kind, Value: value, Matches: []store.Match{}, Services: []string{},
+		Decisions: []store.Decision{}, Hosts: []store.Count{}, Users: []store.Count{}, Actions: []store.Count{}}
 	if x := c.a.Intel.Index(); x != nil {
 		switch kind {
 		case "ip":

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -38,7 +37,7 @@ func protect(args []string) error {
 	if *listen != "" {
 		cfg.Listen = *listen
 	}
-	cfg.AI.APIKey = os.Getenv("OPENROUTER_API_KEY")
+	cfg.Secrets()
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
@@ -92,7 +91,7 @@ func watchLogs(args []string) error {
 		return installWatch(cfg)
 	}
 	cfg.Admin = freePort(cfg.Admin)
-	cfg.AI.APIKey = os.Getenv("OPENROUTER_API_KEY")
+	cfg.Secrets()
 	if err := cfg.Validate(); err != nil {
 		return err
 	}

@@ -1,5 +1,5 @@
 {
-  "server": "https://tameng-server:8443",
+  "server": "https://tameng-server.tameng.svc:8443",
   "data_dir": "/data",
   "docker_socket": "",
   "journal": "off",

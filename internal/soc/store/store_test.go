@@ -548,3 +548,22 @@ func TestManyDecisionsAtOnce(t *testing.T) {
 		t.Errorf("full %v, %d decisions, %v", full, len(list), err)
 	}
 }
+
+// An update may bring a rule with an identifier that somebody has used already.
+func TestOwnRuleKeepsItsIdentifier(t *testing.T) {
+	s := fresh(t)
+	must(t, s.SaveRules(ctx, map[string]string{"mine": "own"}, "alice", ""))
+	must(t, s.SyncBuiltin(ctx, map[string]string{"mine": "built in", "other": "x"}, "v2"))
+	r, err := s.Rule(ctx, "mine")
+	must(t, err)
+	if r.Origin != "custom" || r.Source != "own" {
+		t.Errorf("%+v", r)
+	}
+}
+
+// Whoever reads page by page until one is short has to get to an end.
+func TestPagesEnd(t *testing.T) {
+	if limit, _ := (Page{Limit: 500, Offset: maxOffset + 500}).clean(); limit != 0 {
+		t.Errorf("the same page again: %d rows", limit)
+	}
+}

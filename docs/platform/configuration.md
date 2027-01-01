@@ -13,7 +13,7 @@ Lists in variables, such as `TAMENG_SERVER_SYSLOG_FROM`, are separated by commas
 | Key | Default | Variable | Meaning |
 |---|---|---|---|
 | `listen` | `127.0.0.1:8443` | `TAMENG_SERVER_LISTEN` | Address of the dashboard and the API |
-| `public_url` | none | `TAMENG_SERVER_PUBLIC_URL` | How people and agents reach it, with `https://` or `http://`. Used for links in messages and for the names in a certificate that the server makes. Browsers may use only this host name, `localhost` or an IP address; the answer to any other name is 421. Without it every name is accepted |
+| `public_url` | none | `TAMENG_SERVER_PUBLIC_URL` | How people and agents reach it, with `https://` or `http://`. Used for links in messages and for the names in a certificate that the server makes. Browsers, agents and gateways may use only this host name, `localhost` or an IP address; the answer to any other name is 421. Without it every name is accepted |
 | `data_dir` | `tameng-data` | `TAMENG_SERVER_DATA_DIR` | Databases, queue, keys, certificate, see [Data directory](#data-directory). Only one server may use a directory |
 | `tls.cert`, `tls.key` | none | `TAMENG_SERVER_TLS_CERT`, `..._KEY` | PEM files, see [TLS](#tls) |
 | `tls.off` | `false` | `TAMENG_SERVER_TLS_OFF` | Plain HTTP. Only on a loopback address, or with `trusted_proxies` |
@@ -75,7 +75,7 @@ UDP takes packets of up to 64 KiB. When more arrive than can be put into the que
 
 ### Files of the server
 
-`files` follows logs on the machine of the server, also across rotation. The path has to be complete and may contain `*`, `?` or `[`; at most 1,000 files are followed. A line may have 200 KiB, and the rest is cut off. When the server has never followed files before (there is no `files.json`), reading begins at the end of each file, so that old lines do not raise alarms. A file that is added to the configuration later, or appears later, is read from its beginning. Times without a zone count in the time zone of the server. Without `format` the format is recognised.
+`files` follows logs on the machine of the server, also across rotation. The path has to be complete and may contain `*`, `?` or `[`; at most 1,000 files are followed. A line may have 200 KiB, and the rest is cut off. The same holds for the log files of the agent. On Linux and macOS a link is followed only if root or the owner of the file it leads to has made it, so that whoever may write where a log lies cannot have another file read. When the server has never followed files before (there is no `files.json`), reading begins at the end of each file, so that old lines do not raise alarms. A file that is added to the configuration later, or appears later, is read from its beginning. Times without a zone count in the time zone of the server. Without `format` the format is recognised.
 
 ### TLS
 

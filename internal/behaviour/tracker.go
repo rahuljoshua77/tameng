@@ -1,6 +1,7 @@
 package behaviour
 
 import (
+	"cmp"
 	"container/list"
 	"crypto/sha256"
 	"encoding/hex"
@@ -429,6 +430,13 @@ const (
 	carrier    = 5                // sessions that one client sends before it is taken for a server of the application
 )
 
+// steady reports whether a session has been used by one browser for a while. The
+// caller holds the lock.
+func (t *Tracker) steady(session string) bool {
+	c := t.sessions[session]
+	return c != nil && c.steady >= steadyFrom
+}
+
 // moves reports whether a session is used by a new browser in a new network while
 // the browser that it belongs to is still in use. A phone that leaves the house
 // changes the network and keeps the browser, an update changes the browser and
@@ -495,6 +503,14 @@ type Odd struct {
 // Quiet returns up to n actors that look unusual yet stayed below every
 // threshold: the candidates for a false negative.
 func (t *Tracker) Quiet(n int) []Odd {
+	out := t.unusual()
+	// After the lock, which every request needs. Stable: equals keep their order.
+	slices.SortStableFunc(out, func(a, b Odd) int { return cmp.Compare(b.oddness, a.oddness) })
+	return out[:min(n, len(out))]
+}
+
+// unusual collects the candidates of Quiet.
+func (t *Tracker) unusual() []Odd {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []Odd
@@ -518,12 +534,7 @@ func (t *Tracker) Quiet(n int) []Odd {
 			quiet(e.Value.(*actor))
 		}
 	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && out[j].oddness > out[j-1].oddness; j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
-	return out[:min(n, len(out))]
+	return out
 }
 
 func round(f float64) float64 { return math.Round(f*100) / 100 }

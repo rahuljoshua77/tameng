@@ -113,7 +113,10 @@ export function timeChart(points, series, { stacked, height = 188, format = num,
       box.replaceChildren(...kids, cursor);
       fig.point();
     }
-    new ResizeObserver(() => { if (fig.clientWidth && fig.clientWidth !== w) { w = fig.clientWidth; draw(); } }).observe(fig);
+    new ResizeObserver(() => { if (fig.clientWidth && fig.clientWidth !== w) { w = fig.clientWidth; fig.drawn = true; draw(); } }).observe(fig);
+    // Those of rounds that are gone. Without this they stay for as long as the
+    // pointer rests, as on a screen on the wall.
+    for (const c of live) if (c.drawn && !c.isConnected) live.delete(c);
     live.add(fig);
     return fig;
   }

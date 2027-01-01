@@ -207,12 +207,12 @@ func (q *Request) parseXML(body []byte) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
 	dec.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
-	name, text := "", ""
+	name, text := "", []byte(nil)
 	flush := func() {
-		if s := strings.TrimSpace(text); s != "" {
+		if s := strings.TrimSpace(string(text)); s != "" {
 			q.add(Field{In: "body", Name: name, Raw: s, Kind: "string"})
 		}
-		text = ""
+		text = text[:0]
 	}
 	for range 100_000 { // the text as a whole is inspected in any case
 		tok, err := dec.RawToken()
@@ -225,14 +225,19 @@ func (q *Request) parseXML(body []byte) {
 			flush()
 		case xml.StartElement:
 			flush()
+			// It is copied into the name of every attribute, so a huge one would
+			// cost its length times their number. The whole body is read above.
 			name = t.Name.Local
+			if len(name) > maxName {
+				name = strings.ToValidUTF8(name[:maxName], "")
+			}
 			for _, a := range t.Attr {
 				if a.Name.Space != "xmlns" && a.Name.Local != "xmlns" {
 					q.add(Field{In: "body", Name: name + "@" + a.Name.Local, Raw: a.Value, Kind: "string"})
 				}
 			}
 		case xml.CharData:
-			text += string(t) // comments and CDATA do not end a text
+			text = append(text, t...) // comments and CDATA do not end a text
 		}
 	}
 }

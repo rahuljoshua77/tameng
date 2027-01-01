@@ -56,7 +56,7 @@ An analyst can take a hole off the list of open ones for 1 to 365 days, with a r
 
 ## Export
 
-**Export CSV** on the page, or `GET /api/v1/vulnerabilities/export` with an API key, gives at most 10,000 rows with the same filters as the list.
+**Export CSV** on the page, or `GET /api/v1/vulnerabilities/export` with an API key, gives at most 10,000 rows with the same filters as the list. Each export is written into the audit log.
 
 ## Limits
 

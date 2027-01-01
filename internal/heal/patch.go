@@ -5,6 +5,7 @@
 package heal
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -82,14 +83,17 @@ type Patches struct {
 	mu    sync.Mutex
 	now   core.Clock
 	items map[string]*Patch
-	n     int
+	// routes holds the same patches by route. Every request looks here, and
+	// patches that are over stay in items for as long as the state is kept.
+	routes map[string][]*Patch
+	n      int
 	// Benign must not match a proposed regular expression.
 	Benign []string
 }
 
 // NewPatches returns an empty set. benign is the built-in regression text.
 func NewPatches(now core.Clock, benign []string) *Patches {
-	return &Patches{now: now, items: map[string]*Patch{}, Benign: benign}
+	return &Patches{now: now, items: map[string]*Patch{}, routes: map[string][]*Patch{}, Benign: benign}
 }
 
 var typeRE = map[string]*regexp.Regexp{
@@ -197,8 +201,13 @@ func (ps *Patches) Propose(p Patch, evidence []string) (Patch, error) {
 	p.ID = fmt.Sprintf("VP-%04d", ps.n)
 	p.State, p.Created, p.Changed, p.Expires = Shadow, now, now, now.Add(patchLife)
 	p.Seen, p.Hits, p.Trusted = 0, 0, 0
-	ps.items[p.ID] = &p
+	ps.add(&p)
 	return p, nil
+}
+
+func (ps *Patches) add(p *Patch) {
+	ps.items[p.ID] = p
+	ps.routes[p.Route] = append(ps.routes[p.Route], p)
 }
 
 func (p *Patch) violates(f *inspect.Field) bool {
@@ -224,21 +233,23 @@ func (ps *Patches) Evaluate(route, client, network string, trusted, suspicious b
 	ps.mu.Lock()
 	defer ps.mu.Unlock()
 	now := ps.now()
-	for _, p := range ps.items {
-		if p.Route != route || p.State == RolledBack || p.State == Expired {
+	for _, p := range ps.routes[route] {
+		if p.State == RolledBack || p.State == Expired {
 			continue
 		}
 		if now.After(p.Expires) {
 			p.State, p.Changed = Expired, now
 			continue
 		}
-		seen, hit := false, ""
+		// An object or a list has no text of its own, so the text alone cannot say
+		// whether the patch was hit.
+		seen, hit, value := false, false, ""
 		for i := range q.Fields {
 			f := &q.Fields[i]
 			if f.Where() == p.Field {
 				seen = true
 				if p.violates(f) {
-					hit = f.Norm.Lower
+					hit, value = true, cmp.Or(f.Norm.Lower, f.Kind)
 					break
 				}
 			}
@@ -247,7 +258,7 @@ func (ps *Patches) Evaluate(route, client, network string, trusted, suspicious b
 			continue
 		}
 		p.Seen++
-		if hit == "" {
+		if !hit {
 			ps.promote(p, now)
 			continue
 		}
@@ -278,7 +289,7 @@ func (ps *Patches) Evaluate(route, client, network string, trusted, suspicious b
 			if p.State == Enforced && p.Expires.Sub(now) < patchLife/2 {
 				p.Expires = now.Add(patchLife) // still needed
 			}
-			out = append(out, core.Signal{Rule: "patch." + p.ID, Method: p.Method, Family: core.FamPatch, Confidence: .85, Where: p.Field, Evidence: core.Evidence(hit)})
+			out = append(out, core.Signal{Rule: "patch." + p.ID, Method: p.Method, Family: core.FamPatch, Confidence: .85, Where: p.Field, Evidence: core.Evidence(value)})
 		}
 	}
 	return out, rolledBack
@@ -343,6 +354,8 @@ func (ps *Patches) Load(list []Patch) {
 			ps.n = max(ps.n, n)
 		}
 		c := p
-		ps.items[p.ID] = &c
+		if ps.items[p.ID] == nil {
+			ps.add(&c)
+		}
 	}
 }

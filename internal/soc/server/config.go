@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/netip"
@@ -94,6 +95,9 @@ func LoadConfig(path string) (Config, error) {
 		d.DisallowUnknownFields()
 		if err := d.Decode(&c); err != nil {
 			return c, fmt.Errorf("%s: %w", path, err)
+		}
+		if _, err := d.Token(); err != io.EOF {
+			return c, fmt.Errorf("%s: something follows after the closing brace, and would have been ignored", path)
 		}
 	}
 	for name, to := range map[string]*string{"LISTEN": &c.Listen, "PUBLIC_URL": &c.PublicURL, "DATA_DIR": &c.DataDir, "TLS_CERT": &c.TLS.Cert, "TLS_KEY": &c.TLS.Key, "SYSLOG_UDP": &c.Syslog.UDP, "SYSLOG_TCP": &c.Syslog.TCP, "BACKUP_DIR": &c.BackupDir, "GEO_CSV": &c.GeoCSV, "KEV_URL": &c.Vulns.KEVURL, "EPSS_URL": &c.Vulns.EPSSURL} {

@@ -22,3 +22,9 @@ func owner(st fs.FileInfo) (string, int64) {
 func openPlain(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 }
+
+// openNoWait follows links, as those below /proc need it, and does not wait for a
+// pipe that somebody has put in the place of a program.
+func openNoWait(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+}

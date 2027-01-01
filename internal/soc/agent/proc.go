@@ -244,11 +244,15 @@ func (w *processes) sum(x process) string {
 	if s, ok := w.sums[x.exe]; ok && s.stamp == stamp {
 		return s.sum
 	}
-	f, err := os.Open(path)
+	f, err := openNoWait(path)
 	if err != nil {
 		return ""
 	}
 	defer f.Close()
+	// Between the look and now somebody may have put something else there.
+	if now, err := f.Stat(); err != nil || !now.Mode().IsRegular() {
+		return ""
+	}
 	sum, err := checksum(f)
 	if err != nil {
 		return ""

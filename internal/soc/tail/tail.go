@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -29,6 +30,9 @@ const MaxLine = 200 << 10
 const (
 	perTurn  = 1 << 20 // bytes of one file before the others have their turn
 	maxFiles = 1000
+	// linger is how long a file is still read after it has lost its name: the
+	// program writes into it until it is told to open the new one.
+	linger = 5 * time.Second
 )
 
 // Watch names files and how to read them.
@@ -72,7 +76,9 @@ type file struct {
 	at           int64 // behind the last delivered line
 	gen          string
 	inode        string
-	skip         bool // inside of a line that is too long
+	skip         bool      // inside of a line that is too long
+	left         time.Time // when it lost its name
+	done         bool      // it has, and is read to the end
 }
 
 type position struct {
@@ -196,7 +202,18 @@ func replaced(f *file) bool {
 		return false // until the new file exists the old one is still read
 	}
 	was, err := f.f.Stat()
-	return err != nil || !os.SameFile(now, was) || now.Size() < f.at
+	// A file that is emptied stays the same one; read notices that.
+	return err != nil || !os.SameFile(now, was)
+}
+
+// deleted says that a file has no name left and nobody has written to it for a
+// while. To hold it would keep its room on the disk taken.
+func deleted(f *file) bool {
+	if _, err := os.Stat(f.path); !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	st, err := f.f.Stat()
+	return err == nil && unlinked(st) && time.Since(st.ModTime()) > time.Minute
 }
 
 func generation() string {
@@ -209,7 +226,8 @@ func generation() string {
 func (t *Follower) find(saved map[string]position) {
 	start := saved != nil
 	for p, f := range t.files {
-		if replaced(f) {
+		if replaced(f) || deleted(f) {
+			f.left = time.Now()
 			t.old = append(t.old, f)
 			delete(t.files, p)
 		}
@@ -227,7 +245,7 @@ func (t *Follower) find(saved map[string]position) {
 				t.note(p, func(s *Status) { s.Problem = fmt.Sprintf("not read, more than %d files match", maxFiles) })
 				continue
 			}
-			h, err := os.Open(p)
+			h, err := openLog(p)
 			if err != nil {
 				t.note(p, func(s *Status) { s.Problem = err.Error() })
 				continue
@@ -266,7 +284,7 @@ func (t *Follower) rest(was position, format string) {
 		if err != nil || inode(st) != was.Inode || st.Size() < was.At {
 			continue
 		}
-		if h, err := os.Open(p); err == nil {
+		if h, err := openLog(p); err == nil {
 			t.old = append(t.old, &file{path: was.Path, format: format, f: h, gen: was.Gen, at: was.At, inode: was.Inode})
 			return
 		}
@@ -275,7 +293,6 @@ func (t *Follower) rest(was position, format string) {
 
 // read delivers the complete lines behind the position of a file.
 func (t *Follower) read(ctx context.Context, f *file, deliver func(context.Context, []Line) error) (more bool, err error) {
-	buf := make([]byte, min(perTurn, 64<<10))
 	st, err := f.f.Stat()
 	if err != nil {
 		return false, err
@@ -288,15 +305,15 @@ func (t *Follower) read(ctx context.Context, f *file, deliver func(context.Conte
 		}
 	}
 	old := t.files[f.path] != f
+	over := old && time.Since(f.left) >= linger // nothing more is written to it
+	f.done = old && size == f.at
 	if size == f.at {
-		if old {
+		if over {
 			t.drop(f)
 		}
 		return false, nil
 	}
-	if size-f.at > int64(len(buf)) {
-		buf = make([]byte, min(size-f.at, perTurn))
-	}
+	buf := make([]byte, min(max(size-f.at, 64<<10), perTurn))
 	n, err := f.f.ReadAt(buf, f.at)
 	if err != nil && !errors.Is(err, io.EOF) {
 		t.note(f.path, func(s *Status) { s.Problem = err.Error() })
@@ -318,7 +335,7 @@ func (t *Follower) read(ctx context.Context, f *file, deliver func(context.Conte
 	}
 	skip := false
 	switch left := len(buf) - done; {
-	case old && f.at+int64(n) == size && left > 0: // nobody will finish this line any more
+	case over && f.at+int64(n) == size && left > 0: // nobody will finish this line any more
 		if !f.skip {
 			lines = append(lines, Line{f.path, f.format, string(buf[done:min(len(buf), done+MaxLine)]), f.gen + "-" + strconv.FormatInt(f.at+int64(done), 10)})
 		}
@@ -354,8 +371,16 @@ func (t *Follower) drop(f *file) {
 	for i, x := range t.old {
 		if x == f {
 			t.old = append(t.old[:i], t.old[i+1:]...)
-			return
+			break
 		}
+	}
+	if t.files[f.path] != nil {
+		return
+	}
+	if _, err := os.Stat(f.path); errors.Is(err, fs.ErrNotExist) {
+		t.mu.Lock()
+		delete(t.status, f.path)
+		t.mu.Unlock()
 	}
 }
 
@@ -384,7 +409,8 @@ func (t *Follower) save() error {
 	list := make([]position, 0, len(t.files))
 	seen := map[string]bool{}
 	for _, f := range t.all() { // an unfinished old file is more important than the new one
-		if !seen[f.path] {
+		// Of a file that has lost its name and is read to the end nothing is left to remember.
+		if !seen[f.path] && !f.done {
 			seen[f.path] = true
 			list = append(list, position{f.path, f.inode, f.gen, f.at})
 		}

@@ -31,6 +31,7 @@ type known struct {
 	Mode  uint32 `json:"p"`
 	Owner string `json:"o,omitempty"`
 	Hash  string `json:"h,omitempty"`
+	In    bool   `json:"i,omitempty"` // a link whose content is watched as well
 }
 
 // integrity notices changes of files by comparing them with the last look.
@@ -87,14 +88,28 @@ func (w *integrity) ignored(path string) bool {
 // comparison, so that a missing right does not look like deleted files.
 func (w *integrity) look(ctx context.Context) (now map[string]known, blind []string, err error) {
 	now = make(map[string]known, len(w.have))
+	listed := make([]string, len(w.paths))
+	for i, p := range w.paths {
+		listed[i] = w.root + p
+	}
 	for _, pattern := range w.paths {
 		roots, err := filepath.Glob(w.root + pattern)
 		if err != nil {
 			return nil, nil, err
 		}
 		for _, root := range roots {
-			err := filepath.WalkDir(root, func(real string, d fs.DirEntry, err error) error {
-				path := strings.TrimPrefix(real, w.root)
+			dir := entered(root, w.root, listed)
+			if path := strings.TrimPrefix(root, w.root); dir != root && !w.ignored(path) {
+				// The link itself stays watched, as it can be turned elsewhere.
+				if st, err := os.Lstat(root); err == nil {
+					k := known{Size: st.Size(), Mtime: st.ModTime().UnixNano(), Mode: uint32(st.Mode()), In: true}
+					k.Owner, k.Ctime = owner(st)
+					k.Hash, _ = content(root, st)
+					now[path] = k
+				}
+			}
+			err := filepath.WalkDir(dir, func(real string, d fs.DirEntry, err error) error {
+				path := strings.TrimPrefix(filepath.Clean(real), w.root)
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
@@ -147,6 +162,28 @@ func (w *integrity) look(ctx context.Context) (now map[string]known, blind []str
 
 var errTooMany = fmt.Errorf("more than %d files are watched; choose fewer directories", maxWatched)
 
+// entered returns a directory in a form that a walk goes into also when it is a
+// link to one, as /etc and /tmp are on macOS. Only a link that root has made
+// counts, so that no user can send the agent elsewhere, and only one that leads
+// to a place which is not listed anyway.
+func entered(path, root string, listed []string) string {
+	l, err := os.Lstat(path)
+	if err != nil || l.Mode()&fs.ModeSymlink == 0 {
+		return path
+	}
+	if who, _ := owner(l); !strings.HasPrefix(who, "0:") {
+		return path
+	}
+	to, err := filepath.EvalSymlinks(path)
+	if err != nil || below(to, listed) || root != "" && !below(to, []string{root}) {
+		return path
+	}
+	if st, err := os.Stat(to); err != nil || !st.IsDir() {
+		return path
+	}
+	return path + string(filepath.Separator)
+}
+
 // content returns the checksum of a file, or where a link leads.
 func content(path string, st fs.FileInfo) (string, error) {
 	if st.Mode()&fs.ModeSymlink != 0 {
@@ -195,6 +232,12 @@ func (w *integrity) round(ctx context.Context) ([]observation, error) {
 	if old == nil {
 		return nil, nil
 	}
+	var fresh []string // links whose content is looked at for the first time
+	for path, k := range now {
+		if was, had := old[path]; k.In && had && !was.In {
+			fresh = append(fresh, path)
+		}
+	}
 	var out []observation
 	total := 0
 	add := func(action, path string, k, was known) {
@@ -219,7 +262,7 @@ func (w *integrity) round(ctx context.Context) ([]observation, error) {
 		was, had := old[path]
 		switch {
 		case !had:
-			if !below(path, blind) {
+			if !below(path, blind) && !below(path, fresh) {
 				add("created", path, k, was)
 			}
 		case was.Hash != k.Hash || was.Hash == "" && (was.Size != k.Size || was.Mtime != k.Mtime):
@@ -259,17 +302,23 @@ func (a *Agent) watchFiles(ctx context.Context) error {
 		}
 		a.count("files", w.watched)
 		if len(found) > 0 {
+			// Read before report, which masks in the fields what looks like a secret,
+			// also in a path. A file must not escape the search by its name.
+			var changed []string
+			for _, o := range found {
+				if o.action == "created" || o.action == "changed" {
+					changed = append(changed, o.fields["file.path"])
+				}
+			}
 			if err := a.report(found...); err != nil {
 				w.have = was // again in the next round
 				return err
 			}
-			for _, o := range found {
-				if o.action == "created" || o.action == "changed" {
-					a.suspect(suspect{path: o.fields["file.path"], how: "changed"})
-				}
+			for _, p := range changed {
+				a.suspect(suspect{path: p, how: "changed"})
 			}
 		}
-		if len(found) > 0 || was == nil {
+		if len(found) > 0 || was == nil || len(was) != len(w.have) {
 			return w.save()
 		}
 		return nil

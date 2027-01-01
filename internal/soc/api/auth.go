@@ -80,6 +80,11 @@ func (c *call) login() (any, error) {
 		c.w.Header().Set("Retry-After", "60")
 		return nil, fail(429, "too_many_requests", "too many attempts from this address, wait a minute")
 	}
+	// No account has a longer name (see reName), and what is counted below is
+	// kept in memory by name: one request could make it keep a megabyte.
+	if len(in.Name) > 64 {
+		return nil, fail(401, "wrong", "the name, the password or the code is wrong")
+	}
 	free, err := c.admit(in, time.Now())
 	if err != nil {
 		return nil, err

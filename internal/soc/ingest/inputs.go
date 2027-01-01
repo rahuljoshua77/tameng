@@ -55,8 +55,12 @@ type Syslog struct {
 	allowed []netip.Prefix
 	ch      chan Record
 	open    atomic.Int64
+	waiting atomic.Int64 // bytes of the messages in ch
 	wg      sync.WaitGroup
 }
+
+// Packets may have 64 KB, so their number alone does not limit the memory.
+const maxWaiting = 64 << 20
 
 // NewSyslog accepts messages from some networks only. The sender of a UDP
 // packet can be forged, and whoever can write into the log can accuse others.
@@ -109,8 +113,13 @@ func (s *Syslog) UDP(ctx context.Context, address string) (net.Addr, error) {
 			if data == "" {
 				continue
 			}
+			if s.waiting.Load() >= maxWaiting {
+				s.in.stats.Dropped.Add(1)
+				continue
+			}
 			select {
 			case s.ch <- record(from.Addr(), data):
+				s.waiting.Add(int64(len(data)))
 			default:
 				s.in.stats.Dropped.Add(1) // UDP has no way to ask for a pause
 			}
@@ -145,6 +154,7 @@ func (s *Syslog) collect(ctx context.Context) {
 	for {
 		select {
 		case r := <-s.ch:
+			s.waiting.Add(-int64(len(r.Data)))
 			if group = append(group, r); len(group) >= 1000 {
 				flush()
 			}
@@ -216,6 +226,7 @@ func (s *Syslog) TCP(ctx context.Context, address string, conf *tls.Config) (net
 func (s *Syslog) stream(ctx context.Context, c net.Conn, from netip.Addr) error {
 	br := bufio.NewReaderSize(c, 64<<10)
 	var group []Record
+	size := 0 // bytes of the group: a message may have 256 KB
 	put := func() error {
 		for len(group) > 0 {
 			err := s.in.Add(group...)
@@ -239,11 +250,13 @@ func (s *Syslog) stream(ctx context.Context, c net.Conn, from netip.Addr) error 
 		data, err := message(br)
 		if data != "" {
 			group = append(group, record(from, data))
+			size += len(data)
 		}
-		if err != nil || br.Buffered() == 0 || len(group) >= 500 {
+		if err != nil || br.Buffered() == 0 || len(group) >= 500 || size >= 1<<20 {
 			if e := put(); e != nil {
 				return e
 			}
+			size = 0
 		}
 		if err == io.EOF {
 			return nil

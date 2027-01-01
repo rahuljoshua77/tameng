@@ -123,7 +123,8 @@ type redaction struct {
 var redactions = []redaction{
 	{regexp.MustCompile(`eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*\.?[A-Za-z0-9_-]*`), "[TOKEN]", func(f *facts) bool { return f.jwt }},
 	{regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`), "$1 [TOKEN]", func(f *facts) bool { return f.space && f.run >= 8 }},
-	{regexp.MustCompile(`(?i)\b(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|otp|pin|cvv)(["']?\s*[:=]\s*["']?)[^\s"'&,;}]{3,}`), "$1$2[SECRET]", func(f *facts) bool { return f.sets }},
+	// Also new_password, access_token and clientSecret, but not sudo's NOPASSWD.
+	{regexp.MustCompile(`(?i)((?:\b|_)(?:pass(?:word|wd)?|pwd|secret|token|api[_-]?key|otp|pin|cvv)|(?-i:[a-z](?:Password|Passwd|Secret|Token|ApiKey|APIKey)))(["']?\s*[:=]\s*["']?)[^\s"'&,;}]{3,}`), "$1$2[SECRET]", func(f *facts) bool { return f.sets }},
 	{regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}`), "[EMAIL]", func(f *facts) bool { return f.at && f.dots > 0 }},
 	{regexp.MustCompile(`\b\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}\b`), "[NPWP]", func(f *facts) bool { return f.digits >= 15 && f.dots >= 4 }},
 	{regexp.MustCompile(`(?:\+?62|\b0)[\s.-]?8\d{1,3}(?:[\s.-]?\d{3,4}){2,3}\b`), "[PHONE]", func(f *facts) bool { return f.digits >= 9 }},

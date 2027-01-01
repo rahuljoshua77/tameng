@@ -106,7 +106,7 @@ func (b *Brain) Record(r Report) string {
 	in := b.open[r.Who.Client]
 	if in == nil || now.Sub(in.Last) > 24*time.Hour {
 		b.n++
-		in = &Incident{ID: fmt.Sprintf("INC-%05d", b.n), Client: r.Who.Client, Address: r.Who.Address, First: now, Status: Open,
+		in = &Incident{ID: fmt.Sprintf("INC-%05d", b.n), Client: r.Who.Client, Address: r.Who.Address, First: now, Last: now, Status: Open,
 			Methods: map[string]int{}, Routes: map[string]int{}, Statuses: map[string]int{}}
 		b.byID[in.ID], b.open[r.Who.Client] = in, in
 		b.trim()
@@ -230,7 +230,8 @@ func (b *Brain) trim() {
 		}
 		return list[i].Last.Before(list[j].Last)
 	})
-	for _, x := range list[:len(list)-limit] {
+	// A tenth at once, so that a flood does not sort everything for each new one.
+	for _, x := range list[:len(list)-limit*9/10] {
 		delete(b.byID, x.ID)
 		if b.open[x.Client] == x {
 			delete(b.open, x.Client)
@@ -268,22 +269,51 @@ func (b *Brain) autoPatch(in *Incident, r Report) {
 func (b *Brain) List(status string, limit int) []Incident {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	out := []Incident{}
+	var list []*Incident
 	for _, in := range b.byID {
 		if status == "" || in.Status == status {
-			out = append(out, in.clone())
+			list = append(list, in)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Priority != out[j].Priority {
-			return out[i].Priority > out[j].Priority
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].Priority != list[j].Priority {
+			return list[i].Priority > list[j].Priority
 		}
-		return out[i].Last.After(out[j].Last)
+		return list[i].Last.After(list[j].Last)
 	})
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+	if limit > 0 && len(list) > limit {
+		list = list[:limit]
+	}
+	// Only what is returned is copied: requests wait for the lock meanwhile.
+	out := make([]Incident, len(list))
+	for i, in := range list {
+		out[i] = in.clone()
 	}
 	return out
+}
+
+// Counts sums up the incidents for the overview, without copying them: requests
+// wait for the same lock. Levels are those of open incidents; campaigns are
+// those that Campaigns would list.
+func (b *Brain) Counts() (status, levels, methods map[string]int, campaigns int) {
+	status, levels, methods = map[string]int{}, map[string]int{"P1": 0, "P2": 0, "P3": 0, "P4": 0}, map[string]int{}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, in := range b.byID {
+		status[in.Status]++
+		if in.Status == Open {
+			levels[in.Level]++
+		}
+		for m, n := range in.Methods {
+			methods[m] += n
+		}
+	}
+	for _, c := range b.campaigns {
+		if c.listed() {
+			campaigns++
+		}
+	}
+	return
 }
 
 // StaffPermit is how long an account may open records of others after an
@@ -435,22 +465,23 @@ func (b *Brain) next() *Incident {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var best *Incident
+	picture := func(in *Incident) string {
+		return fmt.Sprintf("%s|%d|%v|%d", in.Method, len(in.Findings), in.Succeeded, int(in.Score*10))
+	}
 	for _, in := range b.byID {
-		if in.Status != Open || in.Score < decide.ObserveAt {
+		// The cheap questions first: this runs under the lock that requests need.
+		if in.Status != Open || in.Score < decide.ObserveAt || in.Looks >= maxLooks ||
+			best != nil && in.Priority <= best.Priority || b.now().Sub(in.askedAt) < 30*time.Second {
 			continue
 		}
-		state := fmt.Sprintf("%s|%d|%v|%d", in.Method, len(in.Findings), in.Succeeded, int(in.Score*10))
-		if in.askedState == state || in.Looks >= maxLooks || b.now().Sub(in.askedAt) < 30*time.Second {
-			continue
-		}
-		if best == nil || in.Priority > best.Priority {
+		if in.askedState != picture(in) {
 			best = in
 		}
 	}
 	if best == nil {
 		return nil
 	}
-	best.askedState = fmt.Sprintf("%s|%d|%v|%d", best.Method, len(best.Findings), best.Succeeded, int(best.Score*10))
+	best.askedState = picture(best)
 	best.askedAt = b.now()
 	best.Looks++
 	c := best.clone()
@@ -469,6 +500,13 @@ func (b *Brain) Step(ctx context.Context) {
 	d := in.dossier()
 	first, err := b.AI.Triage(ctx, d)
 	if err != nil {
+		if noCall(err) {
+			b.mu.Lock()
+			if x := b.byID[in.ID]; x != nil {
+				x.Looks-- // nobody was asked, so it is not one of the looks
+			}
+			b.mu.Unlock()
+		}
 		b.aiFailed(in.ID, err)
 		return
 	}
@@ -487,9 +525,14 @@ func (b *Brain) aiFailed(id string, err error) {
 		in.askedState = "" // retry later; askedAt still spaces the attempts
 	}
 	b.mu.Unlock()
-	if !errors.Is(err, ai.ErrRate) && !errors.Is(err, ai.ErrOpen) && !errors.Is(err, ai.ErrBudget) {
+	if !noCall(err) {
 		slog.Warn("the AI could not judge the incident, the decision of the rules stands", "incident", id, "error", err)
 	}
+}
+
+// noCall tells whether the AI was not reached at all.
+func noCall(err error) bool {
+	return errors.Is(err, ai.ErrRate) || errors.Is(err, ai.ErrOpen) || errors.Is(err, ai.ErrBudget)
 }
 
 const (

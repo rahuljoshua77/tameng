@@ -13,6 +13,7 @@
 package caddy
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/caddyserver/caddy/v2"
@@ -102,6 +103,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			code := http.StatusInternalServerError
 			if e, ok := failed.(caddyhttp.HandlerError); ok && e.StatusCode != 0 {
 				code = e.StatusCode
+			}
+			if code >= http.StatusInternalServerError { // Caddy never sees it, so nobody else says it
+				slog.Error("the handler behind Tameng failed", "status", code, "error", failed)
 			}
 			http.Error(w, http.StatusText(code), code)
 		}

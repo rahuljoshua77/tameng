@@ -82,6 +82,7 @@ func Customer(ip netip.Addr) netip.Prefix {
 
 // Banned lists the addresses that are blocked and used by nobody else.
 func (g *Guard) Banned() []Banned {
+	s := g.set.Load()
 	found := map[netip.Prefix]Banned{}
 	for _, b := range g.brain.Enforce.List() {
 		if b.Sealed == "" || b.Observed {
@@ -93,6 +94,10 @@ func (g *Guard) Banned() []Banned {
 		}
 		ip, err := netip.ParseAddr(plain)
 		if err != nil || g.brain.Track.Shared(AddressKey(g.priv, ip)) && !b.Manual {
+			continue
+		}
+		// Whoever is on the list of friends stays there, whatever happens.
+		if inAny(ip, s.allow) || inAny(ip, s.trusted) {
 			continue
 		}
 		p := Customer(ip)
@@ -119,13 +124,9 @@ func (g *Guard) UseFirewall(f *firewall.Firewall) {
 // Drop keeps the firewall up to date until ctx ends.
 func (g *Guard) Drop(ctx context.Context) {
 	g.exports.kernel.Run(ctx, func() []firewall.Entry {
-		s := g.set.Load()
 		var out []firewall.Entry
 		for _, b := range g.Banned() {
-			// Whoever is on the list of friends stays there, whatever happens.
-			if a := b.Network.Addr(); !inAny(a, s.allow) && !inAny(a, s.trusted) {
-				out = append(out, firewall.Entry{Network: b.Network, Until: b.Until})
-			}
+			out = append(out, firewall.Entry{Network: b.Network, Until: b.Until})
 		}
 		return out
 	})

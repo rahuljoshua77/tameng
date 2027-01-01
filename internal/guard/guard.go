@@ -397,6 +397,12 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	g.identify(r, st, ip)
 	r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, st))
 	st.exempt = inAny(ip, s.allow)
+	// A body that is slow to come may not hold a request for ever. The answers
+	// below read it too, some themselves, the others when the server drops the rest.
+	rc := http.NewResponseController(w)
+	if r.Body != nil && r.Body != http.NoBody {
+		_ = rc.SetReadDeadline(time.Now().Add(g.Idle))
+	}
 	// A visitor in the maze never sees a refusal, so it is asked before the blocks.
 	if h, n := g.mazeHolds(st, r); h != nil {
 		g.mazeServe(w, r, st, h, n)
@@ -414,7 +420,6 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Header.Del("Http2-Settings")
 	}
 
-	rc := http.NewResponseController(w)
 	w = &outbound{w, rc, g.Idle}
 	if r.Body != nil && r.Body != http.NoBody {
 		st.body = &inbound{ReadCloser: http.MaxBytesReader(w, r.Body, s.maxBody), rc: rc, idle: g.Idle}

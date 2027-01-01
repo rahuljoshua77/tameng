@@ -479,7 +479,11 @@ func (en *Engine) correlate(r *sigma.Rule, at int, from *sigma.Rule, s signal) (
 		next.of, next.again = s.of, s.again
 		return next, nil, true
 	}
-	out, tell := en.reportAs(openKey, r, next, entities(r, get), max(c.Span, 10*time.Minute), count, reason, next.since)
+	add := next
+	if s.of == "" {
+		add.n = s.n // a joined line stands for several events, also when the finding is open
+	}
+	out, tell := en.reportAs(openKey, r, add, entities(r, get), max(c.Span, 10*time.Minute), count, reason, next.since)
 	if tell {
 		f = &out
 	}

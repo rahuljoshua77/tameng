@@ -128,6 +128,9 @@ func (m *Manager) judge(cve string, score float64) store.Vulnerability {
 
 // Report takes what an agent has found on its machine.
 func (m *Manager) Report(ctx context.Context, agent, host string, in wire.Vulnerabilities) error {
+	// Ranked and stored in one go, so that newer lists cannot come in between.
+	m.one.Lock()
+	defer m.one.Unlock()
 	var list []store.Vulnerability
 	for _, p := range in.Packages {
 		for _, h := range p.Holes {
@@ -136,8 +139,6 @@ func (m *Manager) Report(ctx context.Context, agent, host string, in wire.Vulner
 			list = append(list, v)
 		}
 	}
-	m.one.Lock()
-	defer m.one.Unlock()
 	if err := m.st.ReportVulnerabilities(ctx, agent, host, list, in.Partial, time.Now()); err != nil {
 		return err
 	}
@@ -151,15 +152,17 @@ func (m *Manager) Report(ctx context.Context, agent, host string, in wire.Vulner
 // Refresh fetches the lists, ranks what is open again and raises alerts for what
 // has become exploited since.
 func (m *Manager) Refresh(ctx context.Context) error {
-	m.one.Lock()
-	defer m.one.Unlock()
 	var errs []error
+	// Fetched without the lock: a server that answers slowly must not make the
+	// agents wait with their reports. A file is replaced as a whole.
 	if m.o.KEV != "" {
 		errs = append(errs, m.fetch(ctx, m.o.KEV, kevFile, func(r io.Reader) error { _, _, err := readKEV(r); return err }))
 	}
 	if m.o.EPSS != "" {
 		errs = append(errs, m.fetch(ctx, m.o.EPSS, epssFile, func(r io.Reader) error { _, _, err := readEPSS(r); return err }))
 	}
+	m.one.Lock()
+	defer m.one.Unlock()
 	errs = append(errs, m.Load(), m.st.Rerank(ctx, m.judge), m.announce(ctx))
 	return errors.Join(errs...)
 }

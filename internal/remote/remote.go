@@ -73,7 +73,9 @@ func (f *Fetcher) Run(ctx context.Context) {
 			for wait := time.Minute; ; {
 				next := s.Every
 				if err := f.Fetch(ctx, s); err != nil {
-					next, wait = min(wait, s.Every), 2*wait
+					// Capped: doubled without end, the pause overflows after some hours
+					// without the source and the loop asks it without any pause.
+					next, wait = min(wait, s.Every), min(2*wait, s.Every)
 				} else {
 					wait = time.Minute
 				}

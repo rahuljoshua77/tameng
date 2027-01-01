@@ -123,6 +123,10 @@ func (x *Index) Hash(v string) []store.Match {
 	return x.exact["hash|"+strings.ToLower(v)]
 }
 
+// refang undoes what lists write so that nobody follows an address by mistake.
+// It is made once: Classify runs for every entry of a feed.
+var refang = strings.NewReplacer("[.]", ".", "hxxp", "http", "[:]", ":")
+
 var (
 	reHash   = regexp.MustCompile(`^(?:[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64})$`)
 	reDomain = regexp.MustCompile(`^(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$`)
@@ -145,7 +149,7 @@ func cleanURL(v string) string {
 // careless feed that lists 10.0.0.0/8 or 0.0.0.0/0 would accuse everybody.
 func Classify(v string) (kind, value string, ok bool) {
 	v = strings.Trim(strings.TrimSpace(v), `"'`)
-	v = strings.NewReplacer("[.]", ".", "hxxp", "http", "[:]", ":").Replace(v)
+	v = refang.Replace(v)
 	if v == "" || len(v) > 2048 {
 		return "", "", false
 	}

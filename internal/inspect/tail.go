@@ -27,6 +27,7 @@ type Tail struct {
 	head  []byte // beginning of the file
 	done  bool   // it was inspected
 	quiet bool   // only find out where the prefix ends
+	parts int    // boundaries seen so far
 }
 
 // NewTail returns nil when the rest cannot hold readable input. Damaged text at
@@ -124,6 +125,13 @@ func (t *Tail) split(b []byte, last bool) (out []core.Signal) {
 			t.carry = append(t.carry[:0:0], b[n:]...)
 			return append(out, t.upload(b[:n], last)...)
 		}
+		if t.parts++; t.parts > maxParts {
+			// Each part costs a search through what follows. The rest is read as text.
+			t.kind, t.file = "text", nil
+			t.keep(b)
+			out = append(out, sig("body.multipart", "evasion", core.FamProtocol, .8, late, "more parts than any form has"))
+			return append(out, t.look(b)...)
+		}
 		if t.file == nil {
 			out = append(out, t.look(b[:i])...)
 		} else {
@@ -137,6 +145,7 @@ func (t *Tail) split(b []byte, last bool) (out []core.Signal) {
 		}
 		if end < 0 && len(part) < 8<<10 && !last {
 			t.carry = append(t.carry[:0:0], part...) // the part's header is not complete yet
+			t.parts--                                // it is counted when it comes again
 			return out
 		}
 		if end < 0 {

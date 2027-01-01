@@ -42,8 +42,10 @@ func clientIP(r *http.Request, trusted []netip.Prefix, header string) (ip netip.
 		return ip, false
 	}
 	if header != "" {
-		if v := strings.TrimSpace(r.Header.Get(header)); v != "" && !strings.Contains(v, ",") {
-			if a, ok := forwarded(v); ok {
+		// A second line is a list as well: a proxy that appends would leave the
+		// visitor's own in front.
+		if v := r.Header.Values(header); len(v) == 1 && !strings.Contains(v[0], ",") {
+			if a, ok := forwarded(v[0]); ok {
 				return a, true
 			}
 		}

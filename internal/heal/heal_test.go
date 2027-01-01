@@ -108,3 +108,18 @@ func TestPatchesOnDeadRoutesExpire(t *testing.T) {
 		t.Errorf("60 days later: %v", err)
 	}
 }
+
+// An object or a list has no text of its own, and a patch for a number refuses
+// it all the same.
+func TestAnObjectWhereANumberBelongsIsAHit(t *testing.T) {
+	ps := NewPatches(time.Now, Benign())
+	if _, err := ps.Propose(Patch{Route: "POST /list", Field: "body:id", Kind: "type", Type: "int"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"object", "array"} {
+		ps.Evaluate("POST /list", "c_1", "n_1", false, true, &inspect.Request{Fields: []inspect.Field{{In: "body", Name: "id", Kind: kind}}})
+	}
+	if l := ps.List(); l[0].Hits != 2 {
+		t.Errorf("%d hits", l[0].Hits)
+	}
+}

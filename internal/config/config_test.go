@@ -117,6 +117,21 @@ func TestUpdate(t *testing.T) {
 	}
 }
 
+// The keys come from the environment, so a file that needs one is still valid
+// when a setting changes, and no key is written into it.
+func TestUpdateWithKeysFromTheEnvironment(t *testing.T) {
+	peer, platform := strings.Repeat("k", 32), "gateway-key-of-a-test"
+	t.Setenv("TAMENG_PEER_KEY", peer)
+	t.Setenv("TAMENG_PLATFORM_KEY", platform)
+	p := file(t, `{"upstream":"http://app:3000","peers":{"listen":"127.0.0.1:9798"},"platform":{"url":"https://soc.example.com:8443"}}`)
+	if c, err := Update(p, []byte(`{"decoys":false}`)); err != nil || c.Decoys {
+		t.Fatalf("%v", err)
+	}
+	if raw, _ := os.ReadFile(p); strings.Contains(string(raw), peer) || strings.Contains(string(raw), platform) {
+		t.Error("a key was written into the file")
+	}
+}
+
 // A full disk can leave an empty file behind. It must not become an empty key.
 func TestASecretFileMustBeLongEnough(t *testing.T) {
 	for name, body := range map[string]string{"empty": "", "blank": " \n", "short": "1234\n"} {

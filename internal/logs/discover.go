@@ -69,7 +69,11 @@ func (r *Reader) journalctl(ctx context.Context, t *tally) error {
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 64<<10), maxLine)
 	for sc.Scan() {
-		r.line(t, sc.Text())
+		// Further lines of one message are indented. Whoever chose their words did
+		// not write them as the program that the first line names.
+		if s := sc.Text(); !strings.HasPrefix(s, " ") {
+			r.line(t, s)
+		}
 	}
 	_ = cmd.Process.Kill() // it is of no use once its output cannot be read
 	if err := cmd.Wait(); ctx.Err() == nil {

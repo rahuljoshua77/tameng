@@ -41,7 +41,7 @@ A policy says: for alerts of these rules, from this severity and confidence on, 
 | `propose` | The measure waits under **Response** until somebody with the role *responder* approves it |
 | `automatic` | It is carried out at once, within the limits below |
 
-A policy has these parts. The rules are identifiers with `*` at the end allowed; none means all. The lowest severity and confidence, the measure, how long it lasts (from a minute to seven days, for measures that end), and how many it may carry out in an hour (1 to 1,000). A policy for the measure *webhook* also names the channel. Where a safeguard stops an automatic policy, the measure becomes a proposal with the reason. Where a safeguard stops even a proposal, it is listed as *refused* with the reason.
+A policy has these parts. The rules are identifiers with `*` at the end allowed; none means all. The lowest severity and confidence, the measure, how long it lasts (from a minute to seven days, for measures that end), and how many it may carry out in an hour (1 to 1,000). A policy for the measure *webhook* also names the channel. A policy can block an address, suspend an account, lock a user, isolate a machine or call a webhook. The other measures act on a network, a session, a process or a file, which an alert does not name, so a person asks for them. Where a safeguard stops an automatic policy, the measure becomes a proposal with the reason. Where a safeguard stops even a proposal, it is listed as *refused* with the reason.
 
 For each incident and target there is one measure: when somebody has rejected or undone it, the policy does not ask again for the same incident. After a block has run out, only an alert that is newer than its end leads to another.
 

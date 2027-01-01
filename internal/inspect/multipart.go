@@ -27,6 +27,10 @@ type section struct {
 // maxParts is more than any form has. Applications accept a thousand or fewer.
 const maxParts = 2000
 
+// maxNested is more than any client puts forms inside forms. Each level reads
+// everything below it again.
+const maxNested = 3
+
 // sections cuts the body at every boundary, wherever it stands. The first
 // result is the text before the first boundary, the last one the text after the
 // closing boundary or behind too many parts.
@@ -221,8 +225,13 @@ func (q *Request) parseMultipart(contentType string, body []byte, boundary strin
 			}
 		}
 		if inner := innerBoundary(l.kind); inner != "" && inner != boundary {
-			q.parseMultipart(l.kind, s.data, inner)
-			continue
+			if q.nested < maxNested {
+				q.nested++
+				q.parseMultipart(l.kind, s.data, inner)
+				q.nested--
+				continue
+			}
+			q.odd("body.multipart", .8, "more forms inside forms than any client sends")
 		}
 		if len(l.names) == 0 || l.odd {
 			if len(l.names) > 0 && !mostlyText(data) {

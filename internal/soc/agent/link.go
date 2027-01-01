@@ -64,20 +64,21 @@ func newLink(c *Config) *link {
 func (l *link) dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	d := net.Dialer{Timeout: 15 * time.Second}
 	c, err := d.DialContext(ctx, network, addr)
+	// Never held while dialling: the firewall asks server() with its own lock held.
 	l.mu.Lock()
-	defer l.mu.Unlock()
+	last, known := l.last[addr]
 	if err == nil {
 		if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
 			if at := a.AddrPort(); at.IsValid() {
 				l.last[addr] = netip.AddrPortFrom(at.Addr().Unmap().WithZone(""), at.Port())
 			}
 		}
-		return c, nil
 	}
-	if at, ok := l.last[addr]; ok && at.String() != addr {
-		return d.DialContext(ctx, network, at.String())
+	l.mu.Unlock()
+	if err != nil && known && last.String() != addr {
+		return d.DialContext(ctx, network, last.String())
 	}
-	return nil, err
+	return c, err
 }
 
 // server returns the addresses and ports that lead to the server.

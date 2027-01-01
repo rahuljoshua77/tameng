@@ -24,6 +24,7 @@ type inbound struct {
 
 	look func(piece []byte, last bool) error // inspects what comes after the inspected prefix
 	read []byte                              // inspected and not yet handed on
+	buf  []byte                              // holds read, used again for each piece
 	end  error
 }
 
@@ -34,7 +35,10 @@ func (b *inbound) Read(p []byte) (int, error) {
 	if len(b.read) == 0 && b.end == nil {
 		// Collect a good piece first. Inspecting every few bytes on their own would
 		// let a visitor who sends slowly keep a processor busy.
-		buf, n := make([]byte, 32<<10), 0
+		if b.buf == nil {
+			b.buf = make([]byte, 32<<10) // inspection copies what it keeps
+		}
+		buf, n := b.buf, 0
 		for n < len(buf)/2 && b.end == nil {
 			var m int
 			m, b.end = b.receive(buf[n:])
