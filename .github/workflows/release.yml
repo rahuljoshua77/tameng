@@ -65,16 +65,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
-  virustotal:
-    needs: [release-please, binaries]
-    permissions:
-      contents: write
-    uses: ./.github/workflows/virustotal.yml
-    with:
-      tag: ${{ needs.release-please.outputs.tag }}
-    secrets:
-      VT_API_KEY: ${{ secrets.VT_API_KEY }}
-
   image:
     needs: [release-please, binaries]
     runs-on: ubuntu-latest

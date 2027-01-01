@@ -66,7 +66,6 @@ One Linux machine without a server: `sudo tameng watch -install` blocks whoever 
 | The download is whole | The installer compares it with `SHA256SUMS` of the release, and installs nothing when they differ |
 | The binary was built here, from this code | `gh attestation verify <file> --repo rahuljoshua77/tameng`, with the [GitHub CLI](https://cli.github.com). Releases after 0.5.1 carry this proof |
 | No known malware | [ClamAV scans](https://github.com/rahuljoshua77/tameng/actions/workflows/virus-scan.yml) the code and the binaries on every change, the published ones every week, and a release is not published when it finds something |
-| What many other engines say | Look up a sum from `SHA256SUMS` at `https://www.virustotal.com/gui/file/<sum>`. The notes of a scanned release link to these reports |
 | You want to see it yourself | `scripts/virus-scan.sh` runs the same scan on your clone, with Docker |
 
 A virus scan finds known malware only, so a clean result is not proof that software is safe. The code is open to read. Tameng detects attacks, so its rules and tests contain patterns of attacks, and another antivirus program may warn about them in a clone.
