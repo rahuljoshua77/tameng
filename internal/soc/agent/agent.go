@@ -452,20 +452,21 @@ func (a *Agent) talk(ctx context.Context) error {
 		var out wire.Orders
 		asked := time.Now()
 		err = a.link.json(ctx, "POST", "/agent/hello", h, &out)
-		if a.outcome(err); err != nil {
-			return nil // it is said already
-		}
-		a.compare(out.Time, asked, time.Now())
-		if full {
-			sent, list = time.Now(), nil
-		}
+		answered := time.Now()
 		// A failure here must not keep the measures from being carried out: the
 		// server counts them as running from now on.
-		if err := a.act.keep(ctx); err != nil {
+		if err := a.act.keep(ctx, err); err != nil {
 			slog.Warn("the isolation could not be restored", "error", err)
 			a.mu.Lock()
 			a.problems["isolation"] = problem{event.Clip(err.Error(), 300), time.Now()}
 			a.mu.Unlock()
+		}
+		if a.outcome(err); err != nil {
+			return nil // it is said already
+		}
+		a.compare(out.Time, asked, answered)
+		if full {
+			sent, list = time.Now(), nil
 		}
 		for _, o := range out.Actions {
 			res := a.act.do(ctx, o)

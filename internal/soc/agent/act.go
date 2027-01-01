@@ -241,12 +241,25 @@ func (x *actor) isolate(ctx context.Context, on bool) (string, error) {
 }
 
 // keep restores the isolation after a start of the machine, which empties the
-// tables of the kernel.
-func (x *actor) keep(ctx context.Context) error {
+// tables of the kernel. The server is asked first, because its address may have
+// changed. If contact failed, the last address that worked is used.
+func (x *actor) keep(ctx context.Context, contact error) error {
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if !x.Isolated || x.applied != "" && time.Since(x.at) < rewriteAfter || !slices.Contains(x.can, "isolate_host") {
+	way := filepath.Join(x.a.conf.DataDir, "server.json")
+	if contact == nil {
+		if err := x.a.link.remember(way); err != nil {
+			slog.Warn("the address of the server could not be saved", "error", err)
+		}
+	}
+	if !x.Isolated || x.applied != "" && (contact != nil || time.Since(x.at) < rewriteAfter) || !slices.Contains(x.can, "isolate_host") {
 		return nil
+	}
+	var no *refused // an answer, so the address is right
+	if contact != nil && !errors.As(contact, &no) {
+		if err := x.a.link.recall(way); err != nil {
+			return err
+		}
 	}
 	return x.apply(ctx, true)
 }

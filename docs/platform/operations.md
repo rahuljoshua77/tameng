@@ -94,7 +94,7 @@ Upgrade the server first and the agents afterwards. To go back, stop the server,
 | "somebody has changed this in the meantime" | The form was opened before somebody else saved. Close it, look at the present state and change it again |
 | The queue grows | **System health** shows the rate. If the processors are busy, look for a source that should not send so much. If not, the disk is slow |
 | A block has no effect | Look when the gateway or firewall last asked for the list: **Settings, API keys**, last used. For an agent, `block_ip` has to be in its `allow` |
-| An isolated machine must be freed without the server | `nft delete table inet tameng_agent`, and `isolated.json` in the data directory of the agent has to go |
+| An isolated machine must be freed without the server | Stop the agent, run `nft delete table inet tameng_agent`, remove `isolated.json` from the data directory of the agent, and start it again |
 | Somebody has lost the second factor | An administrator removes it under **Settings, People** |
 | The only administrator has lost the password | Stop the server, `tameng server password -config FILE admin`, start it. This also removes the second factor and is written to the audit log |
 
