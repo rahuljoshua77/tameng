@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -321,5 +322,5 @@ func (g *Guard) page(w http.ResponseWriter, r *http.Request, code int, ref strin
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
 	w.WriteHeader(code)
-	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Request not processed</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 1.25rem;color:#1c2420}code{font-size:1.1rem}</style><p>%s</p><p>Code: <code>%s</code></p></html>`, message(code), ref)
+	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Request not processed</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 1.25rem;color:#1c2420}code{font-size:1.1rem}</style><p>%s</p><p>Code: <code>%s</code></p></html>`, message(code), html.EscapeString(ref)) // a shared block brings its own
 }

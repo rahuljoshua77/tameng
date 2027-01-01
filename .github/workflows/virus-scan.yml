@@ -1,0 +1,45 @@
+# Looks for known malware with ClamAV in the code and in the binaries built from
+# it, on every change. Every week also in the binaries of the newest release,
+# because the signatures change while the files do not.
+name: Virus scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: virus-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  clamav:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+      - name: The script is valid shell
+        run: shellcheck scripts/virus-scan.sh
+      - name: Build what a release would hold
+        run: make release VERSION=v0.0.0-scan
+      # Not on a push: right after a release its files are not there yet.
+      - name: Take what people download now
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*' --dir published
+          cd published && sha256sum -c SHA256SUMS
+      - name: Scan everything
+        run: scripts/virus-scan.sh .
