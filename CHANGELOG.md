@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/rahuljoshua77/tameng/compare/v0.4.0...v0.5.0) (2027-01-01)
+
+
+### Features
+
+* rank vulnerabilities across the fleet by known exploitation ([556e61b](https://github.com/rahuljoshua77/tameng/commit/556e61b59092d87bfc1bf529e4f4eafd22cc172b))
+* rank vulnerabilities across the fleet by known exploitation ([a3ecccb](https://github.com/rahuljoshua77/tameng/commit/a3ecccb6bb54875459a7b97a39f5daff9bc06028))
+
 ## [0.4.0](https://github.com/rahuljoshua77/tameng/compare/v0.3.0...v0.4.0) (2027-01-01)
 
 
