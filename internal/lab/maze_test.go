@@ -126,6 +126,17 @@ func TestMazeCatchesOnlyWhoGivesItselfAway(t *testing.T) {
 	if code, body := ask(g, "198.51.100.31", browser, "/"); code != 200 || body != "real application" {
 		t.Errorf("after two quiet hours: %d %q", code, body)
 	}
+	// A mistake that the operator takes back lets the visitor out at once.
+	ask(g, "198.51.100.31", browser, decoy)
+	if _, body := ask(g, "198.51.100.31", browser, "/"); body == "real application" {
+		t.Fatal("not caught again")
+	}
+	for _, in := range b.List("", 0) {
+		_ = b.Resolve(in.ID, false) // one that was decided before refuses
+	}
+	if code, body := ask(g, "198.51.100.31", browser, "/"); code != 200 || body != "real application" {
+		t.Errorf("after a false positive: %d %q", code, body)
+	}
 
 	// Off, a decoy is refused as it always was.
 	off, _ := start(false)
@@ -223,5 +234,12 @@ func TestMazeCannotBeTurnedAgainstCustomers(t *testing.T) {
 	}
 	if n := g.Count.Trapped.Load(); n > 1+50 {
 		t.Errorf("%d visitors from one address", n-1)
+	}
+	// Those who never come back give up the room of their address.
+	clock.Advance(48 * time.Hour)
+	before := g.Count.Trapped.Load()
+	ask("198.51.100.61", "GET", "/backup-2024-old", "", "User-Agent", "agent-late")
+	if g.Count.Trapped.Load() != before+1 {
+		t.Error("visitors that left still hold the room of their address")
 	}
 }

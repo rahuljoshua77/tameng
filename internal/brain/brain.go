@@ -45,6 +45,9 @@ type Brain struct {
 	AI      *ai.Client
 	Log     *journal.Journal
 	Notify  *notify.Notifier // nil when no webhook is set
+	// Forgiven is told about a visitor that was found harmless, so that whoever
+	// else holds it lets it go. The gateway sets it before it serves.
+	Forgiven func(client string)
 
 	mu        sync.Mutex
 	byID      map[string]*Incident
@@ -367,6 +370,9 @@ func (b *Brain) Resolve(id string, attack bool) error {
 func (b *Brain) heal(id, client, address, session, note string) {
 	b.Enforce.Release(func(e decide.BlockEntry) bool { return e.Incident == id || e.Key == client })
 	b.Track.Forgive(client, address, session)
+	if b.Forgiven != nil {
+		b.Forgiven(client)
+	}
 	b.Patches.Reject(func(p heal.Patch) bool { return p.Incident == id }, note)
 	b.mu.Lock()
 	delete(b.aiBoost, client)
