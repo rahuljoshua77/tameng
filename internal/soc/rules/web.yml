@@ -66,6 +66,7 @@ title: Access to files outside the web directory
 id: web-traversal
 description: A request tries to read a file of the system or a file with secrets.
 tags: [attack.initial_access, attack.credential_access, attack.t1190, attack.t1552.001]
+falsepositives: ['A scanner that you run yourself', 'A broken link or a crawler that puts a path with .. into a page that serves files by name']
 level: medium
 detection:
   selection: {web.attack.method: [path-traversal, xxe]}
@@ -82,6 +83,7 @@ title: Attempt to run commands through the web
 id: web-rce
 description: A request contains a command, a template expression, a serialised object or a lookup that would run code on the server.
 tags: [attack.initial_access, attack.execution, attack.t1190, attack.t1059]
+falsepositives: ['A scanner that you run yourself', 'A site where visitors post code or commands, such as a forum for programmers or a tutorial']
 level: high
 detection:
   selection: {web.attack.method: [cmdi, ssti, jndi, deserialization, prototype-pollution, upload, ssrf]}
@@ -116,6 +118,7 @@ title: Manipulated web request
 id: web-manipulated
 description: 'A request is built to be misread, for example with line breaks for headers, a foreign redirect target or a path that is encoded several times.'
 tags: [attack.initial_access, attack.stealth, attack.t1190, attack.t1027]
+falsepositives: ['A login or a link that sends the visitor on with an address in a parameter, such as next=', 'An application that repeats a parameter or encodes a path more than once on purpose']
 level: low
 detection:
   selection: {web.attack.method: [crlf, hpp, open-redirect, evasion, path-variant, smuggling, cache-poison, mass-assignment, price-tamper, param-mining, spec-probe, secret-file-probe, prompt-injection]}
@@ -243,6 +246,7 @@ title: Search for files with secrets
 id: web-secret-search
 description: One address asked for several files that usually contain secrets.
 tags: [attack.reconnaissance, attack.t1595.003]
+falsepositives: ['A vulnerability scanner that you run yourself', 'A developer who looks for a file that was put on the server by mistake']
 level: medium
 correlation:
   type: value_count

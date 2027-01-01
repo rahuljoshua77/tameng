@@ -27,7 +27,7 @@ step() { # name, command...
   failed+=("$name")
 }
 
-format() { local l; l=$(gofmt -l cmd internal tools) && [ -z "$l" ] || { echo "run gofmt -w on:"; echo "$l"; return 1; }; }
+format() { local l; l=$(gofmt -l cmd embed internal tools caddy) && [ -z "$l" ] || { echo "run gofmt -w on:"; echo "$l"; return 1; }; }
 dashboards() {
   command -v node >/dev/null || { echo "node is not installed"; return 1; }
   local f bad=0

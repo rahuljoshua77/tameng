@@ -15,7 +15,7 @@ resources:
 images:
   - name: tameng
     newName: ghcr.io/rahuljoshua77/tameng
-    newTag: latest # pin a released version
+    newTag: latest # pin a released version, such as v0.3.0
 configMapGenerator:
   - name: tameng-server
     files: [server.json]

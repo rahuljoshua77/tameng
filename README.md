@@ -36,6 +36,13 @@ cd tameng && make build
 ./bin/tameng server run -demo
 ```
 
+Without Go, on Linux or macOS, [`scripts/install.sh`](scripts/install.sh) installs a released binary after checking its sum. It installs the one file and nothing else:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rahuljoshua77/tameng/main/scripts/install.sh | sh
+tameng server run -demo
+```
+
 This runs the whole platform with the logs of an invented company, an ordinary day with ten attacks in it. The terminal prints the address and the first password. Everything is deleted when you stop it.
 
 ![Overview: events, open incidents by risk, what arrives, and whether detection can be trusted](docs/images/soc-overview.png)
@@ -76,7 +83,7 @@ One address scans ports, guesses a password over SSH and gets in. Three sources 
 | Area | Sources | Examples |
 |---|---|---|
 | Linux | system and audit log, journal, processes, files, [what the kernel reports](docs/platform/kernel.md) | reverse shells, new root users, removed logs, cron jobs and SSH keys as a way back in, root through a hole, programs that exist only in memory |
-| Malware | files and every program that starts ([how](docs/platform/malware.md)) | 33 built-in rules and your own YARA rules; the agent can keep a program from starting or put a file into quarantine |
+| Malware | files, and on Linux every program that starts ([how](docs/platform/malware.md)) | 33 built-in rules and your own YARA rules; the agent can keep a program from starting or put a file into quarantine |
 | Windows | Security, System, Sysmon, PowerShell, Defender | passwords read from memory, backups deleted, encoded commands, services from unusual places |
 | Web and APIs | gateway, access logs of nginx, Apache, Caddy, Traefik, HAProxy, Envoy, Istio, Kong, IIS, Cloudflare, CloudFront, Akamai and the load balancers of AWS, Azure and Google Cloud | injection, enumeration, scanners, objects read one after the other |
 | Logins | SSH, sudo, Windows, [Keycloak](docs/platform/keycloak.md), your own application | brute force, slow guessing, spraying, a country that is new for a user; in Keycloak also password resets used to take over accounts, administration reached from outside, rights given |
@@ -90,7 +97,7 @@ The [catalogue](docs/platform/rule-catalogue.md) has all rules with their ATT&CK
 ## What is different
 
 - **It says how sure it is, and why.** Severity, confidence and risk are three numbers, and each incident shows how they came about. No score that nobody can explain.
-- **An automatic response with a leash.** Only single addresses, only for a while, only on strong evidence, and never your own networks, recent logins or addresses that many people share. No policy can switch this off. [All limits](docs/platform/response.md#limits-that-no-policy-can-lift).
+- **An automatic response with a leash.** Only single addresses, only for a while, only on strong evidence, and never your own networks, addresses with a recent login, or addresses that many people share. No policy can switch this off. [All limits](docs/platform/response.md#limits-that-no-policy-can-lift).
 - **A threat feed is a hint.** A match alone never blocks anybody.
 - **Agents that do not obey blindly.** The server can only ask for what the file on the machine allows. By default that is nothing.
 - **It notices when it is blind.** A silent source, a full queue, a feed that fails and rules that forget are problems on the dashboard, and an alert.
@@ -190,7 +197,7 @@ All of these are the author's own measurements, not an independent test.
 
 ## Privacy
 
-The platform stores real addresses and user names, because nobody could repair anything without them; the gateway alone stores pseudonyms. Passwords, tokens and keys are masked before anything is stored, **names and free text are not**. Messages to chat services contain no address and no user. The AI panel receives masked fragments, route names and counts, never raw traffic. Events are deleted after 30 days by default. Check your legal obligations before you collect logs or send anything to a provider. [More](docs/platform/security.md#personal-data).
+The platform stores real addresses and user names, because nobody could repair anything without them; the gateway stores pseudonyms for its visitors. Passwords, tokens and keys are masked before anything is stored, **names and free text are not**: not in the evidence of the platform, and not in the gateway's route names or in the requests that its optional capture keeps. Network addresses in the text of a request are not masked in the evidence, because the server that an attack calls back is evidence. Messages to chat services contain no address and no user. The AI panel receives fragments of evidence in which public addresses are replaced by `[IP]`, route names and counts, never raw traffic. Events are deleted after 30 days by default; incidents and the audit log are kept for 365 days. Check your legal obligations before you collect logs or send anything to a provider. [More](docs/platform/security.md#personal-data).
 
 ## Documentation
 
@@ -217,4 +224,4 @@ The platform stores real addresses and user names, because nobody could repair a
 
 ## License
 
-[Apache License 2.0](LICENSE). The programs for the kernel in `internal/soc/kernel/programs.go` can also be used under GPL-2.0, because the kernel asks for a licence that fits its own. The bundled B612 typeface is under the [SIL Open Font License](internal/admin/ui/fonts/OFL.txt).
+[Apache License 2.0](LICENSE). The programs for the kernel in `internal/soc/kernel/programs.go` can also be used under GPL-2.0, because the kernel asks for a licence that fits its own. The bundled B612 typeface is under the SIL Open Font License, for the [gateway dashboard](internal/admin/ui/fonts/OFL.txt) and for the [platform dashboard](internal/soc/ui/static/fonts/OFL.txt).

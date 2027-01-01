@@ -108,6 +108,8 @@ volumes:
 
 The complete file is deploy/docker-compose.yml.
 
+Inside the container the dashboard listens on port 9797, and its token is in `/data/admin.token`. Publish that port on a private address only, for example `127.0.0.1:9797:9797`.
+
 </details>
 
 <details>
@@ -253,7 +255,9 @@ Without file names Tameng looks for the usual logs of web servers, logins and th
 
 Tameng then sees no answers, so a leak goes unnoticed. Behind Traefik and Envoy it sees bodies as shown above, behind nginx and Caddy it does not, and an attack in a form field goes unnoticed. Use the full route where you can, or [run Tameng inside Caddy](#or-run-it-inside-the-server). Together with the [access log](logs.md) it also learns how the application answered, which is how it notices scans and guessed passwords.
 
-The nginx example was run against nginx 1.29, also with Tameng switched off. The Traefik example was run against Traefik 3 and the one for Envoy against Envoy 1.34, both with attacks in bodies. The Caddy example follows its documentation and has not been run yet. Only your own web server may reach this port, because Tameng believes what it says about the visitor.
+The nginx example was run against nginx 1.29, also with Tameng switched off. The Traefik example was run against Traefik 3 and the one for Envoy against Envoy 1.34, both with attacks in bodies. The Caddy example follows its documentation and has not been run yet. Only your own web server may reach this port, because Tameng believes what it says about the visitor. For that reason `auth_listen` must be a loopback or private address.
+
+Tameng answers 200 for yes and 403 for no (429 when somebody sent too many requests), and in observe mode always yes. The web server has to send the address of the request in `X-Original-URI` or `X-Forwarded-Uri`, or Tameng answers 400.
 
 ## Or run it inside the server
 
@@ -287,7 +291,7 @@ defer t.Close()
 http.ListenAndServe(":8080", t.Protect(mux))
 ```
 
-The settings `listen`, `upstream`, `tls_cert` and `platform` have no meaning there. `data_dir` belongs to this one program. `t.Dashboard()` is the page for operators; serve it on a loopback address. If Tameng fails, it fails with the program around it.
+The settings `listen`, `admin`, `upstream`, `tls_cert`, `tls_key`, `auth_listen`, `logs`, `firewall`, `peers` and `platform` have no meaning there. Neither has `verify_crawlers`: search engines are not checked. `data_dir` belongs to this one program. `t.Dashboard()` is the page for operators; serve it on a loopback address and sign in with the token in `data_dir/admin.token`. It cannot save settings: the mode button holds until the program restarts, and everything else is changed in the file. The Caddy module has no dashboard; read what it recorded with `tameng journal` on the files in `data_dir/journal`, or set a [webhook](#webhook). If Tameng fails, it fails with the program around it.
 
 nginx and Apache are written in C, so Tameng cannot run inside them. Let them ask, or put Tameng behind them.
 
@@ -315,7 +319,7 @@ What to list depends on what stands in front of Tameng. Name it as narrowly as i
 
 A proxy that signs visitors in also sets headers that say who they are: the OIDC login of an AWS load balancer (`X-Amzn-Oidc-*`), Google IAP (`X-Goog-Authenticated-User-*`), authentication of Azure App Service (`X-Ms-Client-Principal*`), or oauth2-proxy in front of Keycloak (`X-Forwarded-User`, `X-Forwarded-Email`, `X-Forwarded-Access-Token`). Tameng warns about them, because a visitor could send the same header. If the proxy really sets them, and overwrites what visitors send, list them in **Settings, Headers that your proxy really sets** (`app.proxy_headers`).
 
-Your application receives the real address in `X-Forwarded-For`, the visitor's scheme in `X-Forwarded-Proto`, and `X-Request-Id` with the same reference that a refused visitor sees.
+Your application receives the real address in `X-Forwarded-For`, the host that the visitor asked for in `X-Forwarded-Host`, the visitor's scheme in `X-Forwarded-Proto`, and `X-Request-Id` with the same reference that a refused visitor sees.
 
 ## 3. Say whose session it is
 
@@ -450,7 +454,7 @@ Nothing to add. If the login is a bearer token or cookie with a sub claim, Tamen
 
 </details>
 
-Without this step such access is recorded, but not refused.
+Without this step such access is recorded, but not refused. An application with its own safeguard, such as a chat with a language model, can also say when it has refused something, with `X-Tameng-Refused: 1`; see [what you can do](autonomous-attackers.md#what-you-can-do).
 
 The Express, Django and FastAPI examples were run in small applications behind Tameng. The Laravel, Spring Boot, Rails and ASP.NET Core examples have not been run yet, so check that step 3 of the Connect page turns green.
 
@@ -469,7 +473,7 @@ Leave Tameng in observe mode for a week or two. Mark false positives in the dash
 - **WebSockets, server-sent events and long polling** work. WebSocket messages are not inspected.
 - **gRPC** is not supported. Route it around Tameng.
 - **Slow answers:** the application has 60 seconds to start answering, see `upstream_timeout_seconds`.
-- **Refused requests** never reach the application. The visitor gets a 403 with a short reference, as JSON or as a page depending on the `Accept` header. Support can paste that reference into the search field under **Incidents**.
+- **Refused requests** never reach the application. The visitor gets a 403 with a short reference, as JSON or as a page depending on the `Accept` header, and the reference is also in `X-Request-Id`. The answer is 429 with `Retry-After` when somebody sent too many requests. Support can paste the reference into the search field under **Incidents**.
 - **Forwarding headers** such as `X-Original-URL` are removed when they come from a visitor.
 
 ## Connect clouds, identity services and gateways
@@ -497,7 +501,7 @@ The server fetches nothing from a cloud. Every source delivers by itself, in one
 
 1. **A key** with the role *ingest*, under **Settings, API keys**. It is shown once. Make one key for each cloud, so that you can revoke one without touching the others.
 2. **The address of the server**, for example `https://soc.example.com:8443`. A function in a cloud only accepts a certificate that a known authority has signed. It cannot check the fingerprint that agents use. So give the server [a certificate of its own](platform/configuration.md#tls), or put it [behind a reverse proxy](platform/deployment.md#behind-a-reverse-proxy).
-3. **Repeat after 429 and 503**, and send an `Idempotency-Key` header, so that a delivery that arrives twice counts once.
+3. **Repeat after 429 and 503**, and send an `Idempotency-Key` header of 8 to 64 letters, digits, dashes or underscores, so that a delivery that arrives twice counts once.
 4. **A decision about personal data.** These logs hold addresses and user names, in Keycloak often e-mail addresses. [Decide how long they are kept and who reads them](platform/security.md#personal-data) before you connect production.
 
 A delivery may have 32 MiB and a record 256 KiB, with one record on each line or as a JSON array. Tameng reads one record as one event. A file that holds many events in one object, such as the `{"Records": [...]}` of CloudTrail, has to be unwrapped first. Delivered as it is with `format=cloudtrail`, it ends up under **System health, Not understood**.
@@ -699,7 +703,7 @@ The decoders and the rules were tried with records in the documented formats of 
 
 ## Operator API
 
-Everything in the dashboard is also available over HTTP on the dashboard's port, for example for a fraud check or a chat bot. Send the admin token, and `X-Tameng: 1` with every change.
+Everything in the dashboard is also available over HTTP on the dashboard's port, for example for a fraud check or a chat bot. Send the admin token as a bearer token, and `X-Tameng: 1` with every change that is not a `GET`. (The dashboard itself signs in with `POST /api/login` and a cookie.) A request that fails gets `{"error": "..."}` with 400, 401 for a missing or wrong token and 403 when `X-Tameng` is missing.
 
 ```sh
 api() { curl -sS -H "Authorization: Bearer $TAMENG_ADMIN_TOKEN" -H "X-Tameng: 1" "$@"; }
@@ -717,29 +721,32 @@ api -X PATCH http://127.0.0.1:9797/api/config -d '{"trusted_proxies":["10.0.0.0/
 | Request | Purpose |
 |---|---|
 | `GET /api/overview` | Totals, mode and health |
+| `GET /api/setup` | What Tameng has seen of the application so far, for the Connect page: requests, sessions, logins, an unlisted proxy, the addresses in use |
 | `GET /api/series?range=1h` | Requests, outcomes and added time; `15m`, `1h`, `6h` or `24h` |
 | `GET /api/events` | The latest 100 decisions |
-| `GET /api/incidents?status=open` | Incidents, the most urgent first |
+| `GET /api/incidents?status=open` | Incidents, the most urgent first, at most 300 |
 | `GET /api/campaigns` | Visitors that seem to be one attacker, what ties them together, and how far they came |
 | `GET /api/exposures` | What your own site reveals: credentials in scripts, source maps, functions without a login |
+| `GET /api/catalog` | The methods of the [attack map](attack-map.md), and how often each was seen here |
 | `POST /api/decoys` | `{"place": "android-app"}` makes a [decoy credential](autonomous-attackers.md#what-you-can-do) |
 | `GET /api/incidents/{id}/capture` | What [capture](configuration.md#capture-for-follow-up) kept of the requests of an incident: address, device and request. Every call is logged |
 | `POST /api/incidents/{id}/resolve` | `{"attack": true}`, or `false` for a false positive |
-| `GET`, `POST /api/blocks` | List blocks, or add one: `address` or `account`, `minutes`, `reason` |
-| `DELETE /api/blocks/{key}` | Lift a block |
-| `GET`, `POST /api/staff`, `DELETE /api/staff/{key}` | Accounts that may open records of others |
+| `GET`, `POST /api/blocks` | List blocks, or add one: `address` (one IP address) or `account`, `minutes` (1 to 43200), `reason` (required). Only a pseudonym of the address or account is kept, unless a block list, `firewall` or connector needs the address: then it is kept encrypted |
+| `DELETE /api/blocks/{key}` | Lift a block; `key` is the pseudonym that the list shows |
+| `GET`, `POST /api/staff`, `DELETE /api/staff/{key}` | Accounts that may open records of others: `account` and `days` (1 to 365) |
 | `GET /api/patches`, `POST /api/patches/{id}/reject` | Virtual patches |
 | `GET /api/rules`, `POST /api/rules/{id}/restore` | Trust in rules |
-| `GET`, `PATCH /api/config` | Settings that can change while running |
-| `POST /api/mode` | `{"enforce": true}` or `false` |
-| `GET /metrics` | Prometheus metrics |
-| `GET /healthz`, `GET /readyz` | Alive, and ready for traffic; no token needed |
+| `GET /api/known` | The built-in rules and your own, the files that are read or written, and the other instances |
+| `GET`, `PATCH /api/config` | Settings that can change while running, see [configuration](configuration.md). A setting that an environment variable sets is refused |
+| `POST /api/mode` | `{"enforce": true}` or `false`; the answer says whether it was saved to the file |
+| `GET /metrics` | Prometheus metrics, [listed here](configuration.md#commands) |
+| `GET /healthz`, `GET /readyz` | Alive, and ready for traffic; no token needed. `/readyz` says 503 while Tameng stops |
 
 The API may still change before version 1.0.
 
 ## Webhook
 
-Set `TAMENG_WEBHOOK_URL` to be told about incidents of level P2 and above. Choose `"format": "slack"` in [`notify`](configuration.md#notify) for Slack and compatible chats. `tameng check-webhook` sends a test message.
+Set `TAMENG_WEBHOOK_URL` to an `http` or `https` address to be told about incidents of level P2 and above (`min_level` in [`notify`](configuration.md#notify) changes that). Choose `"format": "slack"` in `notify` for Slack and compatible chats: they get `{"text": "..."}` with the reasons, the link and a count of messages that were left out. `tameng check-webhook` sends a test message.
 
 ```json
 {
@@ -768,7 +775,11 @@ Set `TAMENG_WEBHOOK_URL` to be told about incidents of level P2 and above. Choos
 | `exposed` | Something of your own site can be used by others, such as a key in a script |
 | `test` | `tameng check-webhook` |
 
-A message never contains evidence, addresses or anything else a visitor typed. With `TAMENG_WEBHOOK_SECRET` set, check the signature before you trust a message:
+`succeeded` is `true` when the answer of the application showed that the attack worked. With `dashboard_url` set, `url` holds it. `suppressed` is how many messages were left out before this one. `min_level` applies to `incident` and `campaign` (a campaign counts as P2); the other events are sent whatever the level.
+
+A message holds counts, reasons and route templates, never evidence, an address, a query or a body. In a route, numbers, ids, e-mail addresses and long tokens are replaced by markers such as `{int}`, but a word in a path stays as it is, so do not put names into paths that you do not want in a chat. Tameng sends at most one message every two seconds and keeps up to 64 waiting; when more come, the most urgent (P1) take the place of the oldest and the rest are counted in `suppressed` and in `tameng_webhook_lost_total`. A message that gets no 2xx answer because of a network error, 429 or a 5xx is tried twice more. Redirects are not followed.
+
+With `TAMENG_WEBHOOK_SECRET` set, every message carries `X-Tameng-Timestamp` (seconds since 1970) and `X-Tameng-Signature`: `sha256=` and the HMAC-SHA256 in hexadecimal, made with the secret over the timestamp, a dot and the body as it was sent. Check the signature before you trust a message:
 
 ```python
 import hashlib, hmac, time

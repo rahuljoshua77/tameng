@@ -225,6 +225,9 @@ func blockOne(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *long < time.Minute {
+		return errors.New("-for is at least 1m, for example: tameng block 192.0.2.1 -for 2h")
+	}
 	r, err := find(*data)
 	if err != nil {
 		return err

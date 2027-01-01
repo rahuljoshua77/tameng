@@ -579,7 +579,11 @@ func (s *Store) CheckAudit(ctx context.Context) (out AuditState, err error) {
 	return out, nil
 }
 
-// RecentLogins returns the addresses from which people have used the dashboard.
+// RecentLogins returns the addresses from which people have used the dashboard:
+// those of the sessions that are still there, and those of the logins in the
+// audit log. A session is gone after a logout or a new password, and the address
+// is no less that of a person then.
 func (s *Store) RecentLogins(ctx context.Context, since time.Time) ([]string, error) {
-	return rows(ctx, s.r, func(r scanner) (ip string, err error) { err = r.Scan(&ip); return }, `SELECT DISTINCT ip FROM sessions WHERE seen >= ?`, ms(since))
+	return rows(ctx, s.r, func(r scanner) (ip string, err error) { err = r.Scan(&ip); return },
+		`SELECT ip FROM sessions WHERE seen >= ? UNION SELECT ip FROM audit WHERE at >= ? AND action = 'login' AND ip != '' LIMIT 20000`, ms(since), ms(since))
 }

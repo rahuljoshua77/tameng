@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"hash"
+	"net/netip"
 	"regexp"
 	"strings"
 	"sync"
@@ -132,8 +133,6 @@ var redactions = []redaction{
 	{regexp.MustCompile(`\b[A-Za-z0-9+/_-]{40,}={0,2}`), "[TOKEN]", func(f *facts) bool { return f.run >= 40 }},
 }
 
-var ipv4RE = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
-
 // facts is what one look at a text tells about it.
 type facts struct {
 	digits, dots         int
@@ -171,8 +170,11 @@ func look(s string) (f facts) {
 	return f
 }
 
-// Redact masks personal data and secrets. Internal and metadata addresses stay
-// visible because they are the evidence of an SSRF, not a person's address.
+// Redact masks secrets, tokens, e-mail addresses and the numbers of people. It
+// does not mask network addresses, IPv4 or IPv6, public or not: in a request they
+// are most often the evidence, such as the server that a payload calls back or the
+// target of an SSRF, and whoever follows up an attack has to see them. What leaves
+// the machine goes through MaskAddresses as well.
 func Redact(s string) string {
 	f := look(s)
 	for i := range redactions {
@@ -180,14 +182,89 @@ func Redact(s string) string {
 			s = r.re.ReplaceAllString(s, r.with)
 		}
 	}
-	if f.digits < 4 || f.dots < 3 {
+	return s
+}
+
+var ipv4RE = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+
+// ipv6RE finds the runs of characters that an IPv6 address is made of and that
+// hold two colons or more. Whether a run is an address is left to netip, so that
+// a time such as 12:30:45 or a hardware address stays as it is.
+var ipv6RE = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*`)
+
+// metadata is the metadata service of Alibaba Cloud, the only one outside the
+// ranges for private and link-local addresses.
+var metadata = netip.MustParseAddr("100.100.100.200")
+
+// visible says whether an address stays readable where addresses are masked.
+// Private, loopback, link-local and metadata addresses are what an SSRF aims at,
+// not the address of somebody.
+func visible(a netip.Addr) bool {
+	a = a.Unmap()
+	if a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || a.IsUnspecified() || a == metadata {
+		return true
+	}
+	return a.Is4() && a.As4()[0] == 0
+}
+
+// word says whether a byte can be part of a name.
+func word(b byte) bool {
+	return b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
+
+// maskIPv6 replaces every public IPv6 address. Text that only looks like one is
+// left alone: an address has no letter or digit right before or after it, so
+// "Cache::get" and "std::string" stay, and so does an address that stays visible.
+func maskIPv6(s string) string {
+	var out strings.Builder
+	last := 0
+	for _, m := range ipv6RE.FindAllStringIndex(s, -1) {
+		lo, hi := m[0], m[1]
+		for lo < hi && s[lo] == '.' {
+			lo++
+		}
+		for lo < hi && s[hi-1] == '.' {
+			hi--
+		}
+		// A colon that stands alone at either end belongs to a label such as
+		// "ip:" or to a sentence, not to the address. A "::" does.
+		if hi-lo > 1 && s[lo] == ':' && s[lo+1] != ':' {
+			lo++
+		}
+		if hi-lo > 1 && s[hi-1] == ':' && s[hi-2] != ':' {
+			hi--
+		}
+		if lo > 0 && word(s[lo-1]) || hi < len(s) && word(s[hi]) {
+			continue
+		}
+		if a, err := netip.ParseAddr(s[lo:hi]); err != nil || visible(a) {
+			continue
+		}
+		out.WriteString(s[last:lo])
+		out.WriteString("[IP]")
+		last = hi
+	}
+	if last == 0 {
+		return s
+	}
+	out.WriteString(s[last:])
+	return out.String()
+}
+
+// MaskAddresses replaces every public IPv4 and IPv6 address with [IP]. Private,
+// loopback, link-local and metadata addresses stay, because they are what an SSRF
+// aims at. It is for text that leaves the machine, such as what a model of the AI
+// panel reads. The evidence on the dashboard keeps the addresses, see Redact.
+func MaskAddresses(s string) string {
+	if strings.Count(s, ":") >= 2 {
+		s = maskIPv6(s)
+	}
+	if strings.Count(s, ".") < 3 {
 		return s
 	}
 	return ipv4RE.ReplaceAllStringFunc(s, func(ip string) string {
-		for _, keep := range []string{"10.", "127.", "169.254.", "192.168.", "0.", "100.100.100.200"} {
-			if strings.HasPrefix(ip, keep) {
-				return ip
-			}
+		if a, err := netip.ParseAddr(ip); err == nil && visible(a) {
+			return ip
 		}
 		return "[IP]"
 	})

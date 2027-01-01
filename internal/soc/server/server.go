@@ -77,6 +77,11 @@ func Open(ctx context.Context, conf Config, version string) (s *Server, err erro
 	if err := os.MkdirAll(conf.DataDir, 0o700); err != nil {
 		return s, err
 	}
+	// The default is a relative path, so that the place of the keys and the
+	// database depends on where the program was started. Say where it is.
+	if abs, err := filepath.Abs(conf.DataDir); err == nil {
+		slog.Info("the data of the server is kept in", "dir", abs)
+	}
 	if s.unlock, err = system.Lock(filepath.Join(conf.DataDir, "lock")); err != nil {
 		return s, fmt.Errorf("another server uses %s: %w", conf.DataDir, err)
 	}

@@ -8,6 +8,16 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The program itself. Only two libraries may be named directly in go.mod, so this
+  # changes versions and never adds a library. A new version also needs its licence
+  # in cmd/tameng/licenses.txt, or TestLicences fails.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      libraries:
+        patterns: ["*"]
   - package-ecosystem: gomod
     directory: /caddy
     schedule:

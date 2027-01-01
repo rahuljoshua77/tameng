@@ -27,6 +27,7 @@ id: chain-scan-logins
 status: stable
 description: The same address first looked around and then tried passwords.
 tags: [attack.reconnaissance, attack.credential_access, attack.t1595, attack.t1110]
+falsepositives: ['A penetration test or a scanner that you run yourself', 'A shared address (office, proxy, mobile network) where one person scans and another mistypes a password']
 level: high
 correlation:
   type: temporal_ordered
@@ -54,6 +55,7 @@ id: chain-break-in
 status: stable
 description: The same address scanned, tried passwords and then logged in.
 tags: [attack.reconnaissance, attack.credential_access, attack.initial_access, attack.t1595, attack.t1110, attack.t1078]
+falsepositives: ['A penetration test that ends with a valid account', 'A shared address (office, proxy, mobile network) where a scanner, a person who mistyped and the owner of the account all meet']
 level: critical
 correlation:
   type: temporal_ordered
@@ -118,6 +120,7 @@ id: chain-break-in-host
 status: stable
 description: After a guessed login, the machine shows what intruders do next.
 tags: [attack.initial_access, attack.execution, attack.credential_access, attack.persistence, attack.t1078, attack.t1059, attack.t1110]
+falsepositives: ['An administrator who mistyped a password and then works on the machine: new users, cron jobs, updates', 'A deployment or configuration tool that runs right after a login']
 level: critical
 correlation:
   type: temporal_ordered

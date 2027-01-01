@@ -3,9 +3,15 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/rahuljoshua77/tameng/main/scripts/install.sh | sh
 #
+# It installs the one file and nothing else: no user, no service, no configuration.
+# Running it again upgrades the program; restart what runs it afterwards.
+# Remove it with: rm "$(command -v tameng)"
+#
 # TAMENG_VERSION   a release such as v0.1.0, default: the latest
 # TAMENG_DIR       where to put it, default: /usr/local/bin, or ~/.local/bin
 #                  when that is not writable
+# TAMENG_BASE_URL  where the releases are, default: the releases of the project
+#                  on GitHub. For a mirror; it needs SHA256SUMS and the binaries
 set -eu
 
 # Everything is in a function, so that a download that breaks off runs nothing.
@@ -35,9 +41,12 @@ main() {
 
   dir=${TAMENG_DIR:-/usr/local/bin}
   if [ -z "${TAMENG_DIR:-}" ] && [ ! -w "$dir" ]; then dir=$HOME/.local/bin; fi
-  mkdir -p "$dir"
+  mkdir -p "$dir" || die "cannot create $dir; choose another with TAMENG_DIR"
   chmod 0755 "$tmp/tameng"
-  mv "$tmp/tameng" "$dir/tameng"
+  # Copied next to the old file and then renamed, so that an upgrade also works
+  # while the old program runs, and nobody finds half a file.
+  { cp "$tmp/tameng" "$dir/.tameng.new" && chmod 0755 "$dir/.tameng.new" && mv -f "$dir/.tameng.new" "$dir/tameng"; } ||
+    { rm -f "$dir/.tameng.new"; die "cannot write to $dir; use sudo, or choose another with TAMENG_DIR"; }
   echo "Installed $("$dir/tameng" version) in $dir"
   case ":$PATH:" in *":$dir:"*) ;; *) echo "Add $dir to your PATH." ;; esac
   cat <<'NEXT'

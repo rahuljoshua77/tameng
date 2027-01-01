@@ -80,7 +80,7 @@ func (g *Guard) captured(st *state) string {
 		case secretHeader(n):
 			line("header "+n, "[MASKED]")
 		default:
-			line("header "+n, v)
+			line("header "+n, core.Redact(v))
 		}
 	}
 	if c.bodyN > 0 && len(st.prefix) > 0 {

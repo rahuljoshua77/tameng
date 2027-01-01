@@ -5,7 +5,7 @@ Programs that let a language model plan an attack do not follow a fixed list. Th
 | What such an attacker does | What gives it away | What happens |
 |---|---|---|
 | Changes a refused value until it passes | Each attempt in the same field is judged more strictly than the one before | Refused, then blocked |
-| Sends something that no pattern knows | A field that only ever receives a few words suddenly receives code | Refused after a few different values, from however many addresses |
+| Sends something that no pattern knows | A field that only ever receives a few words suddenly receives code | Refused after five different values in one field within a day, from however many addresses |
 | Sends one refused prompt in a thousand spellings | The words stay, the letters change. People change the words | Refused, also across accounts |
 | Works slowly, for days | What Tameng has learned about visitors survives a restart | The evidence of last week still counts |
 | Uses a new browser, account or address each time | Something always stays: an address that nobody else uses, an account, a stolen credential | The visitors become one campaign, and its history counts against each of them |
@@ -56,9 +56,9 @@ A refusal tells a program to change its approach. The [maze](maze.md) tells it t
 ## What you can do
 
 1. **Say whose session it is.** Without that, Tameng cannot know who owns a record. One header is enough, see [Say whose session it is](integration.md#3-say-whose-session-it-is).
-2. **Say when your assistant refuses.** If your application has a chat with a language model, answer a refusal with the header `X-Tameng-Refused: 1`. Tameng removes the header and limits how often somebody may try, whatever they change.
-3. **Hide a decoy.** `tameng decoy android-app` prints a credential. Put it where a real key would be, in the app or in a script of the site, and never use it. Whoever sends it to your site has taken it from there. In `decoy_paths` you can also name addresses that exist only to be found, such as `/internal/export-v2`.
-4. **Look at what your own site reveals.** Tameng reads each new version of your scripts once and tells you about credentials, about source maps, and about functions that suddenly answer without a login. The list is on the Incidents page and at `GET /api/exposures`.
+2. **Say when your assistant refuses.** If your application has a chat with a language model, answer a refusal with the header `X-Tameng-Refused: 1`. Tameng removes the header and limits how often somebody may try, whatever they change: ten refusals within about a day are recorded, and from twenty on the next attempts are refused.
+3. **Hide a decoy.** `tameng decoy android-app` prints a credential. Put it where a real key would be, in the app or in a script of the site, and never use it. Whoever sends it to your site has taken it from there. Run the command with the same `data_dir` or `TAMENG_SECRET` as the gateway, because the gateway recognises a credential by the secret that made it. In `decoy_paths` you can also name addresses that exist only to be found, such as `/internal/export-v2`.
+4. **Look at what your own site reveals.** Tameng reads each new version of your scripts once and tells you about credentials, about source maps, and about functions that suddenly answer without a login. It also notes an address that names itself internal and answers without any credential, an answer that lets a page of another site read it with the login of the visitor, and a session cookie (one named in `session_cookies`) without `HttpOnly`, or without `Secure` on HTTPS. The list is on the Incidents page and at `GET /api/exposures`.
 5. **Repair the application.** An attacker with unlimited patience needs one hole. The [attack map](attack-map.md) has the permanent fix for each method.
 
 ## What stays out of reach

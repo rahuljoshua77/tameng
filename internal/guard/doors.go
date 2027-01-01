@@ -303,9 +303,11 @@ func (g *Guard) signs(w http.ResponseWriter, r *http.Request, st *state) bool {
 	}
 	_, wait, tooMany := g.rates.Hit("sign-in address", st.who.Address, perAddress)
 	// Many addresses can guess for one name. Only browsers that have never signed in
-	// have to wait then, or anybody could lock out the owner of the name.
+	// have to wait then, or anybody could lock out the owner of the name. The key
+	// is a pseudonym of fixed length: a name can be 8 KB long, and what somebody
+	// types there may be a password, which must not fill or stay in memory.
 	if !strings.EqualFold(st.known, name) {
-		if _, w2, o := g.rates.Hit("sign-in name", strings.ToLower(name), perName); o {
+		if _, w2, o := g.rates.Hit("sign-in name", g.priv.Pseudonym("n", strings.ToLower(name)), perName); o {
 			wait, tooMany = max(wait, w2), true
 		}
 	}
@@ -338,8 +340,9 @@ func (g *Guard) signs(w http.ResponseWriter, r *http.Request, st *state) bool {
 	life := time.Duration(st.set.signIn.Hours) * time.Hour
 	end := strconv.FormatInt(g.now().Add(life).Unix(), 36)
 	http.SetCookie(w, ownCookie(r, st, userCookie, name+"~"+end+"~"+g.userSeal(name, end, stored), 90*24*time.Hour))
-	g.log.Add(journal.Entry{Event: "operator", Client: st.who.Client, Ref: st.ref, Note: "signed in at the gateway: " + name})
-	slog.Info("somebody signed in at the gateway", "user", name)
+	who := g.priv.Pseudonym("u", strings.ToLower(strings.TrimSpace(name))) // as for a login at the application
+	g.log.Add(journal.Entry{Event: "operator", Client: st.who.Client, Ref: st.ref, Note: "signed in at the gateway: " + who})
+	slog.Info("somebody signed in at the gateway", "user", who)
 	http.Redirect(w, r, next, http.StatusSeeOther)
 	return true
 }

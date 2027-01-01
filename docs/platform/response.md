@@ -20,7 +20,17 @@ What happens after an attack was found. The order is always the same: a rule rai
 
 <!-- end measures -->
 
-Each measure has a reason, a person or policy that asked for it, a person who approved it, a result, and usually an end. All of this is in the incident and in the audit log. A proposal that nobody decides on ends after a day.
+Each measure has a reason, a person or policy that asked for it, a person who approved it, a result, and usually an end. All of this is in the incident. What people do, such as proposing, approving, rejecting and undoing, is also in the audit log. A proposal that nobody decides on ends after a day.
+
+Who may do what:
+
+| Role | |
+|---|---|
+| *analyst* | Propose a measure |
+| *responder* | Approve, reject and undo measures, carry out one at once (without a second person), protect targets under **Never block**, and pause the automatic measures |
+| *admin* | Also make and change policies and channels. Only an administrator may ask for a measure without an end; everybody else chooses a time, at most a year |
+
+An agent carries out a measure only for its own machine, and only what its `allow` permits. Nothing prevents a responder from approving a measure that they proposed themselves. If a second person has to decide, give the people who propose only the role *analyst*.
 
 ## Policies
 
@@ -31,7 +41,11 @@ A policy says: for alerts of these rules, from this severity and confidence on, 
 | `propose` | The measure waits under **Response** until somebody with the role *responder* approves it |
 | `automatic` | It is carried out at once, within the limits below |
 
-One policy comes along: *Propose to block attackers*. Look at its proposals for a week or two: every one that you would have refused is a reason not to make it automatic yet.
+A policy has these parts. The rules are identifiers with `*` at the end allowed; none means all. The lowest severity and confidence, the measure, how long it lasts (from a minute to seven days, for measures that end), and how many it may carry out in an hour (1 to 1,000). A policy for the measure *webhook* also names the channel. Where a safeguard stops an automatic policy, the measure becomes a proposal with the reason. Where a safeguard stops even a proposal, it is listed as *refused* with the reason.
+
+For each incident and target there is one measure: when somebody has rejected or undone it, the policy does not ask again for the same incident. After a block has run out, only an alert that is newer than its end leads to another.
+
+One policy comes along: *Propose to block attackers*. It proposes to block an address for an hour when an incident is high or critical and at least 60% sure, at most 100 an hour. Look at its proposals for a week or two: every one that you would have refused is a reason not to make it automatic yet.
 
 **Pause automatic measures** on the Response page stops all policies at once, for example during maintenance. Everything else goes on.
 
@@ -39,10 +53,11 @@ One policy comes along: *Propose to block attackers*. Look at its proposals for 
 
 For every measure, also one that a person asks for:
 
-- Never the own network, `protected_networks` or something on the list under **Response, Never block**
-- Never the server itself, an agent, or an address from which somebody has used the dashboard within a day
+- Never the own network (private, loopback, link-local and unrouted addresses), `protected_networks` or something on the list under **Response, Never block**. That list takes addresses and networks no larger than `/8` (IPv6: `/16`), users and machines
+- Never the server itself, an agent, or an address from which somebody has used the dashboard within the last day (a session that was used, or a sign-in in the audit log, which stays after a sign-out)
 - Never `root`, `Administrator` or `SYSTEM` for locking a user
 - On a machine only what its agent allows
+- A network of manual blocks is at most a `/16` (IPv6: `/32`), and a measure lasts a year at most
 
 For measures without a person, also:
 
@@ -57,7 +72,7 @@ When a limit stops a policy, the incident says which one.
 
 ## Taking something back
 
-**Undo** ends a measure before its time. If another person or policy has asked for the same, it stays until that one ends too. Stopping a process and calling a webhook cannot be undone.
+**Undo** ends a measure before its time. If another person or policy has asked for the same, it stays until that one ends too. Stopping a process, ending a session and calling a webhook cannot be undone.
 
 Whoever adds something under **Never block** also frees it: every measure that hits it at that moment is taken back.
 
@@ -81,7 +96,19 @@ If the server is gone later, a machine is freed by hand: `nft delete table inet 
 
 ## Tell others
 
-Channels are under **Settings, Notifications**: a webhook with JSON, or `slack` for everything that understands its format. A message is sent when an incident is opened or becomes more serious. It contains the title, severity, risk and a link, but no address and no user.
+Channels are under **Settings, Notifications**: a webhook with JSON, or `slack` for everything that understands its format (Mattermost, Discord with `/slack`). Administrators make them. Each channel has the lowest severity it wants to hear about. The address and the secret of a channel are stored encrypted.
+
+A message is sent once to each channel when an incident is opened, becomes more serious, or goes on after it was closed as an attack. It contains the title of the rule with the highest severity, the severity, the confidence, the risk, the tactics and techniques of ATT&CK, the first and last time, and a link, but no address and no user. A webhook receives this as JSON:
+
+An invented example:
+
+```json
+{"event": "opened", "incident": 7, "title": "SSH brute force", "severity": "high", "confidence": 0.9, "risk": 72,
+ "tactics": ["credential-access"], "techniques": ["t1110"], "first": "2026-12-27T08:03:12Z", "last": "2026-12-27T08:05:00Z",
+ "link": "https://soc.example.com:8443/#/incidents/7"}
+```
+
+`event` is `opened`, `raised` or `reopened`. The link is there when `public_url` is set. A `slack` channel gets one line of text with the same: severity, title, incident, risk and the link.
 
 A webhook with a secret is signed. Check it before you trust a message:
 
@@ -90,12 +117,14 @@ X-Tameng-Timestamp: 1767000000
 X-Tameng-Signature: sha256=<hex of HMAC-SHA256(secret, timestamp + "." + body)>
 ```
 
-A message that cannot be delivered is tried again for several hours.
+A message that cannot be delivered is tried up to nine times over about 40 minutes, with pauses that double from 10 seconds. A message that has waited a day is not sent any more. The measure *Call a webhook* sends the same message with the number of the measure and `requested_by`, which is `person` or `policy`, and is tried up to five times. Done by hand and without an incident, it sends the reason and the target as they were typed. **Send a test** sends a message that says it is a test.
+
+When the platform itself stops working (the database, storing, the queue or the processing), all channels are told directly, without the queue: up to six tries over about half an hour. Other problems of the platform arrive as ordinary events and alerts, and a warning only after it has lasted ten minutes.
 
 ## After an incident
 
-Choose a result when you close it: *Attack*, *False positive* or *Correct, but harmless*. These results are the only source of the false-positive rate that each rule shows, so a rule without results shows none.
+Choose a result when you close it: *Attack*, *False positive* or *Correct, but harmless*. These results are the only source of the false-positive rate that each rule shows, counted over the last 30 days, so a rule without results shows none.
 
 ### Exceptions
 
-If a rule is right in general but wrong for one thing, add an exception from the alert: this rule, this value of a field, with a reason and an end. It affects nothing else, and it is listed with the rule.
+If a rule is right in general but wrong for one thing, add an exception from the alert: this rule, this value of a field, with a reason and an end. It affects nothing else, and it is listed with the rule. An exception names one to ten fields that must all fit, with a reason of up to 500 characters; it ends after at most ten years, or never. One that would fit nearly everything, such as `*` or a network larger than a `/8`, is refused. Analysts and above may make and remove them, and each is in the audit log.

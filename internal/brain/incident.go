@@ -315,14 +315,26 @@ func skeleton(method, route, evidence string) string {
 func (in *Incident) dossier() ai.Dossier {
 	d := ai.Dossier{Incident: in.ID, Score: in.Score, Stage: in.Stage, Requests: in.Requests, Refused: in.Refused,
 		Minutes: math.Round(in.Last.Sub(in.First).Minutes()*10) / 10, Trusted: in.Trusted, Authenticated: in.Session != "",
-		Statuses: in.Statuses, Routes: in.Routes}
+		Statuses: in.Statuses, Routes: maskRoutes(in.Routes)}
 	for i, f := range in.Findings {
 		if i == 12 {
 			break
 		}
-		d.Evidence = append(d.Evidence, ai.Evidence{Rule: f.Rule, Method: f.Method, Family: string(f.Family), Confidence: math.Round(f.Confidence*100) / 100, Where: core.Redact(f.Where), Text: f.Evidence, Count: f.Count})
+		// The evidence of the incident keeps the addresses that a payload names. What
+		// goes to the provider of a model does not have them.
+		d.Evidence = append(d.Evidence, ai.Evidence{Rule: f.Rule, Method: f.Method, Family: string(f.Family), Confidence: math.Round(f.Confidence*100) / 100, Where: core.MaskAddresses(core.Redact(f.Where)), Text: core.MaskAddresses(f.Evidence), Count: f.Count})
 	}
 	return d
+}
+
+// maskRoutes copies the names of routes without the addresses in them. Two names
+// that become one are added up.
+func maskRoutes(routes map[string]int) map[string]int {
+	out := make(map[string]int, len(routes))
+	for name, n := range routes {
+		out[core.MaskAddresses(name)] += n
+	}
+	return out
 }
 
 func (in *Incident) clone() Incident {

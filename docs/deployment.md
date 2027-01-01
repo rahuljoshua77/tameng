@@ -17,12 +17,12 @@ Keep a CDN or a provider that absorbs network floods in front. Tameng does not r
 ## Docker
 
 ```sh
-cp .env.example deploy/.env          # set TAMENG_UPSTREAM and TAMENG_OWN_HOSTS
+cp .env.example deploy/.env          # uncomment and set TAMENG_UPSTREAM and TAMENG_OWN_HOSTS
 docker compose -f deploy/docker-compose.yml up -d --build
 docker compose -f deploy/docker-compose.yml exec tameng /tameng health
 ```
 
-[`deploy/docker-compose.yml`](../deploy/docker-compose.yml) runs it without root, without capabilities and with a read-only file system. The dashboard is published on 127.0.0.1 only. The token is in the volume, or in `TAMENG_ADMIN_TOKEN` if you set it.
+[`deploy/docker-compose.yml`](../deploy/docker-compose.yml) runs it without root, without capabilities and with a read-only file system. The dashboard is published on 127.0.0.1 only. The token is in the volume, or in `TAMENG_ADMIN_TOKEN` if you set it. Inside the container `localhost` is the container itself, so name your application by its service name, as in `http://app:80`.
 
 ## Kubernetes
 
@@ -36,7 +36,7 @@ kubectl apply -k deploy/kubernetes
 kubectl port-forward statefulset/tameng 9797   # dashboard on http://127.0.0.1:9797
 ```
 
-Then change the backend of your Ingress to the service `tameng`. The dashboard has no Ingress on purpose.
+Then change the backend of your Ingress to the service `tameng`. The dashboard has no Ingress on purpose. Add `-n <NAMESPACE>` to the commands to use another namespace than the current one. The secret has to exist before the pods start.
 
 The configuration comes from a ConfigMap, so the dashboard cannot save settings. A mode set there lasts until the next restart. Make it permanent in `tameng.json` and apply again.
 
@@ -46,16 +46,27 @@ The configuration comes from a ConfigMap, so the dashboard cannot save settings.
 curl -fsSL https://raw.githubusercontent.com/rahuljoshua77/tameng/main/scripts/install.sh | sudo sh
 ```
 
-[`scripts/install.sh`](../scripts/install.sh) downloads the latest release, compares its checksum and installs one file. To build it yourself: `make build && sudo install -m 0755 bin/tameng /usr/local/bin/`.
+[`scripts/install.sh`](../scripts/install.sh) downloads the latest release for Linux or macOS, compares its checksum with `SHA256SUMS` of the same release and installs one file. It creates no user, service or configuration. Choose a version with `curl ... | sudo env TAMENG_VERSION=v0.3.0 sh`. To build it yourself: `make build && sudo install -m 0755 bin/tameng /usr/local/bin/`.
 
-[`deploy/systemd/tameng.service`](../deploy/systemd/tameng.service) starts with the few commands that create the user and the directories. It restarts on failure, checks the configuration before every start and limits what the process may touch.
+[`deploy/systemd/tameng.service`](../deploy/systemd/tameng.service) starts with the few commands that create the user and the directories. It restarts whenever the program stops, checks the configuration before every start and limits what the process may touch.
+
+## Ports and firewall
+
+| Port | Setting | Who may reach it |
+|---|---|---|
+| 8080 | `listen` | Visitors, or the web server in front. On a host the default is `127.0.0.1:8080`; the image listens on all addresses |
+| 9797 | `admin` | Operators only: the dashboard, `/metrics`, `/healthz` and `/readyz`. Loopback by default |
+| 9798 | `peers.listen` | The other instances, when you set it |
+| your choice, for example 9799 | `auth_listen` | Only the web server that [asks Tameng](integration.md#or-let-your-web-server-ask) |
+
+Tameng connects out to the application. Apart from that it connects only to what you switch on: the AI provider (with `OPENROUTER_API_KEY`), the webhook, `suspect_lists` and `rule_channels` at web addresses, the firewall `connectors`, `kev_lookup` and the Tameng server (`platform`). It also asks DNS to confirm search crawlers (`verify_crawlers`, on by default).
 
 ## Roll-out
 
 1. **Observe.** Start with `"mode": "observe"`. Send a test request and check that it appears on the Overview page.
 2. **Check the Connect page.** Visitors must be told apart, and accounts should be known.
 3. **Wait one to two weeks,** so that weekly jobs, sales and support work are seen as well. Look again after jobs that run once a month.
-4. **Go through the incidents.** Mark false positives, allow support staff, and add your office to `allow_networks` if needed.
+4. **Go through the incidents.** Mark false positives, allow support staff, and add your office to `allow_networks` if needed. `tameng readiness` lists what enforce mode would have refused so far, and which of it looks like a mistake. Run it with the configuration and the `TAMENG_SECRET` of the gateway.
 5. **Start blocking** at a quiet hour with somebody watching the dashboard. For a careful start, send only part of the traffic through a blocking instance.
 6. **Keep the way back open.** "Observe only" takes effect with the next request.
 
@@ -74,7 +85,14 @@ Inside Tameng, a crash in a detector lets the request through and is counted as 
 
 ## Monitoring
 
-Prometheus reads `/metrics` on the dashboard's port with the admin token as bearer token. Example alerts are in [`deploy/prometheus/alerts.yml`](../deploy/prometheus/alerts.yml).
+Prometheus reads `/metrics` on the dashboard's port with the admin token as bearer token. Example alerts are in [`deploy/prometheus/alerts.yml`](../deploy/prometheus/alerts.yml); they expect the job to be called `tameng`.
+
+```yaml
+scrape_configs:
+  - job_name: tameng
+    authorization: { credentials: <ADMIN_TOKEN> }
+    static_configs: [{ targets: ["127.0.0.1:9797"] }]
+```
 
 | Metric | Watch for |
 |---|---|
@@ -84,6 +102,7 @@ Prometheus reads `/metrics` on the dashboard's port with the admin token as bear
 | `tameng_journal_dropped_total` | the disk is full or too slow |
 | `tameng_inspection_seconds`, `tameng_response_inspection_seconds` | time added to requests, and work done after the answer |
 | `tameng_denied_total`, `tameng_blocked_total` | a sudden jump is an attack or a wrong rule |
+| `tameng_webhook_lost_total` | messages that did not reach the webhook: it refused them, or too many came at once |
 
 `/healthz` tells whether the process lives, `/readyz` whether it should receive traffic. `tameng health` does the same from a shell. Set `TAMENG_LOG=json` for structured logs.
 
@@ -109,15 +128,39 @@ Real requests are often larger than the ones in this test. The recorded requests
 | `secret.key` | Key for pseudonyms and encryption, unless `TAMENG_SECRET` is set. **Back it up separately.** Without it, old evidence cannot be read |
 | `admin.token` | Dashboard token, unless `TAMENG_ADMIN_TOKEN` is set |
 | `state.json` | Incidents, blocks, permissions, rule trust and patches |
+| `learned.bin` | What was learned about visitors, functions and the owners of records, encrypted with the secret. Saved every five minutes and at the end |
 | `journal/` | One log per day with encrypted evidence, at most 512 MB each, deleted after `retention_days` |
 
 Only one process may use a directory; a second one refuses to start.
 
+To back up, copy the directory with any tool: files are replaced as a whole, so a copy of a running instance can be read. To restore, stop Tameng, put the files back and start it. Without the `secret.key` that made them, old evidence cannot be read, and `learned.bin` is set aside as `learned.bin.unreadable`.
+
 ## Upgrade and restart
+
+Read the [changelog](../CHANGELOG.md) first, then:
+
+| How it runs | Upgrade |
+|---|---|
+| Linux service | Run the installer again, or put the new file into `/usr/local/bin/`, and `sudo systemctl restart tameng`. The configuration is checked before the start |
+| Docker Compose | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
+| Kubernetes | Set `newTag` in `deploy/kubernetes/kustomization.yaml` to the new release, then `kubectl apply -k deploy/kubernetes` |
 
 On `SIGTERM`, Tameng finishes running requests for up to 20 seconds, saves its state and exits. Set `shutdown_delay_seconds` when a load balancer needs a moment to notice that `/readyz` has changed.
 
-Blocks, incidents, permissions and patches survive a restart. **Traffic profiles and record ownership are learned again,** so protection of other people's records is weaker for a while after each restart. Avoid restarting without a reason; most settings change without one.
+Blocks, incidents, permissions, patches and what was learned about visitors and the owners of records survive a restart. A crash loses at most the last five minutes of learning. When the secret is not the one that saved it, Tameng learns again, as on its first day, and protection of other people's records is weaker for a while. Avoid restarting without a reason; most settings change without one.
+
+## Remove
+
+```sh
+sudo systemctl disable --now tameng
+sudo rm /etc/systemd/system/tameng.service /usr/local/bin/tameng
+sudo systemctl daemon-reload
+sudo userdel tameng
+```
+
+`/etc/tameng` and `/var/lib/tameng` stay: they hold the configuration, `secret.key` and the log with its evidence. Delete them when your rules for keeping data allow it. If blocks were loaded into the firewall by `tameng watch -install`, take them back first with `tameng watch -remove`; for the units in `deploy/firewall`, `sudo systemctl disable --now tameng-firewall.path` and `sudo nft delete table inet tameng`.
+
+With Compose, `docker compose -f deploy/docker-compose.yml down -v` also deletes the volume with the data. With Kubernetes, `kubectl delete -k deploy/kubernetes`, then the volume `data-tameng-0` and the secret `tameng`, which the first command leaves.
 
 ## More than one instance
 
@@ -136,6 +179,20 @@ Instances can share their blocks. Whoever is blocked by one is blocked by all wi
 If another instance cannot be reached, each one carries on alone and catches up later. The Rules page shows the state of every connection.
 
 **Traffic profiles and record ownership are not shared.** Keep a visitor on the same instance: `ip_hash` in nginx, `sessionAffinity: ClientIP` in Kubernetes (already set), or cookies in a load balancer. The dashboard and its incidents also belong to one instance each.
+
+## Common problems
+
+`tameng check-config -config FILE` validates the configuration and points out gaps. `tameng doctor` says what Tameng finds on this machine.
+
+| What you see | Reason and remedy |
+|---|---|
+| "admin must be a loopback address" | Inside a container the dashboard listens on all addresses. Set `TAMENG_ADMIN_EXPOSE=yes` (the image does) and publish the port on a private address only |
+| "another Tameng already uses …" | One directory belongs to one process. Give each instance its own `data_dir` |
+| "cannot listen on …" | The port is taken. Change the setting that the message names |
+| Every visitor has the same address | `trusted_proxies` is empty or does not list your proxy. `check-config` says so |
+| 502, or `tameng_upstream_up` is `0` | The application does not answer to Tameng. `check-config` asks it once from the same machine. In Compose, use the service name, not `localhost` |
+| The container is "unhealthy" | `docker compose -f deploy/docker-compose.yml exec tameng /tameng health` prints why: it asks `/readyz` on the dashboard port |
+| The dashboard asks for a token | It is in `admin.token` in the data directory, or in `TAMENG_ADMIN_TOKEN` |
 
 ## Checklist
 

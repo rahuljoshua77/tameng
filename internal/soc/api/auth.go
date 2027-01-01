@@ -85,11 +85,15 @@ func (c *call) login() (any, error) {
 		return nil, err
 	}
 	defer free()
-	wrong := func(u *store.User, why string) (any, error) {
-		c.who.Name = event.Clip(in.Name, 64)
+	// Somebody who types the name of an account that does not exist may have typed
+	// a password there, so only the name of a real account is written down. The
+	// account is counted, if there is one to count.
+	const nobody = "(unknown name)"
+	wrong := func(name string, counted *store.User, why string) (any, error) {
+		c.who.Name = name
 		c.a.guesses.failed(in.Name, c.who.IP, time.Now())
-		if u != nil {
-			if err := c.a.Store.LoginFailed(c.ctx, u.ID); err != nil {
+		if counted != nil {
+			if err := c.a.Store.LoginFailed(c.ctx, counted.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -101,15 +105,15 @@ func (c *call) login() (any, error) {
 	u, err := c.a.Store.UserByName(c.ctx, in.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		checkPassword(c.a.dummy(), in.Password)
-		return wrong(nil, "unknown user")
+		return wrong(nobody, nil, "unknown user")
 	} else if err != nil {
 		return nil, err
 	}
 	if !checkPassword(u.Password, in.Password) {
-		return wrong(&u, "wrong password")
+		return wrong(u.Name, &u, "wrong password")
 	}
 	if u.Disabled {
-		return wrong(nil, "disabled user")
+		return wrong(u.Name, nil, "disabled user")
 	}
 	if u.HasTOTP {
 		if in.Code == "" {
@@ -120,7 +124,7 @@ func (c *call) login() (any, error) {
 			return nil, err
 		}
 		if !c.a.codes.check(u.ID, secret, in.Code, time.Now()) {
-			return wrong(&u, "wrong code")
+			return wrong(u.Name, &u, "wrong code")
 		}
 	}
 	token, now := store.Token(""), time.Now()

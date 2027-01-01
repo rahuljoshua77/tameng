@@ -17,7 +17,9 @@ On Linux the agent lets the kernel tell it about every program that starts and e
 
 Each started program also goes to the search for [malware](malware.md).
 
-The same command with the same parent is reported ten times in ten minutes, then no more until the ten minutes are over. The same target of a user is reported once in ten minutes. Connections within the machine are left out.
+The events of the first seven rows have `log.product` `tameng` and `log.service` `kernel`, which is what the rules for the kernel look at. Started programs and connections look like those of any other source. A module that the kernel reports has `kernel.module.name` and `kernel.module.taints` (`proprietary`, `forced`, `out-of-tree`, `unsigned`); a program in the kernel has `kernel.program.name`.
+
+The same command with the same parent is reported ten times in ten minutes, then no more until the ten minutes are over. The same target of a user is reported once in ten minutes. Connections to the machine itself (loopback) are left out; those to other machines on the same network are not.
 
 ## What it needs
 
@@ -25,9 +27,19 @@ The same command with the same parent is reported ten times in ten minutes, then
 - The capabilities CAP_BPF and CAP_PERFMON. The [unit for systemd](../../deploy/systemd/tameng-agent.service), Compose and Kubernetes files give them to the agent
 - In a container: the processes of the machine (`pid: host`, `hostPID: true`)
 
-Where something of this is missing, the agent says so in its log and looks at `/proc` every few seconds instead. `"kernel": false` turns the sensor off.
+Where something of this is missing, the agent says so in its log and looks at `/proc` every two seconds instead. `"kernel": false` turns the sensor off, and `"processes": false` turns off the sensor and the look at `/proc`.
+
+Only the program that watches the start of programs is needed. The four others (connections, access to the memory of others, programs in the kernel, modules) are loaded one by one. If this kernel refuses one of them, the log says `this kernel reports only a part` and names it, and the rest goes on.
 
 If more happens than the agent can read, the kernel counts what did not fit. The agent then looks at `/proc` for what it may have missed, and the number is in its counters as `kernel_events_lost`.
+
+## On other systems
+
+Only Linux on amd64 and arm64 has the sensor. The agent looks at programs and connections only where it finds `/proc`, so it does neither on Windows nor on macOS, whatever `processes` and `connections` say. On Windows it reads the event log instead, with Sysmon for programs and connections (install it, see [configuration](configuration.md)). On macOS it watches logs, files and the setup of the machine. On Linux without the sensor, programs that end within a second are missed unless [auditd](../../deploy/auditd/tameng.rules) writes them.
+
+## What it stores
+
+The command line of every program is stored with the event, together with the user, the checksum of the file and the container. The kernel hands over the first 511 bytes of it. The server masks passwords, tokens and keys in them. It cannot recognise names of people, customers or free text, so check what your users put on command lines before you keep these events for long. See [Personal data](security.md#personal-data).
 
 ## Licence
 

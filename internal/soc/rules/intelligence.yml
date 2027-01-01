@@ -71,6 +71,7 @@ title: Known malicious address attacks
 id: intel-attacker
 description: An address from a feed was also seen attacking here. Two independent observations agree.
 tags: [attack.reconnaissance, attack.initial_access, attack.t1595, attack.t1190]
+falsepositives: ['A shared address (mobile network, office, VPN exit) that ordinary visitors and attackers both use', 'An address that is on an old list and now belongs to somebody else']
 level: high
 correlation:
   type: temporal

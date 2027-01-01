@@ -3,6 +3,7 @@ id: health-source-silent
 status: stable
 description: A source that was watched has stopped sending events. Either something is broken, or somebody has switched off logging before doing more.
 tags: [attack.defense_impairment, attack.t1685, attack.t1685.002]
+falsepositives: ['A machine or a service that was switched off on purpose, for maintenance or because it was a test', 'A source that only writes when something happens, with a time of silence that was chosen too short']
 logsource: {product: tameng, service: health}
 detection:
   gone: {event.action: source-silent}
@@ -23,6 +24,7 @@ id: health-agent-lost
 status: stable
 description: An agent has not contacted the server for several minutes. The machine may be off or cut off, or the agent was stopped.
 tags: [attack.defense_impairment, attack.t1685]
+falsepositives: ['A machine that was restarted, updated or switched off on purpose', 'A fault in the network or a certificate that ran out between the agent and the server']
 logsource: {product: tameng, service: health}
 detection:
   gone: {event.action: agent-lost}
@@ -43,6 +45,7 @@ id: health-degraded
 status: stable
 description: Tameng loses events, cannot store them or has run out of room for the memory of its rules. Attacks may go unnoticed until this is solved.
 tags: [attack.defense_impairment, attack.t1685]
+falsepositives: ['A short burst far above the usual rate, for example when many machines start at once', 'A disk that is full because of something else on the machine']
 logsource: {product: tameng, service: health}
 detection:
   bad: {event.action: detection-degraded}
@@ -63,6 +66,7 @@ id: health-warning
 status: stable
 description: A log file cannot be read, a source is not understood any more, a feed or a backup fails, a clock is wrong, or something else reduces what Tameng sees. The rest goes on working.
 tags: [attack.defense_impairment, attack.t1685]
+falsepositives: ['A log file that was rotated or removed on purpose', 'A feed or a backup that fails for a moment because the network is down']
 logsource: {product: tameng, service: health}
 detection:
   warning: {event.action: platform-warning}

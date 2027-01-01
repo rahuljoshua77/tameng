@@ -52,6 +52,8 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 		r.Header.Set("Authorization", "Bearer not-a-real-token")
 		r.Header.Set("Cookie", "session=not-a-real-session")
 		r.Header.Set("User-Agent", "Mozilla/5.0")
+		r.Header.Set("X-Real-Ip", "198.51.100.77")        // an address in another header is what a follow-up looks for
+		r.Header.Set("X-Contact", "visitor0@example.com") // an e-mail address is not
 		g.ServeHTTP(httptest.NewRecorder(), r)
 		log.Close()
 
@@ -76,7 +78,7 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 			continue
 		}
 		for _, want := range []string{"address: 203.0.113.7", "connected from: 203.0.113.7:40000", "x-forwarded-for: 198.51.100.99", "device (X-Device-Id): dev-0000-test",
-			"union", "header Authorization: [MASKED]", "names only: session", "body: {"} {
+			"union", "header Authorization: [MASKED]", "names only: session", "body: {", "header X-Real-Ip: 198.51.100.77", "header X-Contact: [EMAIL]"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("the capture lacks %q:\n%s", want, got)
 			}

@@ -1,6 +1,7 @@
 # Tameng in front of an application.
 #   cp .env.example deploy/.env      (then edit it)
 #   docker compose -f deploy/docker-compose.yml up -d --build
+# Needs Docker Compose 2.24 or newer, for "required: false" under env_file.
 services:
   app: # replace with your application; it needs no published port any more
     image: nginx:alpine

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/rahuljoshua77/tameng/internal/core"
 )
 
 // Many fields only ever receive one of a few words: a sort order, a language, a
@@ -21,7 +23,7 @@ const (
 
 // reProse matches names of fields that people write into. A search page that has
 // only been opened from three links looks like a list, but it is none.
-var reProse = regexp.MustCompile(`(?i)^(?:q|s|kw|query|search|find|keywords?|terms?|phrase|text|body|content|message|msg|comment|note|notes|title|subject|name|bio|about|description|desc|reason|feedback|review|answer|question|prompt|input|address|city|cari|pencarian|kata_?kunci|teks|isi|pesan|komentar|catatan|judul|nama|keterangan|deskripsi|alasan|ulasan|jawaban|pertanyaan|alamat|kota|.*[_-](?:query|search|keywords?|text|message|comment|note|notes|title|name|description|reason|address|nama|pesan|komentar|catatan|alamat))$`)
+var reProse = regexp.MustCompile(`(?i)^(?:q|s|kw|query|search|find|keywords?|terms?|phrase|text|body|content|message|msg|comment|note|notes|title|subject|name|bio|about|description|desc|reason|feedback|review|answer|question|prompt|input|address|city|e[_-]?mail|mail|phone|tel|telp|telepon|hp|handphone|mobile|user[_-]?name|login|user[_-]?id|nik|ktp|npwp|passport|cari|pencarian|kata_?kunci|teks|isi|pesan|komentar|catatan|judul|nama|keterangan|deskripsi|alasan|ulasan|jawaban|pertanyaan|alamat|kota|.*[_-](?:query|search|keywords?|text|message|comment|note|notes|title|name|description|reason|address|email|phone|nama|pesan|komentar|catatan|alamat))$`)
 
 func prose(field string) bool {
 	return reProse.MatchString(strings.TrimSuffix(field[strings.LastIndexByte(field, '.')+1:], "[]"))
@@ -55,6 +57,14 @@ func (c *choices) learn(v, network string, known bool) {
 		return
 	}
 	if len(v) > 64 {
+		if !known {
+			c.open()
+		}
+		return
+	}
+	// An address of mail, a telephone number or a key is no word of a list, and a
+	// value like it must not stay in memory and in the file of what was learned.
+	if _, old := c.Values[v]; !old && core.Redact(v) != v {
 		if !known {
 			c.open()
 		}
