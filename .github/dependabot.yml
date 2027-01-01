@@ -1,13 +1,19 @@
 version: 2
+# A new version is taken a week after it appeared, so that a poisoned one has time
+# to be noticed. Security updates do not wait.
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
   # The program itself. Only two libraries may be named directly in go.mod, so this
   # changes versions and never adds a library. A new version also needs its licence
   # in cmd/tameng/licenses.txt, or TestLicences fails.
@@ -15,6 +21,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7
     groups:
       libraries:
         patterns: ["*"]
@@ -22,3 +30,5 @@ updates:
     directory: /caddy
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
