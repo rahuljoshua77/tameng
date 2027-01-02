@@ -336,8 +336,9 @@ type Change struct {
 	Level     *int    `json:"level"`
 }
 
-// ChangeIncident applies a decision and writes it into the history.
-func (s *Store) ChangeIncident(ctx context.Context, id int64, actor string, c Change) (i Incident, did bool, err error) {
+// ChangeIncident applies a decision and writes it into the history. When all of
+// it holds already, nothing is written, also not into the audit log.
+func (s *Store) ChangeIncident(ctx context.Context, id int64, actor string, c Change, log ...Entry) (i Incident, did bool, err error) {
 	err = s.change(ctx, func(tx *sql.Tx) error {
 		i, err := one(ctx, tx, scanIncident, `SELECT `+incidentColumns+` FROM incidents i WHERE i.id = ?`, id)
 		if err != nil {
@@ -380,6 +381,11 @@ func (s *Store) ChangeIncident(ctx context.Context, id int64, actor string, c Ch
 		}
 		for _, st := range steps {
 			if err := addHistory(ctx, tx, id, actor, st[0], st[1]); err != nil {
+				return err
+			}
+		}
+		for _, e := range log {
+			if err := s.addAudit(ctx, tx, e); err != nil {
 				return err
 			}
 		}

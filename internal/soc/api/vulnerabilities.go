@@ -128,10 +128,8 @@ func (c *call) acceptVulnerability() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.AcceptVulnerability(c.ctx, id, c.who.Name, in.Reason, time.Now().Add(time.Duration(in.Days)*24*time.Hour)); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("vulnerability.accepted", v.CVE+" "+v.Package+" on "+v.Host, fmt.Sprintf("for %d days: %s", in.Days, in.Reason))
+	return nil, c.a.Store.AcceptVulnerability(c.ctx, id, c.who.Name, in.Reason, time.Now().Add(time.Duration(in.Days)*24*time.Hour),
+		c.entry("vulnerability.accepted", v.CVE+" "+v.Package+" on "+v.Host, fmt.Sprintf("for %d days: %s", in.Days, in.Reason)))
 }
 
 func (c *call) unacceptVulnerability() (any, error) {
@@ -143,10 +141,7 @@ func (c *call) unacceptVulnerability() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.UnacceptVulnerability(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("vulnerability.reopened", v.CVE+" "+v.Package+" on "+v.Host, "")
+	return nil, c.a.Store.UnacceptVulnerability(c.ctx, id, c.entry("vulnerability.reopened", v.CVE+" "+v.Package+" on "+v.Host, ""))
 }
 
 // agentVulnerabilities takes the result of a scan. An agent only speaks for its

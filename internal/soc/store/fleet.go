@@ -58,20 +58,20 @@ func (s *Store) SeenAgent(ctx context.Context, a Agent) error {
 }
 
 // DisableAgent refuses or accepts an agent.
-func (s *Store) DisableAgent(ctx context.Context, id string, disabled bool) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE agents SET disabled = ? WHERE id = ?`, disabled, id))
+func (s *Store) DisableAgent(ctx context.Context, id string, disabled bool, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE agents SET disabled = ? WHERE id = ?`, disabled, id)
 }
 
 // DropAgent forgets an agent that is refused already, and what it had found on
 // its machine.
-func (s *Store) DropAgent(ctx context.Context, id string) error {
+func (s *Store) DropAgent(ctx context.Context, id string, log ...Entry) error {
 	err := s.change(ctx, func(tx *sql.Tx) error {
 		if err := changed(tx.ExecContext(ctx, `DELETE FROM agents WHERE id = ? AND disabled = 1`, id)); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM vulnerabilities WHERE agent = ?`, id)
 		return err
-	})
+	}, log...)
 	if errors.Is(err, ErrNotFound) {
 		if _, e := s.Agent(ctx, id); e == nil {
 			return &Conflict{"refuse the agent first; one that is accepted cannot be removed"}
@@ -101,21 +101,21 @@ func (s *Store) Enrollments(ctx context.Context) ([]Enrollment, error) {
 }
 
 // AddEnrollment stores an enrollment token by its hash.
-func (s *Store) AddEnrollment(ctx context.Context, name, hash, by string, expires time.Time, uses int) error {
-	_, err := s.w.ExecContext(ctx, `INSERT INTO enrollments (id, name, hash, created_by, created, expires, uses_left) VALUES (`+next("enrollments")+`, ?, ?, ?, ?, ?, ?)`, name, hash, by, ms(time.Now()), ms(expires), uses)
+func (s *Store) AddEnrollment(ctx context.Context, name, hash, by string, expires time.Time, uses int, log ...Entry) error {
+	_, err := s.insert(ctx, log, `INSERT INTO enrollments (id, name, hash, created_by, created, expires, uses_left) VALUES (`+next("enrollments")+`, ?, ?, ?, ?, ?, ?)`, name, hash, by, ms(time.Now()), ms(expires), uses)
 	return err
 }
 
 // DropEnrollment makes an enrollment token useless.
-func (s *Store) DropEnrollment(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE enrollments SET uses_left = 0 WHERE id = ? AND uses_left > 0`, id))
+func (s *Store) DropEnrollment(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE enrollments SET uses_left = 0 WHERE id = ? AND uses_left > 0`, id)
 }
 
 // Enroll uses up an enrollment token and adds an agent.
 //
 // A name belongs to one machine. While an agent with this name is reporting,
 // another one is refused: their records and measures would be mixed up.
-func (s *Store) Enroll(ctx context.Context, enrollment, tokenHash string, a Agent, alive time.Duration) error {
+func (s *Store) Enroll(ctx context.Context, enrollment, tokenHash string, a Agent, alive time.Duration, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		now := ms(time.Now())
 		var taken int
@@ -131,7 +131,7 @@ func (s *Store) Enroll(ctx context.Context, enrollment, tokenHash string, a Agen
 		_, err := tx.ExecContext(ctx, `INSERT INTO agents (id, name, hash, os, arch, version, ip, capabilities, enrolled, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			a.ID, a.Name, tokenHash, a.OS, a.Arch, a.Version, a.IP, js(a.Capabilities), now, now)
 		return err
-	})
+	}, log...)
 }
 
 // --- sources
@@ -162,8 +162,8 @@ func (s *Store) Sources(ctx context.Context) ([]Source, error) {
 }
 
 // SetSilence says after how much time without events somebody wants to know.
-func (s *Store) SetSilence(ctx context.Context, id string, seconds int64) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE sources SET silence = ?, silent = 0 WHERE id = ?`, seconds, id))
+func (s *Store) SetSilence(ctx context.Context, id string, seconds int64, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE sources SET silence = ?, silent = 0 WHERE id = ?`, seconds, id)
 }
 
 // WatchNewSources gives sources that nobody has decided about a limit. A
@@ -248,7 +248,7 @@ func (s *Store) AssetByName(ctx context.Context, name string) (Asset, error) {
 }
 
 // SaveAsset creates an asset, or changes what people decide about it.
-func (s *Store) SaveAsset(ctx context.Context, a Asset) (int64, error) {
+func (s *Store) SaveAsset(ctx context.Context, a Asset, log ...Entry) (int64, error) {
 	now := ms(time.Now())
 	if a.ID != 0 {
 		return a.ID, s.change(ctx, func(tx *sql.Tx) error {
@@ -260,22 +260,19 @@ func (s *Store) SaveAsset(ctx context.Context, a Asset) (int64, error) {
 				return err
 			}
 			return changed(tx.ExecContext(ctx, `UPDATE assets SET kind = ?, criticality = ?, owner = ?, notes = ? WHERE id = ?`, a.Kind, a.Criticality, a.Owner, a.Notes, a.ID))
-		})
+		}, log...)
 	}
 	if a.Addresses == nil {
 		a.Addresses = []string{}
 	}
-	r, err := s.w.ExecContext(ctx, `INSERT INTO assets (id, name, kind, criticality, owner, notes, os, addresses, first_seen, last_seen) VALUES (`+next("assets")+`, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	id, err := s.insert(ctx, log, `INSERT INTO assets (id, name, kind, criticality, owner, notes, os, addresses, first_seen, last_seen) VALUES (`+next("assets")+`, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.Name, a.Kind, a.Criticality, a.Owner, a.Notes, a.OS, js(a.Addresses), now, now)
-	if err != nil {
-		return 0, unique(err, "there is already an asset with this name")
-	}
-	return r.LastInsertId()
+	return id, unique(err, "there is already an asset with this name")
 }
 
 // DropAsset removes an asset.
-func (s *Store) DropAsset(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM assets WHERE id = ?`, id))
+func (s *Store) DropAsset(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM assets WHERE id = ?`, id)
 }
 
 // SeenAsset is what telemetry says about a machine.

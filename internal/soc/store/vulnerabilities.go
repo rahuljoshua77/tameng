@@ -228,13 +228,13 @@ func (s *Store) Announced(ctx context.Context, ids []int64) error {
 }
 
 // AcceptVulnerability takes a hole off the list of what is open, for a while.
-func (s *Store) AcceptVulnerability(ctx context.Context, id int64, by, why string, until time.Time) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE vulnerabilities SET accepted_by = ?, accepted_why = ?, accepted_until = ? WHERE id = ? AND resolved IS NULL`, by, why, ms(until), id))
+func (s *Store) AcceptVulnerability(ctx context.Context, id int64, by, why string, until time.Time, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE vulnerabilities SET accepted_by = ?, accepted_why = ?, accepted_until = ? WHERE id = ? AND resolved IS NULL`, by, why, ms(until), id)
 }
 
 // UnacceptVulnerability puts it back.
-func (s *Store) UnacceptVulnerability(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE vulnerabilities SET accepted_by = '', accepted_why = '', accepted_until = 0 WHERE id = ? AND accepted_until > 0`, id))
+func (s *Store) UnacceptVulnerability(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE vulnerabilities SET accepted_by = '', accepted_why = '', accepted_until = 0 WHERE id = ? AND accepted_until > 0`, id)
 }
 
 // Exposed counts the holes of named machines that are open and exploited.

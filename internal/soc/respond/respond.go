@@ -343,7 +343,7 @@ func (m *Manager) shielded(allowed []store.Allowed, k *Kind, target, host string
 
 // Release ends the measures that hit something that is protected by now. Who
 // protects an address often does so because it is blocked at the moment.
-func (m *Manager) Release(ctx context.Context, by string) (ended []int64, err error) {
+func (m *Manager) Release(ctx context.Context, by string, log ...Log) (ended []int64, err error) {
 	allowed, err := m.st.Allowlist(ctx)
 	if err != nil {
 		return nil, err
@@ -373,7 +373,7 @@ func (m *Manager) Release(ctx context.Context, by string) (ended []int64, err er
 		}
 	}
 	for _, id := range hit {
-		if _, err := m.Undo(ctx, id, by); err != nil {
+		if _, err := m.Undo(ctx, id, by, log...); err != nil {
 			if c := (*store.Conflict)(nil); errors.As(err, &c) {
 				continue // it has ended by itself in the meantime
 			}
@@ -451,8 +451,12 @@ type Request struct {
 	Approved                    bool // the one who asks may also decide
 }
 
+// Log makes the entry of the audit log about a measure from what has become of
+// it. The entry is stored together with the change.
+type Log = func(store.Action) store.Entry
+
 // Ask checks a request and stores it, either as a proposal or ready to run.
-func (m *Manager) Ask(ctx context.Context, r Request) (store.Action, error) {
+func (m *Manager) Ask(ctx context.Context, r Request, log ...Log) (store.Action, error) {
 	target, err := Clean(r.Kind, r.Target)
 	if err != nil {
 		return store.Action{}, err
@@ -476,9 +480,9 @@ func (m *Manager) Ask(ctx context.Context, r Request) (store.Action, error) {
 	if r.Approved {
 		a.Status, a.DecidedBy, a.Decided = "queued", r.By, now
 	}
-	id, err := m.st.AddAction(ctx, a)
+	id, err := m.st.AddAction(ctx, a, log...)
 	if errors.Is(err, store.ErrExists) && r.Approved {
-		return m.takeOver(ctx, a)
+		return m.takeOver(ctx, a, log)
 	}
 	if err != nil {
 		return a, err
@@ -489,7 +493,7 @@ func (m *Manager) Ask(ctx context.Context, r Request) (store.Action, error) {
 
 // takeOver carries out a proposal that waits for the very measure which
 // somebody has now decided on.
-func (m *Manager) takeOver(ctx context.Context, a store.Action) (store.Action, error) {
+func (m *Manager) takeOver(ctx context.Context, a store.Action, log []Log) (store.Action, error) {
 	open, _, err := m.st.Actions(ctx, store.ActionFilter{Status: "proposed", Kind: a.Kind, Incident: a.IncidentID}, store.Page{Limit: 100})
 	if err != nil {
 		return a, err
@@ -500,7 +504,7 @@ func (m *Manager) takeOver(ctx context.Context, a store.Action) (store.Action, e
 		}
 		o, err = m.st.MoveAction(ctx, o.ID, []string{"proposed"}, "queued", a.DecidedBy, "", func(x *store.Action) {
 			x.Reason, x.Params = a.Reason, a.Params
-		})
+		}, log...)
 		if err == nil {
 			m.poke()
 		}
@@ -532,7 +536,7 @@ func until(a store.Action, now time.Time) time.Time {
 
 // Approve lets a proposal run. The checks are repeated, because the world may
 // have changed since it was made.
-func (m *Manager) Approve(ctx context.Context, id int64, by, note string) (store.Action, error) {
+func (m *Manager) Approve(ctx context.Context, id int64, by, note string, log ...Log) (store.Action, error) {
 	a, err := m.st.Action(ctx, id)
 	if err != nil {
 		return a, err
@@ -540,7 +544,7 @@ func (m *Manager) Approve(ctx context.Context, id int64, by, note string) (store
 	if err := m.Guard(ctx, a.Kind, a.Target, a.Agent); err != nil {
 		return a, err
 	}
-	a, err = m.st.MoveAction(ctx, id, []string{"proposed"}, "queued", by, note, nil)
+	a, err = m.st.MoveAction(ctx, id, []string{"proposed"}, "queued", by, note, nil, log...)
 	if err == nil {
 		m.poke()
 	}
@@ -548,12 +552,12 @@ func (m *Manager) Approve(ctx context.Context, id int64, by, note string) (store
 }
 
 // Reject ends a proposal.
-func (m *Manager) Reject(ctx context.Context, id int64, by, reason string) (store.Action, error) {
-	return m.st.MoveAction(ctx, id, []string{"proposed"}, "rejected", by, reason, nil)
+func (m *Manager) Reject(ctx context.Context, id int64, by, reason string, log ...Log) (store.Action, error) {
+	return m.st.MoveAction(ctx, id, []string{"proposed"}, "rejected", by, reason, nil, log...)
 }
 
 // Undo takes a measure back.
-func (m *Manager) Undo(ctx context.Context, id int64, by string) (store.Action, error) {
+func (m *Manager) Undo(ctx context.Context, id int64, by string, log ...Log) (store.Action, error) {
 	a, err := m.st.Action(ctx, id)
 	if err != nil {
 		return a, err
@@ -563,15 +567,15 @@ func (m *Manager) Undo(ctx context.Context, id int64, by string) (store.Action, 
 		return a, refuse("this measure cannot be taken back")
 	}
 	if k.Where != "agent" {
-		return m.st.TakeBack(ctx, id, decisionKind(a.Kind), by)
+		return m.st.TakeBack(ctx, id, decisionKind(a.Kind), by, log...)
 	}
 	switch why, err := m.st.Another(ctx, a); {
 	case err == nil: // the machine keeps doing it for somebody else
-		return m.st.MoveAction(ctx, id, []string{"done"}, "undone", by, "taken back by "+by+"; "+why, nil)
+		return m.st.MoveAction(ctx, id, []string{"done"}, "undone", by, "taken back by "+by+"; "+why, nil, log...)
 	case !errors.Is(err, store.ErrNotFound):
 		return a, err
 	}
-	return m.st.MoveAction(ctx, id, []string{"done"}, "undoing", by, "", func(a *store.Action) { a.Attempts = 0 })
+	return m.st.MoveAction(ctx, id, []string{"done"}, "undoing", by, "", func(a *store.Action) { a.Attempts = 0 }, log...)
 }
 
 func decisionKind(kind string) string {

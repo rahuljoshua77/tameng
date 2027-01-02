@@ -683,11 +683,20 @@ func list[T any](l []T, n int, err error) (any, error) {
 
 func all[T any](l []T, err error) (any, error) { return list(l, len(l), err) }
 
-// audit writes down who has changed something. When that is not possible the
-// request fails, so that somebody notices. The change itself is a transaction of
-// its own and stays.
+// entry says who changes something. It is handed to the change and stored in the
+// same transaction. Written afterwards, the entries of two people who change the
+// same at once could change places, and the last one would name what does not
+// hold.
+func (c *call) entry(action, object, detail string) store.Entry {
+	return store.Entry{Actor: c.who.Name, IP: c.who.IP, Action: action, Object: object, Detail: event.Clip(detail, 2000)}
+}
+
+// audit writes down what somebody has done when that is not a change which a
+// later one can replace: a login, an export, a backup. For the settings a lock
+// keeps the order. When it is not possible the request fails, so that somebody
+// notices.
 func (c *call) audit(action, object, detail string) error {
-	return c.a.Store.Audit(c.ctx, store.Entry{Actor: c.who.Name, IP: c.who.IP, Action: action, Object: object, Detail: event.Clip(detail, 2000)})
+	return c.a.Store.Audit(c.ctx, c.entry(action, object, detail))
 }
 
 // failures limits how many failed logins are written down, because the audit log

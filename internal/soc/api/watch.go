@@ -592,15 +592,9 @@ func (c *call) changeIncident() (any, error) {
 			return nil, invalid("there is no user called %q", *in.Assignee)
 		}
 	}
-	i, did, err := c.a.Store.ChangeIncident(c.ctx, id, c.who.Name, in)
-	if err != nil {
-		return nil, err
-	}
-	if !did {
-		return i, nil
-	}
 	b, _ := json.Marshal(in)
-	return i, c.audit("incident.changed", fmt.Sprint(id), string(b))
+	i, _, err := c.a.Store.ChangeIncident(c.ctx, id, c.who.Name, in, c.entry("incident.changed", fmt.Sprint(id), string(b)))
+	return i, err
 }
 
 type noteIn struct {

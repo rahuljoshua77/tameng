@@ -49,9 +49,8 @@ type Store struct {
 	mu     sync.Mutex
 	parts  map[string]*partition
 	broken map[string]string // days that could not be read, and why
-	audit  sync.Mutex
-	chain  []byte        // the key of the audit log
-	scans  chan struct{} // searches that read everything
+	chain  []byte            // the key of the audit log
+	scans  chan struct{}     // searches that read everything
 }
 
 type partition struct {
@@ -242,8 +241,11 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.SetSetting(ctx, "alive", strconv.FormatInt(time.Now().Unix(), 10))
 }
 
-// change runs f in a transaction.
-func (s *Store) change(ctx context.Context, f func(*sql.Tx) error) error {
+// change runs f in a transaction, and writes what it has done into the audit log
+// in the same one. So the log has the order in which things have changed, also
+// when two people change the same at once, and there is never one without the
+// other.
+func (s *Store) change(ctx context.Context, f func(*sql.Tx) error, log ...Entry) error {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -254,7 +256,33 @@ func (s *Store) change(ctx context.Context, f func(*sql.Tx) error) error {
 	if err := f(tx); err != nil {
 		return err
 	}
+	for _, e := range log {
+		if err := s.addAudit(ctx, tx, e); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// touch is a change of a row that has to exist.
+func (s *Store) touch(ctx context.Context, log []Entry, query string, args ...any) error {
+	return s.change(ctx, func(tx *sql.Tx) error { return changed(tx.ExecContext(ctx, query, args...)) }, log...)
+}
+
+// insert is a change that adds a row, and returns its number.
+func (s *Store) insert(ctx context.Context, log []Entry, query string, args ...any) (id int64, err error) {
+	err = s.change(ctx, func(tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		id, err = r.LastInsertId()
+		return err
+	}, log...)
+	if err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // next is the number for a new row. Numbers of removed rows are not used again.

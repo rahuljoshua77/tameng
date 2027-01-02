@@ -1,7 +1,6 @@
 package api
 
 import (
-	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -35,7 +34,7 @@ func (c *call) keysOf(name string, revoke bool) (any, error) {
 	for _, k := range l {
 		if !revoke {
 			out.Keys = append(out.Keys, k.Name)
-		} else if err := errors.Join(c.a.Store.RevokeKey(c.ctx, k.ID), c.audit("key.revoked", k.Name, "together with the account "+name)); err != nil {
+		} else if err := c.a.Store.RevokeKey(c.ctx, k.ID, c.entry("key.revoked", k.Name, "together with the account "+name)); err != nil {
 			return nil, err
 		}
 	}
@@ -77,11 +76,8 @@ func (c *call) addUser() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := c.a.Store.AddUser(c.ctx, in.Name, in.Role, h, true)
-	if err != nil {
-		return nil, err
-	}
-	return userOut{id, p}, c.audit("user.created", in.Name, in.Role)
+	id, err := c.a.Store.AddUser(c.ctx, in.Name, in.Role, h, true, c.entry("user.created", in.Name, in.Role))
+	return userOut{id, p}, err
 }
 
 func (c *call) someone() (store.User, error) {
@@ -114,10 +110,7 @@ func (c *call) setUser() (any, error) {
 	if len(what) == 0 {
 		return nil, invalid("say what is to be changed: role or disabled")
 	}
-	if err := c.a.Store.SetUser(c.ctx, u.ID, in.Role, in.Disabled); err != nil {
-		return nil, err
-	}
-	if err := c.audit("user.changed", u.Name, strings.Join(what, ", ")); err != nil {
+	if err := c.a.Store.SetUser(c.ctx, u.ID, in.Role, in.Disabled, c.entry("user.changed", u.Name, strings.Join(what, ", "))); err != nil {
 		return nil, err
 	}
 	return c.keysOf(u.Name, in.Revoke && in.Disabled != nil && *in.Disabled)
@@ -132,10 +125,7 @@ func (c *call) resetPassword() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.SetPassword(c.ctx, u.ID, h, true); err != nil {
-		return nil, err
-	}
-	return userOut{u.ID, p}, c.audit("password.reset", u.Name, "")
+	return userOut{u.ID, p}, c.a.Store.SetPassword(c.ctx, u.ID, h, true, c.entry("password.reset", u.Name, ""))
 }
 
 func (c *call) resetTOTP() (any, error) {
@@ -146,10 +136,7 @@ func (c *call) resetTOTP() (any, error) {
 	if !u.HasTOTP {
 		return nil, fail(409, "conflict", "%s has no second factor", u.Name)
 	}
-	if err := c.a.Store.SetTOTP(c.ctx, u.ID, nil); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("second_factor.reset", u.Name, "")
+	return nil, c.a.Store.SetTOTP(c.ctx, u.ID, nil, c.entry("second_factor.reset", u.Name, ""))
 }
 
 func (c *call) dropUser() (any, error) {
@@ -157,10 +144,7 @@ func (c *call) dropUser() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropUser(c.ctx, u.ID); err != nil {
-		return nil, err
-	}
-	if err := c.audit("user.removed", u.Name, ""); err != nil {
+	if err := c.a.Store.DropUser(c.ctx, u.ID, c.entry("user.removed", u.Name, "")); err != nil {
 		return nil, err
 	}
 	return c.keysOf(u.Name, c.q("revoke_keys") == "1")
@@ -198,11 +182,8 @@ func (c *call) addKey() (any, error) {
 		until = time.Now().AddDate(0, 0, in.Days)
 	}
 	t := store.Token("tmk_")
-	id, err := c.a.Store.AddKey(c.ctx, in.Name, in.Role, store.Hash(t), c.who.Name, until)
-	if err != nil {
-		return nil, err
-	}
-	return tokenOut{id, t}, c.audit("key.created", in.Name, in.Role)
+	id, err := c.a.Store.AddKey(c.ctx, in.Name, in.Role, store.Hash(t), c.who.Name, until, c.entry("key.created", in.Name, in.Role))
+	return tokenOut{id, t}, err
 }
 
 func (c *call) dropKey() (any, error) {
@@ -210,8 +191,5 @@ func (c *call) dropKey() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.RevokeKey(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("key.revoked", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.RevokeKey(c.ctx, id, c.entry("key.revoked", strconv.FormatInt(id, 10), ""))
 }

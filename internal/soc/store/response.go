@@ -39,7 +39,7 @@ func (s *Store) Policies(ctx context.Context) ([]Policy, error) {
 }
 
 // SavePolicy creates or changes a policy.
-func (s *Store) SavePolicy(ctx context.Context, p Policy) (int64, error) {
+func (s *Store) SavePolicy(ctx context.Context, p Policy, log ...Entry) (int64, error) {
 	now := ms(time.Now())
 	const taken = "there is already a policy with this name"
 	if p.ID != 0 {
@@ -52,18 +52,15 @@ func (s *Store) SavePolicy(ctx context.Context, p Policy) (int64, error) {
 				return err
 			}
 			return unique(changed(tx.ExecContext(ctx, `UPDATE policies SET name = ?, enabled = ?, mode = ?, spec = ?, updated = ?, updated_by = ? WHERE id = ?`, p.Name, p.Enabled, p.Mode, string(p.Spec), now, p.UpdatedBy, p.ID)), taken)
-		})
+		}, log...)
 	}
-	r, err := s.w.ExecContext(ctx, `INSERT INTO policies (id, name, enabled, mode, spec, updated, updated_by) VALUES (`+next("policies")+`, ?, ?, ?, ?, ?, ?)`, p.Name, p.Enabled, p.Mode, string(p.Spec), now, p.UpdatedBy)
-	if err != nil {
-		return 0, unique(err, taken)
-	}
-	return r.LastInsertId()
+	id, err := s.insert(ctx, log, `INSERT INTO policies (id, name, enabled, mode, spec, updated, updated_by) VALUES (`+next("policies")+`, ?, ?, ?, ?, ?, ?)`, p.Name, p.Enabled, p.Mode, string(p.Spec), now, p.UpdatedBy)
+	return id, unique(err, taken)
 }
 
 // DropPolicy removes a policy.
-func (s *Store) DropPolicy(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM policies WHERE id = ?`, id))
+func (s *Store) DropPolicy(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM policies WHERE id = ?`, id)
 }
 
 // Action is one measure against an attack, from the proposal to its end.
@@ -134,8 +131,9 @@ func (s *Store) Action(ctx context.Context, id int64) (Action, error) {
 // ErrExists says that the same action was already asked for.
 var ErrExists = errors.New("this action exists already")
 
-// AddAction stores a new action.
-func (s *Store) AddAction(ctx context.Context, a Action) (id int64, err error) {
+// AddAction stores a new action. What the audit log says about an action depends
+// on what has become of it, so its entries are made here, in the transaction.
+func (s *Store) AddAction(ctx context.Context, a Action, log ...func(Action) Entry) (id int64, err error) {
 	err = s.change(ctx, func(tx *sql.Tx) error {
 		if len(a.Params) == 0 {
 			a.Params = json.RawMessage("{}")
@@ -148,12 +146,26 @@ func (s *Store) AddAction(ctx context.Context, a Action) (id int64, err error) {
 			}
 			return err
 		}
-		if id, err = r.LastInsertId(); err != nil || a.IncidentID == 0 {
+		if id, err = r.LastInsertId(); err != nil {
 			return err
 		}
-		return addHistory(ctx, tx, a.IncidentID, a.RequestedBy, "action "+a.Status, fmt.Sprintf("#%d %s %s", id, a.Kind, a.Target))
+		if a.ID = id; a.IncidentID != 0 {
+			if err := addHistory(ctx, tx, a.IncidentID, a.RequestedBy, "action "+a.Status, fmt.Sprintf("#%d %s %s", id, a.Kind, a.Target)); err != nil {
+				return err
+			}
+		}
+		return s.auditAction(ctx, tx, a, log)
 	})
 	return id, err
+}
+
+func (s *Store) auditAction(ctx context.Context, tx *sql.Tx, a Action, log []func(Action) Entry) error {
+	for _, f := range log {
+		if err := s.addAudit(ctx, tx, f(a)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func nzero(v int64) any {
@@ -166,11 +178,13 @@ func nzero(v int64) any {
 // MoveAction changes the state of an action, but only when it is still in one
 // of the states that the caller expects. Two people who decide at the same time
 // therefore cannot both succeed.
-func (s *Store) MoveAction(ctx context.Context, id int64, from []string, to, actor, result string, set func(*Action)) (Action, error) {
+func (s *Store) MoveAction(ctx context.Context, id int64, from []string, to, actor, result string, set func(*Action), log ...func(Action) Entry) (Action, error) {
 	var out Action
 	err := s.change(ctx, func(tx *sql.Tx) (err error) {
-		out, err = moveAction(ctx, tx, id, from, to, actor, result, set)
-		return err
+		if out, err = moveAction(ctx, tx, id, from, to, actor, result, set); err != nil {
+			return err
+		}
+		return s.auditAction(ctx, tx, out, log)
 	})
 	return out, err
 }
@@ -216,7 +230,7 @@ func moveAction(ctx context.Context, tx *sql.Tx, id int64, from []string, to, ac
 
 // TakeBack ends a measure and what it has put on the list. When another measure
 // still wants the same, the decision stays in the name of that one.
-func (s *Store) TakeBack(ctx context.Context, id int64, kind, by string) (a Action, err error) {
+func (s *Store) TakeBack(ctx context.Context, id int64, kind, by string, log ...func(Action) Entry) (a Action, err error) {
 	err = s.change(ctx, func(tx *sql.Tx) error {
 		if a, err = one(ctx, tx, scanAction, `SELECT `+actionColumns+` FROM actions WHERE id = ?`, id); err != nil {
 			return err
@@ -233,8 +247,10 @@ func (s *Store) TakeBack(ctx context.Context, id int64, kind, by string) (a Acti
 		if err != nil {
 			return err
 		}
-		a, err = moveAction(ctx, tx, id, []string{"done"}, "undone", by, result, nil)
-		return err
+		if a, err = moveAction(ctx, tx, id, []string{"done"}, "undone", by, result, nil); err != nil {
+			return err
+		}
+		return s.auditAction(ctx, tx, a, log)
 	})
 	return a, err
 }
@@ -409,17 +425,14 @@ func (s *Store) Allowlist(ctx context.Context) ([]Allowed, error) {
 }
 
 // Allow adds an entry to the allowlist.
-func (s *Store) Allow(ctx context.Context, a Allowed) (int64, error) {
-	r, err := s.w.ExecContext(ctx, `INSERT INTO allowlist (id, kind, value, reason, created_by, created, until) VALUES (`+next("allowlist")+`, ?, ?, ?, ?, ?, ?)`, a.Kind, a.Value, a.Reason, a.CreatedBy, ms(time.Now()), nms(a.Until))
-	if err != nil {
-		return 0, unique(err, "this entry exists already")
-	}
-	return r.LastInsertId()
+func (s *Store) Allow(ctx context.Context, a Allowed, log ...Entry) (int64, error) {
+	id, err := s.insert(ctx, log, `INSERT INTO allowlist (id, kind, value, reason, created_by, created, until) VALUES (`+next("allowlist")+`, ?, ?, ?, ?, ?, ?)`, a.Kind, a.Value, a.Reason, a.CreatedBy, ms(time.Now()), nms(a.Until))
+	return id, unique(err, "this entry exists already")
 }
 
 // Disallow removes an entry.
-func (s *Store) Disallow(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM allowlist WHERE id = ?`, id))
+func (s *Store) Disallow(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM allowlist WHERE id = ?`, id)
 }
 
 // --- notifications
@@ -459,7 +472,7 @@ func (s *Store) Channel(ctx context.Context, id int64) (Channel, error) {
 }
 
 // SaveChannel creates or changes a channel. Without URL the old one stays.
-func (s *Store) SaveChannel(ctx context.Context, c Channel) (int64, error) {
+func (s *Store) SaveChannel(ctx context.Context, c Channel, log ...Entry) (int64, error) {
 	const taken = "there is already a channel with this name"
 	if c.ID != 0 {
 		return c.ID, s.change(ctx, func(tx *sql.Tx) error {
@@ -479,13 +492,10 @@ func (s *Store) SaveChannel(ctx context.Context, c Channel) (int64, error) {
 				}
 			}
 			return unique(changed(tx.ExecContext(ctx, `UPDATE channels SET name = ?, kind = ?, min_level = ?, enabled = ?, error = '', url = coalesce(?, url), secret = coalesce(?, secret) WHERE id = ?`, c.Name, c.Kind, c.MinLevel, c.Enabled, blob(c.URL), blob(c.Secret), c.ID)), taken)
-		})
+		}, log...)
 	}
-	r, err := s.w.ExecContext(ctx, `INSERT INTO channels (id, name, kind, url, secret, min_level, enabled) VALUES (`+next("channels")+`, ?, ?, ?, ?, ?, ?)`, c.Name, c.Kind, c.URL, blob(c.Secret), c.MinLevel, c.Enabled)
-	if err != nil {
-		return 0, unique(err, taken)
-	}
-	return r.LastInsertId()
+	id, err := s.insert(ctx, log, `INSERT INTO channels (id, name, kind, url, secret, min_level, enabled) VALUES (`+next("channels")+`, ?, ?, ?, ?, ?, ?)`, c.Name, c.Kind, c.URL, blob(c.Secret), c.MinLevel, c.Enabled)
+	return id, unique(err, taken)
 }
 
 func blob(b []byte) any {
@@ -496,13 +506,13 @@ func blob(b []byte) any {
 }
 
 // DropChannel removes a channel.
-func (s *Store) DropChannel(ctx context.Context, id int64) error {
+func (s *Store) DropChannel(ctx context.Context, id int64, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		if err := calls(ctx, tx, id); err != nil {
 			return err
 		}
 		return changed(tx.ExecContext(ctx, `DELETE FROM channels WHERE id = ?`, id))
-	})
+	}, log...)
 }
 
 // calls refuses to touch a channel that a policy calls.

@@ -157,11 +157,8 @@ func (c *call) saveRule() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rep, err := c.a.Catalog.Save(c.ctx, in.Source, c.who.Name, event.Clip(in.Note, 200), in.Version)
-	if err != nil {
-		return nil, err
-	}
-	return rep, c.audit("rule.saved", strings.Join(rep.IDs, ", "), in.Note)
+	rep, err := c.a.Catalog.Save(c.ctx, in.Source, c.who.Name, event.Clip(in.Note, 200), in.Version, c.entry("rule.saved", "", in.Note))
+	return rep, err
 }
 
 type replayIn struct {
@@ -192,18 +189,12 @@ func (c *call) enableRule() (any, error) {
 		return nil, err
 	}
 	id := c.r.PathValue("id")
-	if err := c.a.Catalog.Enable(c.ctx, id, on); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("rule.enabled", id, strconv.FormatBool(on))
+	return nil, c.a.Catalog.Enable(c.ctx, id, on, c.entry("rule.enabled", id, strconv.FormatBool(on)))
 }
 
 func (c *call) dropRule() (any, error) {
 	id := c.r.PathValue("id")
-	if err := c.a.Catalog.Drop(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("rule.removed", id, "")
+	return nil, c.a.Catalog.Drop(c.ctx, id, c.entry("rule.removed", id, ""))
 }
 
 type coverageOut struct {
@@ -301,15 +292,12 @@ func (c *call) addException() (any, error) {
 	if in.Days > 0 {
 		x.Until = time.Now().AddDate(0, 0, in.Days)
 	}
-	id, err := c.a.Store.AddException(c.ctx, x)
+	b, _ := json.Marshal(in)
+	id, err := c.a.Store.AddException(c.ctx, x, c.entry("exception.added", in.Rule, string(b)))
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Catalog.Exceptions(c.ctx); err != nil {
-		return nil, err
-	}
-	b, _ := json.Marshal(in)
-	return idOut{id}, c.audit("exception.added", in.Rule, string(b))
+	return idOut{id}, c.a.Catalog.Exceptions(c.ctx)
 }
 
 func (c *call) dropException() (any, error) {
@@ -317,13 +305,10 @@ func (c *call) dropException() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropException(c.ctx, id); err != nil {
+	if err := c.a.Store.DropException(c.ctx, id, c.entry("exception.removed", strconv.FormatInt(id, 10), "")); err != nil {
 		return nil, err
 	}
-	if err := c.a.Catalog.Exceptions(c.ctx); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("exception.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Catalog.Exceptions(c.ctx)
 }
 
 type decodersOut struct {
@@ -346,19 +331,13 @@ func (c *call) saveDecoder() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	name, err := c.a.Catalog.SaveDecoder(c.ctx, in.Source, c.who.Name, in.Enabled)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]string{"name": name}, c.audit("decoder.saved", name, "")
+	name, err := c.a.Catalog.SaveDecoder(c.ctx, in.Source, c.who.Name, in.Enabled, c.entry("decoder.saved", "", ""))
+	return map[string]string{"name": name}, err
 }
 
 func (c *call) dropDecoder() (any, error) {
 	name := c.r.PathValue("id")
-	if err := c.a.Catalog.DropDecoder(c.ctx, name); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("decoder.removed", name, "")
+	return nil, c.a.Catalog.DropDecoder(c.ctx, name, c.entry("decoder.removed", name, ""))
 }
 
 type tryIn struct {
@@ -419,15 +398,12 @@ func (c *call) addAction() (any, error) {
 			return nil, err
 		}
 	}
-	a, err := c.a.Respond.Ask(c.ctx, respond.Request{Kind: in.Kind, Target: in.Target, Agent: in.Agent, Incident: in.Incident, Reason: in.Reason, For: time.Duration(in.Minutes) * time.Minute, Params: in.Params, By: c.who.Name, Approved: in.Now})
-	if err != nil {
-		return nil, err
-	}
 	what := "action.proposed"
 	if in.Now {
 		what = "action.requested"
 	}
-	return a, c.audit(what, in.Kind+" "+a.Target, in.Reason)
+	return c.a.Respond.Ask(c.ctx, respond.Request{Kind: in.Kind, Target: in.Target, Agent: in.Agent, Incident: in.Incident, Reason: in.Reason, For: time.Duration(in.Minutes) * time.Minute, Params: in.Params, By: c.who.Name, Approved: in.Now},
+		func(a store.Action) store.Entry { return c.entry(what, a.Kind+" "+a.Target, in.Reason) })
 }
 
 func (c *call) approve() (any, error) {
@@ -443,11 +419,9 @@ func (c *call) approve() (any, error) {
 		return nil, err
 	}
 	in.Reason = event.Clip(strings.TrimSpace(in.Reason), 300)
-	a, err := c.a.Respond.Approve(c.ctx, id, c.who.Name, in.Reason)
-	if err != nil {
-		return nil, err
-	}
-	return a, c.audit("action.approved", a.Kind+" "+a.Target, strings.TrimSpace(fmt.Sprintf("measure %d, proposed by %s. %s", a.ID, a.RequestedBy, in.Reason)))
+	return c.a.Respond.Approve(c.ctx, id, c.who.Name, in.Reason, func(a store.Action) store.Entry {
+		return c.entry("action.approved", a.Kind+" "+a.Target, strings.TrimSpace(fmt.Sprintf("measure %d, proposed by %s. %s", a.ID, a.RequestedBy, in.Reason)))
+	})
 }
 
 type reasonIn struct {
@@ -463,11 +437,9 @@ func (c *call) reject() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := c.a.Respond.Reject(c.ctx, id, c.who.Name, event.Clip(in.Reason, 300))
-	if err != nil {
-		return nil, err
-	}
-	return a, c.audit("action.rejected", a.Kind+" "+a.Target, in.Reason)
+	return c.a.Respond.Reject(c.ctx, id, c.who.Name, event.Clip(in.Reason, 300), func(a store.Action) store.Entry {
+		return c.entry("action.rejected", a.Kind+" "+a.Target, in.Reason)
+	})
 }
 
 func (c *call) undo() (any, error) {
@@ -475,11 +447,9 @@ func (c *call) undo() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	a, err := c.a.Respond.Undo(c.ctx, id, c.who.Name)
-	if err != nil {
-		return nil, err
-	}
-	return a, c.audit("action.undone", a.Kind+" "+a.Target, a.Result)
+	return c.a.Respond.Undo(c.ctx, id, c.who.Name, func(a store.Action) store.Entry {
+		return c.entry("action.undone", a.Kind+" "+a.Target, a.Result)
+	})
 }
 
 func (c *call) policies() (any, error) { return all(c.a.Store.Policies(c.ctx)) }
@@ -499,11 +469,8 @@ func (c *call) savePolicy() (any, error) {
 		}
 	}
 	p.UpdatedBy = c.who.Name
-	id, err := c.a.Store.SavePolicy(c.ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	return idOut{id}, c.audit("policy.saved", p.Name, p.Mode+" "+string(p.Spec))
+	id, err := c.a.Store.SavePolicy(c.ctx, p, c.entry("policy.saved", p.Name, p.Mode+" "+string(p.Spec)))
+	return idOut{id}, err
 }
 
 func (c *call) dropPolicy() (any, error) {
@@ -511,10 +478,7 @@ func (c *call) dropPolicy() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropPolicy(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("policy.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.DropPolicy(c.ctx, id, c.entry("policy.removed", strconv.FormatInt(id, 10), ""))
 }
 
 func (c *call) allowlist() (any, error) { return all(c.a.Store.Allowlist(c.ctx)) }
@@ -550,17 +514,13 @@ func (c *call) allow() (any, error) {
 		return nil, invalid("say in up to 300 characters why this is protected")
 	}
 	x.CreatedBy = c.who.Name
-	id, err := c.a.Store.Allow(c.ctx, x)
+	id, err := c.a.Store.Allow(c.ctx, x, c.entry("allowlist.added", x.Kind+" "+x.Value, x.Reason))
 	if err != nil {
 		return nil, err
 	}
-	if err := c.audit("allowlist.added", x.Kind+" "+x.Value, x.Reason); err != nil {
-		return nil, err
-	}
-	ended, err := c.a.Respond.Release(c.ctx, c.who.Name)
-	for _, n := range ended {
-		err = errors.Join(err, c.audit("action.undone", fmt.Sprint(n), "its target is protected now"))
-	}
+	ended, err := c.a.Respond.Release(c.ctx, c.who.Name, func(a store.Action) store.Entry {
+		return c.entry("action.undone", fmt.Sprint(a.ID), "its target is protected now")
+	})
 	return allowOut{id, append([]int64{}, ended...)}, err
 }
 
@@ -574,10 +534,7 @@ func (c *call) disallow() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.Disallow(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("allowlist.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.Disallow(c.ctx, id, c.entry("allowlist.removed", strconv.FormatInt(id, 10), ""))
 }
 
 func (c *call) decisions() (any, error) {
@@ -622,11 +579,8 @@ func (c *call) saveChannel() (any, error) {
 			return nil, err
 		}
 	}
-	id, err := c.a.Store.SaveChannel(c.ctx, ch)
-	if err != nil {
-		return nil, err
-	}
-	return idOut{id}, c.audit("channel.saved", in.Name, in.Kind)
+	id, err := c.a.Store.SaveChannel(c.ctx, ch, c.entry("channel.saved", in.Name, in.Kind))
+	return idOut{id}, err
 }
 
 func (c *call) testChannel() (any, error) {
@@ -651,10 +605,7 @@ func (c *call) dropChannel() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropChannel(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("channel.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.DropChannel(c.ctx, id, c.entry("channel.removed", strconv.FormatInt(id, 10), ""))
 }
 
 // --- intelligence
@@ -720,12 +671,12 @@ func (c *call) saveFeed() (any, error) {
 			return nil, invalid("enter the secret again, because it would go to another server, or in another way")
 		}
 	}
-	id, err := c.a.Store.SaveFeed(c.ctx, f)
+	id, err := c.a.Store.SaveFeed(c.ctx, f, c.entry("feed.saved", f.Name, f.Kind))
 	if err != nil {
 		return nil, err
 	}
 	c.a.Intel.Wake()
-	return idOut{id}, c.audit("feed.saved", f.Name, f.Kind)
+	return idOut{id}, nil
 }
 
 // hostOf returns the scheme, name and port of an address.
@@ -765,13 +716,10 @@ func (c *call) dropFeed() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropFeed(c.ctx, id); err != nil {
+	if err := c.a.Store.DropFeed(c.ctx, id, c.entry("feed.removed", strconv.FormatInt(id, 10), "")); err != nil {
 		return nil, err
 	}
-	if err := c.a.Intel.Reload(c.ctx); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("feed.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Intel.Reload(c.ctx)
 }
 
 func (c *call) indicators() (any, error) {
