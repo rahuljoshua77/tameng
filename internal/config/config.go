@@ -166,7 +166,7 @@ type Config struct {
 	Capture         Capture          `json:"capture"`
 	Maze            Maze             `json:"maze"`
 	Protection      protect.Settings `json:"protection"`
-	WaitingRoom    WaitingRoom      `json:"waiting_room"`
+	WaitingRoom     WaitingRoom      `json:"waiting_room"`
 	SignIn          SignIn           `json:"sign_in"`
 }
 
