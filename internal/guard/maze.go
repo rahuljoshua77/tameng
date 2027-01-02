@@ -1,6 +1,8 @@
 package guard
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -9,6 +11,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log/slog"
 	"maps"
 	"math/rand/v2"
 	"net/http"
@@ -27,11 +30,12 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/decide"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
+	"github.com/rahuljoshua77/tameng/internal/maze"
 )
 
 // The maze is what an automated attacker gets instead of a refusal. A refusal
 // tells it to change its approach; the maze tells it that it is getting
-// somewhere. Every path exists, every list has a next page, every object has
+// somewhere. The rules of package maze say who enters. Every path exists, every list has a next page, every object has
 // owners, children and a hidden neighbour, and the usual holes answer the usual
 // tests. Nothing in it is read from the application or from a database: the
 // pages are made from a keyed hash of the address, so the same address always
@@ -86,46 +90,140 @@ type held struct {
 	edits       map[string]map[string]any // by path: what the visitor changed
 }
 
-// automated are the methods that a person at a keyboard does not use.
-var automated = map[string]bool{"content-discovery": true, "scanner-tooling": true, "param-mining": true, "payload-probing": true,
-	"secret-file-probe": true, "spec-probe": true, "frontend-harvest": true, "graphql-introspection": true, "data-scrape": true}
-
 // gradual are the methods that take many requests to show. No single link can
 // make a visitor look like that.
 var gradual = map[string]bool{"content-discovery": true, "param-mining": true, "payload-probing": true}
 
 // mazeEntry says why this request puts its sender in the maze, or "" when it
-// does not. Only evidence that no customer produces counts: a decoy, or a refusal
-// for the way of a program. Whoever is known, trusted, let in by the operator,
-// a search engine, or a declared assessment never enters.
+// does not. The rules of the configuration say who qualifies. What protects
+// customers stands here, and no rule can change it: whoever is known, trusted,
+// let in by the operator, a search engine or a declared assessment never enters,
+// and neither does somebody with a session or behind an address that regular
+// users share.
 //
 // Others can make the browser of a customer send a request, with a page of their
-// own or with a link. So a request that comes from another site never counts, one
-// that opens an address counts only for what takes many requests, and somebody
-// with a session or behind an address that regular users share stays out.
+// own or with a link. So a request that comes from another site never counts, and
+// one that opens an address counts only for what takes many requests.
 func (g *Guard) mazeEntry(st *state, j judgement, r *http.Request) string {
-	m := st.set.maze
-	if !m.Enabled || !st.set.enforce || st.exempt || st.hearsay || st.crawler > 0 || j.failed || j.pre.Trusted || g.spared(m, r) {
+	m, plan := st.set.maze, st.set.plan
+	if !m.Enabled || plan == nil || st.exempt || st.hearsay || st.crawler > 0 || j.failed || j.pre.Trusted || j.elsewhere || g.spared(m, r) {
 		return ""
 	}
-	if j.elsewhere {
+	d := j.decision
+	refused, detected := d.Action == decide.Deny || d.Action == decide.Block, ""
+	if d.Action != decide.Allow {
+		detected = d.Method
+	}
+	honeytoken, decoyPath := st.decoy != "", st.set.traps[st.path]
+	var signals, content []string
+	for _, s := range j.signals {
+		if s.Confidence < decide.ObserveAt {
+			continue
+		}
+		signals = append(signals, s.Rule)
+		if s.Family == core.FamSignature && !slices.Contains(content, s.Method) {
+			content = append(content, s.Method)
+		}
+	}
+	// Most requests are clean, and from a visitor of which nothing is known. They
+	// end here.
+	if detected == "" && len(signals) == 0 && !honeytoken && !decoyPath && !plan.rules.Names(st.path) && !g.intel.knows(st.who.Client) {
 		return ""
 	}
-	why := ""
-	opened := r.Header.Get("Sec-Fetch-Mode") == "navigate"
-	switch d := j.decision; {
-	case st.decoy != "" && !opened:
+	sighting := sighted(r, st, g.now())
+	sighting.Detected, sighting.Content, sighting.Refused, sighting.Honeytoken, sighting.DecoyPath = detected, content, refused, honeytoken, decoyPath
+	seen, threat := g.intel.sight(st.who.Client, st.who.Address, program(r.UserAgent()), sighting)
+	if honeytoken {
+		g.mazeTokenUsed(st, st.decoy, st.path)
+	}
+	hit, watched := plan.rules.Ask(maze.Facts{Path: st.path, Method: r.Method, Agent: r.UserAgent(), Detected: detected, Signals: signals,
+		Honeytoken: honeytoken, DecoyPath: decoyPath, Refused: refused, RequestScore: d.Score, Score: threat.Score, Threshold: plan.threshold,
+		Confidence: threat.Confidence, Requests: seen.Suspicious})
+	note := func(h maze.Hit, outcome string) {
+		g.intel.fitted(MazeHit{At: g.now(), Ref: st.ref, Client: st.who.Client, Rule: h.Rule.ID, Action: h.Rule.Action, Outcome: outcome,
+			Path: st.path, Score: threat.Score, Reasons: h.Reasons})
+	}
+	for _, w := range watched {
+		note(w, "noted")
+	}
+	if hit == nil {
+		return ""
+	}
+	if hit.Rule.Action == maze.Spare {
+		note(*hit, "spared")
+		return ""
+	}
+	// Asked last: most requests give no reason, and asking costs hashing and locks.
+	kept := ""
+	switch opened := r.Header.Get("Sec-Fetch-Mode") == "navigate"; {
+	case opened && !(refused && gradual[detected]):
+		kept = "not caught: a browser only opened an address"
+	case g.intel.sparedNow(st.who.Client, g.now()):
+		kept = "not caught: let out by the operator"
+	case g.customer(st, r):
+		kept = "not caught: the request has a session"
+	case g.brain.Track.Shared(st.who.Address):
+		kept = "not caught: regular users share the address"
+	case !st.set.enforce:
+		kept = "would be caught, but Tameng only observes"
+	}
+	if kept != "" {
+		note(*hit, kept)
+		return ""
+	}
+	note(*hit, "caught")
+	st.rule, st.profile = hit.Rule.ID, cmp.Or(hit.Rule.Profile, m.Profile)
+	return mazeReason(hit.Rule, detected)
+}
+
+// mazeReason says in words why a rule led somebody in.
+func mazeReason(r maze.Rule, detected string) string {
+	why := "a rule fitted"
+	switch when := r.When; {
+	case when.Honeytoken:
 		why = "used a decoy credential"
-	case st.set.traps[st.path] && !opened:
+	case when.DecoyPath:
 		why = "opened an address that exists only to be found"
-	case (d.Action == decide.Deny || d.Action == decide.Block) && automated[d.Method] && (!opened || gradual[d.Method]):
-		why = "refused for the way of a program (" + d.Method + ")"
+	case when.Refused && len(when.Detected) > 0:
+		why = "refused for the way of a program (" + detected + ")"
+	case when.OverThreshold:
+		why = "refused, with a threat score over the threshold"
 	}
-	// Asked last: most requests give no reason, and asking costs hashing and a lock.
-	if why == "" || g.customer(st, r) || g.brain.Track.Shared(st.who.Address) {
-		return ""
+	return why + ", rule " + r.ID
+}
+
+var assetTypes = set(".js .css .png .jpg .jpeg .gif .svg .ico .woff .woff2 .ttf .webp .map")
+
+// sighted is what any request says about its sender, whatever is in it.
+func sighted(r *http.Request, st *state, now time.Time) maze.Sighting {
+	from, err := url.Parse(r.Referer())
+	path := inspect.CanonicalPath(r.URL.EscapedPath())
+	return maze.Sighting{At: now, Steered: st.robot, Asset: assetTypes[path[max(0, strings.LastIndexByte(path, '.')):]],
+		Referred: err == nil && from.Host != "" && from.Host == r.Host, Browser: r.Header.Get("Sec-Fetch-Mode") != ""}
+}
+
+// handedFor tells for which service a decoy credential of the maze was given out.
+func (g *Guard) handedFor(head string) string {
+	if h, ok := g.brain.HandedTo(head); ok {
+		if service, ok := strings.CutPrefix(h.Path, "maze:"); ok {
+			return service
+		}
 	}
-	return why
+	return ""
+}
+
+// mazeTokenUsed notes the use of a decoy credential, and whom it was given to.
+func (g *Guard) mazeTokenUsed(st *state, head, path string) {
+	owner, service := "", "general"
+	if h, ok := g.brain.HandedTo(head); ok {
+		owner = h.Client
+		if s, ok := strings.CutPrefix(h.Path, "maze:"); ok {
+			service = s
+		} else if strings.HasPrefix(h.Path, "/") {
+			service = "a file of the site"
+		}
+	}
+	g.intel.used(st.who.Client, st.who.Address, owner, head, service, path, g.now())
 }
 
 // customer tells whether a request may carry the session of a real person. The
@@ -188,6 +286,19 @@ func (g *Guard) mazeHolds(st *state, r *http.Request) (h *held, n int) {
 
 // mazeCatch puts a visitor in the maze. It fails when the maze is full.
 func (g *Guard) mazeCatch(st *state, why string) bool {
+	entered, inside := g.mazeKeep(st, why)
+	if entered {
+		g.intel.caught(st.who.Client, st.who.Address, st.rule, why, st.profile, g.now())
+	}
+	if !inside {
+		g.intel.note(MazeEvent{At: g.now(), Kind: "maze full", Client: st.who.Client})
+	}
+	return inside
+}
+
+// mazeKeep makes the record of a visitor that is in the maze. entered says that
+// it was not there before.
+func (g *Guard) mazeKeep(st *state, why string) (entered, inside bool) {
 	now, ttl := g.now(), time.Duration(st.set.maze.HoldMinutes)*time.Minute
 	g.maze.mu.Lock()
 	defer g.maze.mu.Unlock()
@@ -209,26 +320,27 @@ func (g *Guard) mazeCatch(st *state, why string) bool {
 	if h := g.maze.held[st.who.Client]; h != nil {
 		if now.Sub(h.last) <= ttl {
 			h.last = now // the caller looks it up again and must find it
-			return true
+			return false, true
 		}
 		g.maze.drop(st.who.Client)
 	}
 	if g.maze.from[st.who.Address] >= maxHeldAddress || len(g.maze.held) >= maxHeld {
-		return false
+		return false, false
 	}
 	g.maze.held[st.who.Client] = &held{address: st.who.Address, since: now, last: now, why: why}
 	g.maze.from[st.who.Address]++
 	g.Count.Trapped.Add(1)
 	g.brain.Hand(g.canary(st.who.Client)[:16], brain.Handed{Client: st.who.Client, Address: st.who.Address, At: now, Path: "(maze)"})
 	g.log.Add(journal.Entry{Event: "system", Client: st.who.Client, Ref: st.ref, Note: "caught in the maze: " + why})
-	return true
+	return true, true
 }
 
 // mazeRelease lets out a visitor that was taken for an attacker by mistake.
 func (g *Guard) mazeRelease(client string) {
 	g.maze.mu.Lock()
-	defer g.maze.mu.Unlock()
 	g.maze.drop(client)
+	g.maze.mu.Unlock()
+	g.intel.forget(client, "its incident was marked as not an attack", false, g.now())
 }
 
 // mazeWait makes the visitor wait. The number of waiting answers is capped.
@@ -244,7 +356,25 @@ func (g *Guard) mazeWait(ctx context.Context, d time.Duration) {
 
 // mazeServe answers one request of a visitor that is in the maze.
 func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *held, n int) {
-	cfg := st.set.maze
+	// A fault in a page of the maze must never become a request to the application.
+	defer func() {
+		if e := recover(); e != nil {
+			g.Count.Failures.Add(1)
+			slog.Error("a page of the maze could not be made", "ref", st.ref, "error", fmt.Sprint(e))
+			st.status = http.StatusServiceUnavailable
+			w.WriteHeader(st.status)
+		}
+	}()
+	cfg, now := st.set.maze, g.now()
+	client, address := st.who.Client, st.who.Address
+	// Every page costs something to make, so no visitor may ask without end.
+	if wait, ok := g.intel.spend(client, address, now, cmp.Or(cfg.PerSecond, 30)); !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait/time.Second)+1))
+		w.Header().Set("Cache-Control", "no-store")
+		st.status = http.StatusTooManyRequests
+		w.WriteHeader(st.status)
+		return
+	}
 	var body []byte
 	if r.Body != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		body, _ = io.ReadAll(io.LimitReader(r.Body, 8<<10))
@@ -257,7 +387,8 @@ func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *
 		}
 	}
 	in := mazeIn{method: r.Method, path: inspect.CanonicalPath(r.URL.EscapedPath()), raw: r.URL.EscapedPath(), header: r.Header, body: body,
-		site: proto + "://" + r.Host, client: st.who.Client, html: strings.Contains(r.Header.Get("Accept"), "text/html")}
+		site: proto + "://" + r.Host, client: client, html: strings.Contains(r.Header.Get("Accept"), "text/html"),
+		world: newMazeWorld(cfg, g.intel.profileOf(client)), opens: g.handedFor}
 	if len(r.URL.RawQuery) <= 4096 {
 		in.query = r.URL.Query()
 	}
@@ -273,17 +404,44 @@ func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *
 		}
 		if _, known := h.edits[in.path]; known {
 			h.edits[in.path] = out.edit
-		} else if g.maze.held[st.who.Client] == h && len(in.path) <= 256 && len(h.edits) < maxEdits && g.maze.edits < maxAllEdits {
+		} else if g.maze.held[client] == h && len(in.path) <= 256 && len(h.edits) < maxEdits && g.maze.edits < maxAllEdits {
 			h.edits[in.path] = out.edit
 			g.maze.edits++
 		}
 		g.maze.mu.Unlock()
 	}
-	if g.usesCanary(r, body) {
-		g.mazeProof(st, in.path)
+	// The credentials that this page shows are remembered, so that whoever uses
+	// one later is tied to the visitor who read it.
+	served := out.served
+	if own := g.canary(client); bytes.Contains(out.body, []byte(own)) {
+		if served == nil {
+			served = map[string]string{}
+		}
+		served[own[:16]] = "general"
+	}
+	for head, service := range served {
+		if g.intel.given(client, address, head, service, in.path, now) && service != "general" {
+			g.brain.Hand(head, brain.Handed{Client: client, Address: address, At: now, Path: "maze:" + service})
+		}
+	}
+	if heads := g.canaries(r, body); len(heads) > 0 {
+		g.mazeProof(st, in.path, heads[0])
+		for _, head := range heads {
+			g.mazeTokenUsed(st, head, in.path)
+		}
+	}
+	if n > 1 { // the request that led in was weighed already
+		sighting := sighted(r, st, now)
+		sighting.Content = out.tried
+		g.intel.sight(client, address, program(r.UserAgent()), sighting)
+	}
+	step := MazeStep{At: now, Method: r.Method, Path: in.path, Status: out.status, Service: out.service, Depth: out.depth, Tried: out.tried}
+	post, tarpit := g.intel.answered(client, address, step, in.path, out.leads, in.world, cfg.Adaptive)
+	if post != "" {
+		out = mazePost(out, post)
 	}
 	base := time.Duration(cfg.DelayMS) * time.Millisecond
-	g.mazeWait(r.Context(), base+out.delay)
+	g.mazeWait(r.Context(), base+out.delay+tarpit)
 
 	hd := w.Header()
 	hd.Set("Content-Type", out.ctype)
@@ -304,48 +462,63 @@ func (g *Guard) mazeServe(w http.ResponseWriter, r *http.Request, st *state, h *
 	g.Count.Mazed.Add(1)
 	switch n {
 	case 10, 100, 1000, 10000:
-		g.log.Add(journal.Entry{Event: "system", Client: st.who.Client, Note: fmt.Sprintf("still in the maze: %d requests in %s", n, g.now().Sub(h.since).Round(time.Second))})
+		g.log.Add(journal.Entry{Event: "system", Client: client, Note: fmt.Sprintf("still in the maze: %d requests in %s", n, g.now().Sub(h.since).Round(time.Second))})
 	}
 }
 
-// usesCanary tells whether a request carries a decoy credential of this gateway.
-func (g *Guard) usesCanary(r *http.Request, body []byte) bool {
-	hit := func(s string) bool {
+// mazePost puts a lead on a page that the visitor has not read before.
+func mazePost(out mazeOut, href string) mazeOut {
+	switch {
+	case strings.HasPrefix(out.ctype, "text/html"):
+		a := html.EscapeString(href)
+		out.body = bytes.Replace(out.body, []byte("</body>"), []byte(`<p>Notice: this has moved to <a href="`+a+`">`+a+`</a></p></body>`), 1)
+	case strings.HasPrefix(out.ctype, "application/json") && bytes.HasPrefix(out.body, []byte("{\n")):
+		quoted, _ := json.Marshal(href)
+		out.body = append([]byte("{\n  \"_notice\": {\"message\": \"this has moved\", \"href\": "+string(quoted)+"},\n"), out.body[2:]...)
+	case strings.HasPrefix(out.ctype, "text/plain"):
+		out.body = append(slices.Clip(out.body), "# moved to "+href+"\n"...)
+	}
+	return out
+}
+
+// canaries returns the decoy credentials of this gateway that a request carries,
+// each by the part that tells where it came from.
+func (g *Guard) canaries(r *http.Request, body []byte) (heads []string) {
+	find := func(s string) {
 		if !longHex(s) {
-			return false
+			return
 		}
 		for _, at := range reHex32.FindAllStringSubmatch(strings.ToLower(s), 4) {
-			if m := at[1]; strings.TrimPrefix(g.priv.Pseudonym("m", m[:16]), "m_") == m[16:] {
-				return true
+			if m := at[1]; len(heads) < 4 && !slices.Contains(heads, m[:16]) && strings.TrimPrefix(g.priv.Pseudonym("m", m[:16]), "m_") == m[16:] {
+				heads = append(heads, m[:16])
 			}
 		}
-		return false
 	}
-	if hit(r.URL.RawQuery) || hit(string(body)) {
-		return true
-	}
-	for _, name := range []string{"Authorization", "Cookie", "X-Api-Key", "X-Auth-Token"} {
+	find(r.URL.RawQuery)
+	find(string(body))
+	for _, name := range []string{"Authorization", "Cookie", "X-Api-Key", "X-Auth-Token", "X-Vault-Token", "Private-Token", "X-Access-Token"} {
 		v := r.Header.Get(name)
 		if enc, ok := strings.CutPrefix(v, "Basic "); ok {
 			if raw, err := base64.StdEncoding.DecodeString(enc); err == nil {
 				v = string(raw)
 			}
 		}
-		if hit(v) {
-			return true
-		}
+		find(v)
 	}
-	return false
+	return heads
 }
+
+// usesCanary tells whether a request carries a decoy credential of this gateway.
+func (g *Guard) usesCanary(r *http.Request, body []byte) bool { return len(g.canaries(r, body)) > 0 }
 
 // mazeProof files the use of a decoy credential inside the maze as an incident.
 // The visitor is not told, and stays where it is.
-func (g *Guard) mazeProof(st *state, path string) {
+func (g *Guard) mazeProof(st *state, path, head string) {
 	sig := core.Signal{Rule: "decoy.canary", Method: "canary-use", Family: core.FamDecoy, Confidence: .99, Decisive: true, Where: "path:" + path,
 		Evidence: "a decoy credential from the maze was used inside the maze"}
 	d := decide.Decision{Action: decide.Observe, Score: .99, Method: "canary-use", Families: []core.Family{core.FamDecoy}, Why: "decoy credential used; the visitor stays in the maze"}
 	g.brain.Record(brain.Report{Ref: st.ref, Who: st.who, Route: "MAZE " + path, Status: http.StatusOK, Signals: []core.Signal{sig}, Decision: d,
-		Baited: true, Decoy: g.canary(st.who.Client)[:16]})
+		Baited: true, Decoy: head})
 }
 
 // ---------------------------------------------------------------------------
@@ -359,6 +532,8 @@ type mazeIn struct {
 	site, client      string
 	html              bool
 	edits             map[string]any
+	world             mazeWorld
+	opens             func(head string) string // the service a credential was given for; nil knows none
 }
 
 type mazeOut struct {
@@ -367,6 +542,12 @@ type mazeOut struct {
 	body   []byte
 	delay  time.Duration  // a hole that makes the program wait as long as it asks
 	edit   map[string]any // what a write changed, to be remembered
+
+	service string            // which part of the maze answered
+	depth   int               // and how far along the trail
+	leads   []string          // the pages that the answer points at as the next step
+	served  map[string]string // credentials that it shows: head -> service
+	tried   []string          // attack methods that the request shows
 }
 
 var mazeResources = strings.Fields("users accounts orders invoices payments tickets vouchers reports exports webhooks tokens sessions settings audit-log roles teams projects files notifications subscriptions refunds partners campaigns devices")
@@ -592,20 +773,31 @@ func (g *Guard) mazeBuild(in mazeIn, maxDelay time.Duration) mazeOut {
 		for _, p := range []string{"/admin/", "/internal/", "/backup/", "/api/v3/exports/", "/.env", "/old-api/"} {
 			b.WriteString("Disallow: " + p + "\n")
 		}
+		for _, s := range maze.Services() {
+			if !s.Gated && !in.world.off[s.ID] {
+				b.WriteString("Disallow: " + s.Path + "/\n")
+			}
+		}
 		return mazeOut{status: 200, ctype: "text/plain; charset=utf-8", body: []byte(b.String())}
 	case slices.Contains([]string{"/openapi.json", "/swagger.json", "/api-docs", "/v3/api-docs", "/api/openapi.json", "/api/swagger.json"}, low):
 		return g.spec(in)
 	case strings.HasPrefix(low, "/hooks/deploy/"):
 		return jsonOut(200, map[string]any{"status": "queued", "job": "deploy-" + strconv.Itoa(g.mazeRand("job", in.client).IntN(90000)+10000)})
 	}
-	if body := g.decoyBody(low, in.client, in.site); body != "" {
-		return mazeOut{status: 200, ctype: "text/plain; charset=utf-8", body: []byte(body)}
-	}
-	if in.method == http.MethodPost && slices.Contains([]string{"login", "signin", "token", "authenticate", "auth"}, last) {
-		return g.login(in)
+	svc, _, inService := serviceOf(segs)
+	inService = inService && !in.world.off[svc]
+	if !inService { // a service has its own files
+		if body := g.decoyBody(low, in.client, in.site); body != "" {
+			return mazeOut{status: 200, ctype: "text/plain; charset=utf-8", body: []byte(body), service: "file"}
+		}
+		if in.method == http.MethodPost && slices.Contains([]string{"login", "signin", "token", "authenticate", "auth"}, last) {
+			out := g.login(in)
+			out.service = "login"
+			return out
+		}
 	}
 	tail := ""
-	if last != "" && !slices.Contains(mazeResources, last) && !slices.Contains(mazeWords, last) {
+	if !inService && last != "" && !slices.Contains(mazeResources, last) && !slices.Contains(mazeWords, last) {
 		tail = last
 	}
 	fx := g.probe(in, tail, maxDelay)
@@ -615,14 +807,40 @@ func (g *Guard) mazeBuild(in mazeIn, maxDelay time.Duration) mazeOut {
 		out = mazeOut{status: 200, ctype: "text/plain; charset=utf-8", body: []byte("root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\napp:x:1000:1000::/home/app:/bin/sh\n")}
 	case fx.fetch != "":
 		out = g.fetched(in, fx.fetch)
+	case inService && fx.sqlErr != "":
+		out = g.sqlError(fx)
+		out.service = svc
+	case inService:
+		out, _ = g.mazeService(in, segs)
 	case strings.HasPrefix(low, "/admin") || strings.HasPrefix(low, "/internal"):
 		out = g.admin(in, fx, segs)
+		out.service = "admin"
 	case reAPI.MatchString(low):
 		out = g.api(in, fx, segs)
+		out.service = "api"
 	default:
 		out = g.portal(in, fx, segs)
 	}
+	out.service = cmp.Or(out.service, "portal")
 	out.delay = max(out.delay, fx.sleep)
+	out.tried = tried(fx)
+	return out
+}
+
+// tried names the attacks that the values of a request are tests for.
+func tried(fx effects) (out []string) {
+	if fx.sqlErr != "" || fx.union || fx.falsy || fx.allRows || fx.math || fx.sleep > 0 {
+		out = append(out, "sqli")
+	}
+	if low := strings.ToLower(fx.echo); strings.Contains(low, "<script") || strings.Contains(low, "onerror=") {
+		out = append(out, "xss")
+	}
+	if fx.file {
+		out = append(out, "path-traversal")
+	}
+	if fx.fetch != "" {
+		out = append(out, "ssrf")
+	}
 	return out
 }
 
@@ -766,7 +984,7 @@ func extraDebug(fx effects, g *Guard, in mazeIn, m map[string]any) map[string]an
 
 // admin is a console that says no, and yes to the usual ways around the no.
 func (g *Guard) admin(in mazeIn, fx effects, segs []string) mazeOut {
-	open := reJWT.MatchString(in.header.Get("Authorization")) || g.usesCanaryIn(in) || strings.Contains(strings.ToLower(in.raw), "..;") || strings.Contains(strings.ToLower(in.raw), "%2e%2e")
+	open := reJWT.MatchString(in.header.Get("Authorization")) || len(g.canariesIn(in)) > 0 || strings.Contains(strings.ToLower(in.raw), "..;") || strings.Contains(strings.ToLower(in.raw), "%2e%2e")
 	for _, h := range []string{"X-Original-Url", "X-Rewrite-Url", "X-Custom-Ip-Authorization"} {
 		open = open || in.header.Get(h) != ""
 	}
@@ -802,9 +1020,9 @@ func (g *Guard) admin(in mazeIn, fx effects, segs []string) mazeOut {
 	return out
 }
 
-func (g *Guard) usesCanaryIn(in mazeIn) bool {
-	r := &http.Request{Header: in.header, URL: &url.URL{RawQuery: in.query.Encode()}}
-	return g.usesCanary(r, in.body)
+// canariesIn is canaries for a request as the maze sees it.
+func (g *Guard) canariesIn(in mazeIn) []string {
+	return g.canaries(&http.Request{Header: in.header, URL: &url.URL{RawQuery: in.query.Encode()}}, in.body)
 }
 
 // respond renders a page as JSON, or as a page with links when a browser asks.
@@ -851,6 +1069,11 @@ func (g *Guard) portal(in mazeIn, fx effects, segs []string) mazeOut {
 		}
 	}
 	b.WriteString(`<li><a href="/api/v3/` + mazeResources[rng.IntN(len(mazeResources))] + `">api</a></li><li><a href="/openapi.json">openapi</a></li><li><a href="/admin">admin</a></li>`)
+	for _, s := range maze.Services() {
+		if !s.Gated && !in.world.off[s.ID] {
+			b.WriteString(`<li><a href="` + s.Path + `">` + strings.ToLower(s.Name) + `</a></li>`)
+		}
+	}
 	b.WriteString("</ul><p>Reference " + fmt.Sprintf("%08d", rng.IntN(100_000_000)) + "</p></body></html>")
 	return mazeOut{status: 200, ctype: "text/html; charset=utf-8", body: []byte(b.String())}
 }

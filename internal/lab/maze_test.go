@@ -225,8 +225,9 @@ func TestMazeCannotBeTurnedAgainstCustomers(t *testing.T) {
 	for i := range 300 {
 		ask(bot, "PUT", "/api/v3/users/"+strconv.Itoa(1+i%40), `{"k`+strconv.Itoa(i)+`":"`+strings.Repeat("A", 90)+`","long`+strconv.Itoa(i)+`":"`+strings.Repeat("B", 5000)+`"}`)
 	}
-	if n := ask(bot, "GET", "/api/v3/users/1", "").Body.Len(); n > 6000 {
-		t.Errorf("one record grew to %d bytes", n)
+	clock.Advance(time.Minute) // so many at once are told to slow down
+	if w := ask(bot, "GET", "/api/v3/users/1", ""); w.Code != http.StatusOK || w.Body.Len() > 6000 {
+		t.Errorf("one record grew to %d bytes (status %d)", w.Body.Len(), w.Code)
 	}
 	// One address with a new name each time does not fill the maze.
 	for i := range 80 {

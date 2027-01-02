@@ -3,6 +3,8 @@
 import { h, api, num, count, pct, share, ms, compact, ago, clock, hour, outcome, OUTCOME, swatch, panel, table, mono, soft, level } from "./lib.js";
 import { chartPanel, timeChart, trail, bars, LIMITS } from "./charts.js";
 
+export { maze } from "./maze.js";
+
 const STATUS = { open: "Open", confirmed: "Confirmed as an attack", false_positive: "False positive", auto_released: "Released by the AI panel", closed: "Closed, no activity for a day" };
 const VERDICT = { malicious: "Attack", benign: "Harmless", uncertain: "Not sure" };
 const PANEL = { agreed_malicious: "Both models agree that this is an attack.", agreed_benign: "Both models agree that this is harmless.", split: "The models disagree or are not sure enough. The decision is yours." };

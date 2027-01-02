@@ -59,6 +59,10 @@ After an attack on a field whose normal content is known, Tameng proposes a patc
 
 Shows how your decisions changed the weight of each rule, and which rules were [limited](architecture.md#avoiding-wrong-blocks) somewhere because they suddenly hit many established users. **Restore** takes a limit away. Below are the state of [your own rule file, address lists](rules.md) and [logs](logs.md), the connection to [other instances](deployment.md#more-than-one-instance), and all rules for published vulnerabilities.
 
+## Maze
+
+Switches [the maze](maze.md) on and off and shows who is in it: the threat score of every visitor with what it is made of, how sure Tameng is and what the visitor probably is, the path it took and the invented credentials it saw and used. The rules that lead in have a switch each and can be added, changed and tried against a request that you describe. Parts of the invented company can be left out, and the profile, depth, sensitivity and adaptive mode are set here. The rule log names every time that a rule fitted and what came of it.
+
 ## Attack map
 
 ![51 methods in four stages, with the number of times each was seen](images/attack-map.png)
@@ -79,7 +83,7 @@ The steps to put Tameng in front of an application, with configuration for commo
 
 ![Settings that can be changed while Tameng runs](images/settings.png)
 
-Changes are checked, written to `tameng.json` and applied at once. Every setting that can change while Tameng runs is on this page, except the mode, which has its button at the top right: your own domains, trusted proxies, the headers that your proxy really sets (for Kong, a load balancer of AWS or Google Cloud, or a login proxy in front of Keycloak, see [step 2 of connecting an application](integration.md#2-tell-visitors-apart)), session cookies, the domains that visitors may register as webhooks, the algorithms of your login tokens, networks exempt from behaviour checks, addresses that answer without a login, parts of the site with strict checks, the puzzle for browsers, the limit for personal data in one answer, the largest request and how much of it is inspected, the answer with an invented file, decoy addresses and the limits for GraphQL. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, or a setting comes from an environment variable, the dashboard says so instead.
+Changes are checked, written to `tameng.json` and applied at once. Every setting that can change while Tameng runs is on this page, except the mode, which has its button at the top right, and those of the maze, which are on its own page. This page has your own domains, trusted proxies, the headers that your proxy really sets (for Kong, a load balancer of AWS or Google Cloud, or a login proxy in front of Keycloak, see [step 2 of connecting an application](integration.md#2-tell-visitors-apart)), session cookies, the domains that visitors may register as webhooks, the algorithms of your login tokens, networks exempt from behaviour checks, addresses that answer without a login, parts of the site with strict checks, the puzzle for browsers, the limit for personal data in one answer, the largest request and how much of it is inspected, the answer with an invented file, decoy addresses and the limits for GraphQL. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, or a setting comes from an environment variable, the dashboard says so instead.
 
 ## Observe mode
 

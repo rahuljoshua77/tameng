@@ -56,7 +56,7 @@ func bearer(r *http.Request) {
 
 func TestAccess(t *testing.T) {
 	_, do := setup(t)
-	for _, p := range []string{"/api/overview", "/api/incidents", "/api/blocks", "/api/staff", "/api/patches", "/api/rules", "/api/catalog", "/api/config", "/metrics"} {
+	for _, p := range []string{"/api/overview", "/api/incidents", "/api/blocks", "/api/staff", "/api/patches", "/api/rules", "/api/catalog", "/api/config", "/api/maze", "/metrics"} {
 		if w := do("GET", p, "", nil); w.Code != 401 {
 			t.Errorf("%s without a token: %d", p, w.Code)
 		}

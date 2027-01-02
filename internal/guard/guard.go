@@ -47,6 +47,7 @@ type settings struct {
 	traps    map[string]bool // paths that only somebody who took the site apart knows
 	capture  capture
 	maze     config.Maze
+	plan     *mazePlan // the rules of the maze, ready to be asked
 	waiting  config.WaitingRoom
 	signIn   config.SignIn
 	clientIP string // header in which the proxy in front names the visitor, "" for X-Forwarded-For
@@ -96,6 +97,8 @@ type Guard struct {
 	unlisted atomic.Pointer[string]
 	known    atomic.Pointer[inspect.RuleSet]
 	maze     mazeState
+	intel    mazeIntel // what is known about the visitors of the maze
+	conf     mazeConfig
 	waiting  waitingRoom
 	checking chan struct{}    // passwords that are compared right now
 	rates    *inspect.Limiter // counts for the rules that have a limit
@@ -288,7 +291,7 @@ func dropAliases(h http.Header) {
 
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
-	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), maze: cfg.Maze, clientIP: cfg.ClientIPHeader, waiting: cfg.WaitingRoom, signIn: cfg.SignIn}
+	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), clientIP: cfg.ClientIPHeader, waiting: cfg.WaitingRoom, signIn: cfg.SignIn}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -306,6 +309,9 @@ func (g *Guard) Apply(cfg config.Config) error {
 		}
 		s.allow = append(s.allow, x)
 	}
+	if _, err := planMaze(cfg.Maze); err != nil {
+		return err
+	}
 	if err := g.follow(cfg); err != nil {
 		return err
 	}
@@ -313,6 +319,9 @@ func (g *Guard) Apply(cfg config.Config) error {
 		g.exports.edge = edge.New(cfg.Connectors)
 	}
 	g.exports.use(cfg.Blocklists)
+	g.conf.mu.Lock()
+	defer g.conf.mu.Unlock()
+	s.maze, s.plan = g.mazeConfigured(cfg)
 	g.set.Store(s)
 	g.unlisted.Store(nil)
 	g.brain.Enforce.Observing(!s.enforce)
@@ -324,6 +333,8 @@ func (g *Guard) Enforcing() bool { return g.set.Load().enforce }
 
 // SetMode switches between observe and enforce at runtime.
 func (g *Guard) SetMode(enforce bool) {
+	g.conf.mu.Lock()
+	defer g.conf.mu.Unlock()
 	s := *g.set.Load()
 	s.enforce = enforce
 	g.set.Store(&s)
@@ -360,6 +371,8 @@ type state struct {
 	html        bool   // the application answered with a page
 	path        string
 	decoy       string // the decoy credential that the visitor used
+	rule        string // the rule of the maze that caught the visitor
+	profile     string // and what the maze looks like for it
 	visit       *behaviour.Visit
 	found       []core.Signal // what spoke against the request
 	sent        time.Time     // when the application got it...
