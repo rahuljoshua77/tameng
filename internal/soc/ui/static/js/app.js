@@ -71,7 +71,7 @@ function frame(o, page) {
   const bad = o.problems.filter((p) => p.level === "critical"), warn = o.problems.length - bad.length;
   $("bar").className = bad.length ? "broken" : o.automatic_response_paused ? "paused" : "";
   $("state").replaceChildren(h("a", { href: "#/health" }, h("b", {}, bad.length ? "Detection is limited" : "Detection is working")),
-    bad.length ? h("span", {}, bad[0].text) : o.automatic_response_paused ? h("span", {}, "Automatic measures are paused.") : warn > 0 && h("a", { href: "#/health", class: "wait" }, count(warn, "warning")));
+    bad.length ? h("span", {}, bad[0].text) : o.automatic_response_paused ? h("span", {}, "Automatic measures are paused.") : warn > 0 ? h("a", { href: "#/health", class: "wait" }, count(warn, "warning")) : "");
   $("who").replaceChildren(h("a", { href: "#/settings" }, me.name), button("Sign out", async () => { try { await api("/logout", "POST"); } catch { /* the session has ended already */ } door(); }, "link"));
   const urgent = o.open_by_severity.critical || 0, badge = { incidents: [o.open, urgent ? "hot" : ""], response: [o.waiting_actions, "wait"], health: [o.problems.length, bad.length ? "hot" : "wait"] };
   $("rail").replaceChildren(...NAV.filter((n) => !n || !n[2] || may(n[2])).map((n) => (n ? h("a", { href: "#/" + n[0], "aria-current": n[0] === page && "page" }, n[1], badge[n[0]]?.[0] > 0 && h("b", { class: badge[n[0]][1] }, badge[n[0]][0])) : h("hr"))));

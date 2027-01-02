@@ -467,4 +467,21 @@ func TestNoListIsNull(t *testing.T) {
 		t.Fatalf("no rules: %v %s", err, short(out))
 	}
 	check("/rules/" + url.PathEscape(rules.Items[0].ID))
+
+	// One alert of a rule, and an incident.
+	inc, now := x.oneIncident(t), time.Now()
+	a := store.Alert{ID: "Alists00000001", RuleID: rules.Items[0].ID, RuleVersion: 1, Title: "x", Level: 3, Confidence: .8, First: now, Last: now, Count: 1, Reason: "x"}
+	if err := x.s.st.WithCase(context.Background(), func(c *store.Case) error { _, _, err := c.PutAlert(a, nil); return err }); err != nil {
+		t.Fatal(err)
+	}
+	check("/alerts/" + a.ID)
+	check(fmt.Sprintf("/incidents/%d", inc))
+	// "All" on the page of the incidents asks for every status at once.
+	for status, want := range map[string]int{"open": 1, "new": 1, "new,investigating,contained,closed": 1, "contained,closed": 0} {
+		var l listOf[struct{ ID int64 }]
+		_, out := admin.call("GET", "/incidents?status="+status, "")
+		if err := json.Unmarshal([]byte(out), &l); err != nil || len(l.Items) != want {
+			t.Errorf("status=%s: %d incidents instead of %d: %v %s", status, len(l.Items), want, err, short(out))
+		}
+	}
 }

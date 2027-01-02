@@ -419,7 +419,16 @@ func (s *Server) Config() any {
 	for id, name := range providerKeys {
 		keys[id] = os.Getenv(name) != ""
 	}
-	return map[string]any{"file": s.conf, "reputation_keys": keys, "fingerprint": s.Fingerprint(), "master_key_from_environment": os.Getenv("TAMENG_SERVER_KEY") != ""}
+	conf := s.conf
+	for _, l := range []*[]string{&conf.TrustedProxies, &conf.Syslog.From, &conf.Protected, &conf.Intel.PrivateNetworks} {
+		if *l == nil {
+			*l = []string{} // a list that is not set is shown as an empty one, not as null
+		}
+	}
+	if conf.Files == nil {
+		conf.Files = []tail.Watch{}
+	}
+	return map[string]any{"file": conf, "reputation_keys": keys, "fingerprint": s.Fingerprint(), "master_key_from_environment": os.Getenv("TAMENG_SERVER_KEY") != ""}
 }
 
 // Healthy asks the server on this machine whether it is ready.

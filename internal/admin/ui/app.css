@@ -325,6 +325,8 @@ pre { margin: 0 0 8px; padding: 11px 13px; border: 1px solid #333; overflow-x: a
   h1 { font-size: 22px; }
   .grid { gap: 32px 0; } /* twelve gaps would be wider than the screen */
   .third { grid-column: span 12; }
+  .panel > header { flex-wrap: wrap; }
+  .panel > header h2 { white-space: normal; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
   .stat { grid-template-columns: minmax(0, 1fr); }
   .stat > :nth-child(n) { grid-area: auto; white-space: normal; }
