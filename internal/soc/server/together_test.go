@@ -381,7 +381,8 @@ func TestNoChangeWithoutEntry(t *testing.T) {
 	incident := fmt.Sprintf("/incidents/%d", x.oneIncident(t))
 	agent, _ := x.agentAs("review-1")
 	do(x.s.st.ReportVulnerabilities(bg, agent, "review-1", []store.Vulnerability{{Package: "invented", Version: "1", CVE: "CVE-2099-0001", Urgency: 1}}, false, time.Now()))
-	exec(`INSERT INTO sources (id, agent, first_seen, last_seen, silence) VALUES ('http:review', '', 1, 1, -1)`) // decided, so the server leaves it alone
+	// Decided, and seen just now: the server leaves it alone, also when it removes what is old.
+	exec(fmt.Sprintf(`INSERT INTO sources (id, agent, first_seen, last_seen, silence) VALUES ('http:review', '', %[1]d, %[1]d, -1)`, time.Now().UnixMilli()))
 	token := store.Token("tme_")
 	do(x.s.st.AddEnrollment(bg, "review", store.Hash(token), "review", hour, 1)) // number 2, after the one of the agent
 
