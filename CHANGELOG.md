@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/rahuljoshua77/tameng/compare/v0.6.0...v0.7.0) (2027-01-02)
+
+
+### Features
+
+* switch the maze, every module and every rule on or off ([45c4c1b](https://github.com/rahuljoshua77/tameng/commit/45c4c1b5f8ab37cc94bf7efab9e17b616b8f8951))
+* switch the maze, every module and every rule on or off ([758e8f8](https://github.com/rahuljoshua77/tameng/commit/758e8f83b999f4cd6f313cbb816f2f4e6694a363))
+
+
+### Bug Fixes
+
+* store a change and its audit entry in one transaction ([eb3ffed](https://github.com/rahuljoshua77/tameng/commit/eb3ffedcc3e40476436f852be2f6c8611776c3c6))
+* store a change and its audit entry in one transaction ([49836f2](https://github.com/rahuljoshua77/tameng/commit/49836f270feef19cb98e72635a78093284f4fa60))
+
 ## [0.6.0](https://github.com/rahuljoshua77/tameng/compare/v0.5.2...v0.6.0) (2027-01-02)
 
 
