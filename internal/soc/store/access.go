@@ -75,12 +75,9 @@ func (s *Store) UserByName(ctx context.Context, name string) (User, error) {
 }
 
 // AddUser creates a user.
-func (s *Store) AddUser(ctx context.Context, name, role, password string, mustChange bool) (int64, error) {
-	r, err := s.w.ExecContext(ctx, `INSERT INTO users (id, name, role, password, must_change, created) VALUES (`+next("users")+`, ?, ?, ?, ?, ?)`, name, role, password, mustChange, ms(time.Now()))
-	if err != nil {
-		return 0, unique(err, "there is already a user with this name")
-	}
-	return r.LastInsertId()
+func (s *Store) AddUser(ctx context.Context, name, role, password string, mustChange bool, log ...Entry) (int64, error) {
+	id, err := s.insert(ctx, log, `INSERT INTO users (id, name, role, password, must_change, created) VALUES (`+next("users")+`, ?, ?, ?, ?, ?)`, name, role, password, mustChange, ms(time.Now()))
+	return id, unique(err, "there is already a user with this name")
 }
 
 // unique gives the violation of a UNIQUE rule a message for people.
@@ -98,13 +95,13 @@ func (c *Conflict) Error() string { return c.Message }
 
 // SetUser changes the role of a user, or locks the user out. What is nil stays
 // as it is. There is always one administrator left.
-func (s *Store) SetUser(ctx context.Context, id int64, role *string, disabled *bool) error {
+func (s *Store) SetUser(ctx context.Context, id int64, role *string, disabled *bool, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		if err := changed(tx.ExecContext(ctx, `UPDATE users SET role = coalesce(?, role), disabled = coalesce(?, disabled) WHERE id = ?`, role, disabled, id)); err != nil {
 			return err
 		}
 		return lastAdmin(ctx, tx, id)
-	})
+	}, log...)
 }
 
 func lastAdmin(ctx context.Context, tx *sql.Tx, id int64) error {
@@ -122,7 +119,7 @@ func lastAdmin(ctx context.Context, tx *sql.Tx, id int64) error {
 
 // DropUser removes a user. Open incidents of theirs belong to nobody then, so
 // that they are not overlooked.
-func (s *Store) DropUser(ctx context.Context, id int64) error {
+func (s *Store) DropUser(ctx context.Context, id int64, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		open, err := rows(ctx, tx, func(r scanner) (n int64, err error) { err = r.Scan(&n); return },
 			`SELECT i.id FROM incidents i JOIN users u ON u.name = i.assignee COLLATE NOCASE WHERE u.id = ? AND i.status <> 'closed'`, id)
@@ -141,23 +138,23 @@ func (s *Store) DropUser(ctx context.Context, id int64) error {
 			return err
 		}
 		return lastAdmin(ctx, tx, id)
-	})
+	}, log...)
 }
 
 // SetPassword stores a new password hash and ends all sessions of the user.
-func (s *Store) SetPassword(ctx context.Context, id int64, hash string, mustChange bool) error {
+func (s *Store) SetPassword(ctx context.Context, id int64, hash string, mustChange bool, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		if err := changed(tx.ExecContext(ctx, `UPDATE users SET password = ?, must_change = ?, failed = 0 WHERE id = ?`, hash, mustChange, id)); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id)
 		return err
-	})
+	}, log...)
 }
 
 // SetTOTP stores the sealed secret of the second factor, or removes it.
-func (s *Store) SetTOTP(ctx context.Context, id int64, sealed []byte) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE users SET totp = ? WHERE id = ?`, sealed, id))
+func (s *Store) SetTOTP(ctx context.Context, id int64, sealed []byte, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE users SET totp = ? WHERE id = ?`, sealed, id)
 }
 
 // LoginFailed counts the wrong passwords since the last login, for the people
@@ -259,7 +256,7 @@ func (s *Store) Keys(ctx context.Context) ([]Key, error) {
 
 // AddKey stores a key by its hash. Two keys that work never have the same name,
 // because the name stands for the program in sources and in the audit log.
-func (s *Store) AddKey(ctx context.Context, name, role, hash, by string, expires time.Time) (id int64, err error) {
+func (s *Store) AddKey(ctx context.Context, name, role, hash, by string, expires time.Time, log ...Entry) (id int64, err error) {
 	now := ms(time.Now())
 	err = s.change(ctx, func(tx *sql.Tx) error {
 		var n int
@@ -275,7 +272,7 @@ func (s *Store) AddKey(ctx context.Context, name, role, hash, by string, expires
 		}
 		id, err = r.LastInsertId()
 		return err
-	})
+	}, log...)
 	return id, err
 }
 
@@ -295,8 +292,8 @@ func (s *Store) KeysOf(ctx context.Context, by string) ([]Key, error) {
 }
 
 // RevokeKey makes a key useless.
-func (s *Store) RevokeKey(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE api_keys SET revoked = ? WHERE id = ? AND revoked IS NULL`, ms(time.Now()), id))
+func (s *Store) RevokeKey(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE api_keys SET revoked = ? WHERE id = ? AND revoked IS NULL`, ms(time.Now()), id)
 }
 
 // --- audit log
@@ -423,11 +420,10 @@ func (s *Store) sealAudit(ctx context.Context) error {
 	})
 }
 
-// Audit adds an entry. Each entry contains the hash of the one before it, so
-// that changing or removing one breaks the chain.
+// Audit adds an entry about something that is no change in here. Those take their
+// entry with them. Each entry contains the hash of the one before it, so that
+// changing or removing one breaks the chain.
 func (s *Store) Audit(ctx context.Context, e Entry) error {
-	s.audit.Lock()
-	defer s.audit.Unlock()
 	return s.change(ctx, func(tx *sql.Tx) error { return s.addAudit(ctx, tx, e) })
 }
 
@@ -459,8 +455,6 @@ func (s *Store) addAudit(ctx context.Context, tx *sql.Tx, e Entry) error {
 // that was wrong once must not tear a hole into the middle. The newest entry
 // always stays.
 func (s *Store) trimAudit(ctx context.Context, before time.Time) error {
-	s.audit.Lock()
-	defer s.audit.Unlock()
 	return s.change(ctx, func(tx *sql.Tx) error {
 		var keep sql.NullInt64
 		if err := tx.QueryRowContext(ctx, `SELECT coalesce((SELECT min(id) FROM audit WHERE at >= ?), (SELECT max(id) FROM audit))`, ms(before)).Scan(&keep); err != nil || !keep.Valid {

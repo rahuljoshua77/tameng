@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -336,6 +338,145 @@ func TestChangeWithoutAudit(t *testing.T) {
 	t.Logf("%d changes of a role with a client that goes away: %d without an audit entry", n, without)
 	if without > 0 {
 		t.Errorf("%d of %d changes are not in the audit log", without, n)
+	}
+}
+
+// TestNoChangeWithoutEntry: while the audit log takes no entry, no change may
+// stay either. So both are one transaction, and the log has the order of the
+// changes, which TestAuditOrder can only see when two requests happen to meet.
+func TestNoChangeWithoutEntry(t *testing.T) {
+	t.Parallel()
+	x := start(t, nil)
+	bg, hour := context.Background(), time.Now().Add(time.Hour)
+	ad := &caller{x: x, role: "admin"}
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(x.s.st.Dir(), "tameng.db")+"?_pragma=busy_timeout(10000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	do := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec := func(q string) {
+		t.Helper()
+		_, err := db.Exec(q)
+		do(err)
+	}
+	state := func(q string) string {
+		t.Helper()
+		var v any
+		if err := db.QueryRow(q).Scan(&v); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+		return fmt.Sprint(v)
+	}
+
+	user := fmt.Sprintf("/users/%d", x.userAs("target", "viewer", false))
+	us, err := x.s.st.UserByName(bg, "target")
+	do(err)
+	do(x.s.st.SetTOTP(bg, us.ID, []byte("sealed")))
+	incident := fmt.Sprintf("/incidents/%d", x.oneIncident(t))
+	agent, _ := x.agentAs("review-1")
+	do(x.s.st.ReportVulnerabilities(bg, agent, "review-1", []store.Vulnerability{{Package: "invented", Version: "1", CVE: "CVE-2099-0001", Urgency: 1}}, false, time.Now()))
+	exec(`INSERT INTO sources (id, agent, first_seen, last_seen, silence) VALUES ('http:review', '', 1, 1, -1)`) // decided, so the server leaves it alone
+	token := store.Token("tme_")
+	do(x.s.st.AddEnrollment(bg, "review", store.Hash(token), "review", hour, 1)) // number 2, after the one of the agent
+
+	const (
+		roleOf    = `SELECT role FROM users WHERE name = 'target'`
+		block     = `{"kind":"block_ip","target":"203.0.113.%d","minutes":5,"reason":"x"}`
+		blocks    = `SELECT group_concat(status) FROM actions WHERE target = '203.0.113.%d'`
+		policy    = `"mode":"propose","enabled":true,"spec":{"action":"block_ip","min_level":"high","minutes":60,"max_per_hour":5}}`
+		channel   = `"kind":"webhook","url":"https://hooks.example.com/review","min_level":"high","enabled":false}`
+		feed      = `"kind":"plain","url":"https://feeds.example.com/review","enabled":false,"every_seconds":3600,"confidence":50,"lifetime_seconds":7200}`
+		key       = `SELECT count(*) FROM api_keys WHERE name = 'review-key' AND revoked IS NULL`
+		decoder   = "name: review-dec\npattern: '^(?P<message>.*)$'\nsample: a line\n"
+		names     = `SELECT group_concat(name) FROM `
+		count     = `SELECT count(*) FROM `
+		accepted  = `SELECT accepted_until FROM vulnerabilities`
+		uses      = `SELECT sum(uses_left) FROM enrollments`
+		important = `SELECT sum(criticality) FROM assets WHERE name = 'db-1'`
+	)
+	last := int64(0) // the number of what was made last; {id} stands for it
+	for _, s := range []struct{ method, path, body, action, state string }{
+		{"PUT", user, `{"role":"analyst"}`, "user.changed", roleOf},
+		{"POST", user + "/password", "", "password.reset", `SELECT password FROM users WHERE name = 'target'`},
+		{"DELETE", user + "/totp", "", "second_factor.reset", `SELECT length(coalesce(totp, '')) FROM users WHERE name = 'target'`},
+		{"POST", "/users", `{"name":"another","role":"viewer"}`, "user.created", count + `users`},
+		{"DELETE", "/users/{id}", "", "user.removed", count + `users`},
+		{"POST", "/keys", `{"name":"review-key","role":"viewer","days":1}`, "key.created", key},
+		{"DELETE", "/keys/{id}", "", "key.revoked", key},
+		{"PATCH", incident, `{"level":1}`, "incident.changed", `SELECT level FROM incidents ORDER BY id LIMIT 1`},
+		{"PUT", "/rules/aws-logging-stopped/enabled", `{"on":false}`, "rule.enabled", `SELECT enabled FROM rules WHERE id = 'aws-logging-stopped'`},
+		{"POST", "/rules", `{"source":` + quote(ownRule) + `}`, "rule.saved", count + `rules`},
+		{"POST", "/exceptions", `{"rule":"review-own-rule","match":{"user.name":"x"},"reason":"x"}`, "exception.added", count + `exceptions`},
+		{"DELETE", "/exceptions/{id}", "", "exception.removed", count + `exceptions`},
+		{"DELETE", "/rules/review-own-rule", "", "rule.removed", count + `rules`},
+		{"POST", "/decoders", `{"enabled":true,"source":` + quote(decoder) + `}`, "decoder.saved", names + `decoders`},
+		{"DELETE", "/decoders/review-dec", "", "decoder.removed", names + `decoders`},
+		{"POST", "/actions", fmt.Sprintf(block, 9), "action.proposed", fmt.Sprintf(blocks, 9)},
+		{"POST", "/actions/{id}/reject", `{"reason":"x"}`, "action.rejected", fmt.Sprintf(blocks, 9)},
+		{"POST", "/actions", fmt.Sprintf(block, 10), "action.proposed", fmt.Sprintf(blocks, 10)},
+		{"POST", "/actions/{id}/approve", "", "action.approved", fmt.Sprintf(blocks, 10)},
+		{"POST", "/actions/{id}/undo", "", "action.undone", fmt.Sprintf(blocks, 10)},
+		{"POST", "/allowlist", `{"kind":"user","value":"svc-backup","reason":"x"}`, "allowlist.added", count + `allowlist`},
+		{"DELETE", "/allowlist/{id}", "", "allowlist.removed", count + `allowlist`},
+		{"POST", "/policies", `{"name":"p",` + policy, "policy.saved", names + `policies`},
+		{"POST", "/policies", `{"id":{id},"name":"q",` + policy, "policy.saved", names + `policies`},
+		{"DELETE", "/policies/{id}", "", "policy.removed", names + `policies`},
+		{"POST", "/channels", `{"name":"c",` + channel, "channel.saved", names + `channels`},
+		{"POST", "/channels", `{"id":{id},"name":"d",` + channel, "channel.saved", names + `channels`},
+		{"DELETE", "/channels/{id}", "", "channel.removed", names + `channels`},
+		{"POST", "/feeds", `{"name":"f",` + feed, "feed.saved", names + `feeds`},
+		{"POST", "/feeds", `{"id":{id},"name":"g",` + feed, "feed.saved", names + `feeds`},
+		{"DELETE", "/feeds/{id}", "", "feed.removed", names + `feeds`},
+		{"POST", "/assets", `{"name":"db-1","criticality":3}`, "asset.saved", important},
+		{"POST", "/assets", `{"id":{id},"criticality":4}`, "asset.saved", important},
+		{"DELETE", "/assets/{id}", "", "asset.removed", important},
+		{"PUT", "/sources", `{"id":"http:review","minutes":5}`, "source.silence", `SELECT silence FROM sources WHERE id = 'http:review'`},
+		{"POST", "/vulnerabilities/1/accept", `{"reason":"x","days":1}`, "vulnerability.accepted", accepted},
+		{"DELETE", "/vulnerabilities/1/accept", "", "vulnerability.reopened", accepted},
+		{"POST", "/agent/enroll", `{"token":` + quote(token) + `,"name":"review-2"}`, "agent.enrolled", count + `agents`},
+		{"POST", "/enrollments", `{"name":"e","hours":1,"uses":1}`, "enrollment.created", uses},
+		{"DELETE", "/enrollments/3", "", "enrollment.removed", uses},
+		{"PUT", "/agents/" + agent + "/enabled", `{"on":false}`, "agent.enabled", `SELECT sum(disabled) FROM agents`},
+		{"DELETE", "/agents/" + agent, "", "agent.removed", count + `agents`},
+	} {
+		if strings.HasSuffix(s.path, "/undo") { // only what was carried out can be taken back
+			x.until("the block", func() bool { a, _ := x.s.st.Action(bg, last); return a.Status == "done" })
+		}
+		path, body := strings.ReplaceAll(s.path, "{id}", fmt.Sprint(last)), strings.ReplaceAll(s.body, "{id}", fmt.Sprint(last))
+		before, entries := state(s.state), len(x.audited(s.action))
+
+		exec(`CREATE TRIGGER no_room BEFORE INSERT ON audit BEGIN SELECT RAISE(ABORT, 'no room'); END`)
+		code, out := ad.call(s.method, path, body)
+		if code/100 != 5 {
+			t.Errorf("%s %s without an entry: %d %s", s.method, path, code, short(out))
+		}
+		if now := state(s.state); now != before {
+			t.Errorf("%s %s: the change stays without its entry %s: %s, before %s", s.method, path, s.action, now, before)
+		}
+		exec(`DROP TRIGGER no_room`)
+
+		if code, out = ad.call(s.method, path, body); code/100 != 2 {
+			t.Fatalf("%s %s: %d %s", s.method, path, code, short(out))
+		}
+		if now := state(s.state); now == before {
+			t.Errorf("%s %s has changed nothing: %s", s.method, path, now)
+		}
+		if l := x.audited(s.action); len(l) != entries+1 || l[0].Actor == "" || l[0].Object == "" {
+			t.Errorf("%s %s: %d entries %s, before %d", s.method, path, len(l), s.action, entries)
+		}
+		var made struct{ ID int64 }
+		if json.Unmarshal([]byte(out), &made) == nil && made.ID != 0 {
+			last = made.ID
+		}
+	}
+	if s, err := x.s.st.CheckAudit(bg); err != nil || !s.Intact {
+		t.Errorf("the audit log: %+v, %v", s, err)
 	}
 }
 

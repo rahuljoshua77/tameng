@@ -52,10 +52,7 @@ func (c *call) enableAgent() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DisableAgent(c.ctx, id, !on); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("agent.enabled", a.Name, strconv.FormatBool(on))
+	return nil, c.a.Store.DisableAgent(c.ctx, id, !on, c.entry("agent.enabled", a.Name, strconv.FormatBool(on)))
 }
 
 func (c *call) dropAgent() (any, error) {
@@ -64,10 +61,7 @@ func (c *call) dropAgent() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropAgent(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("agent.removed", a.Name, id)
+	return nil, c.a.Store.DropAgent(c.ctx, id, c.entry("agent.removed", a.Name, id))
 }
 
 type enrollmentIn struct {
@@ -87,10 +81,8 @@ func (c *call) addEnrollment() (any, error) {
 		return nil, invalid("a token needs a name, 1 to 720 hours and 1 to 10,000 uses")
 	}
 	t := store.Token("tme_")
-	if err := c.a.Store.AddEnrollment(c.ctx, in.Name, store.Hash(t), c.who.Name, time.Now().Add(time.Duration(in.Hours)*time.Hour), in.Uses); err != nil {
-		return nil, err
-	}
-	return tokenOut{Token: t}, c.audit("enrollment.created", in.Name, fmt.Sprintf("%d uses, %d hours", in.Uses, in.Hours))
+	return tokenOut{Token: t}, c.a.Store.AddEnrollment(c.ctx, in.Name, store.Hash(t), c.who.Name, time.Now().Add(time.Duration(in.Hours)*time.Hour), in.Uses,
+		c.entry("enrollment.created", in.Name, fmt.Sprintf("%d uses, %d hours", in.Uses, in.Hours)))
 }
 
 func (c *call) dropEnrollment() (any, error) {
@@ -98,10 +90,7 @@ func (c *call) dropEnrollment() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropEnrollment(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("enrollment.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.DropEnrollment(c.ctx, id, c.entry("enrollment.removed", strconv.FormatInt(id, 10), ""))
 }
 
 func (c *call) assets() (any, error) {
@@ -164,11 +153,8 @@ func (c *call) saveAsset() (any, error) {
 			return nil, invalid("%q is not an address", x)
 		}
 	}
-	id, err := c.a.Store.SaveAsset(c.ctx, a)
-	if err != nil {
-		return nil, err
-	}
-	return idOut{id}, c.audit("asset.saved", a.Name, fmt.Sprintf("importance %d", a.Criticality))
+	id, err := c.a.Store.SaveAsset(c.ctx, a, c.entry("asset.saved", a.Name, fmt.Sprintf("importance %d", a.Criticality)))
+	return idOut{id}, err
 }
 
 func set[T any](to *T, v *T) {
@@ -182,10 +168,7 @@ func (c *call) dropAsset() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.DropAsset(c.ctx, id); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("asset.removed", strconv.FormatInt(id, 10), "")
+	return nil, c.a.Store.DropAsset(c.ctx, id, c.entry("asset.removed", strconv.FormatInt(id, 10), ""))
 }
 
 func (c *call) sources() (any, error) { return all(c.a.Store.Sources(c.ctx)) }
@@ -207,10 +190,7 @@ func (c *call) silence() (any, error) {
 	if seconds == 0 {
 		seconds = -1
 	}
-	if err := c.a.Store.SetSilence(c.ctx, in.ID, seconds); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("source.silence", in.ID, fmt.Sprintf("%d minutes", in.Minutes))
+	return nil, c.a.Store.SetSilence(c.ctx, in.ID, seconds, c.entry("source.silence", in.ID, fmt.Sprintf("%d minutes", in.Minutes)))
 }
 
 // --- the platform
@@ -568,14 +548,12 @@ func (c *call) enroll() (any, error) {
 	}
 	t := store.Token("tma_")
 	id := hex.EncodeToString([]byte(store.Hash(t))[:8])
-	err = c.a.Store.Enroll(c.ctx, store.Hash(in.Token), store.Hash(t), store.Agent{ID: id, Name: in.Name, OS: in.OS, Arch: in.Arch, Version: in.Version, IP: c.who.IP, Capabilities: nonNil(in.Capabilities)}, AgentGone)
+	c.who.Name = "agent:" + in.Name
+	err = c.a.Store.Enroll(c.ctx, store.Hash(in.Token), store.Hash(t), store.Agent{ID: id, Name: in.Name, OS: in.OS, Arch: in.Arch, Version: in.Version, IP: c.who.IP, Capabilities: nonNil(in.Capabilities)}, AgentGone, c.entry("agent.enrolled", in.Name, in.OS+" "+in.Arch))
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, fail(401, "token", "the enrollment token is wrong, used up or too old")
-	} else if err != nil {
-		return nil, err
 	}
-	c.who.Name = "agent:" + in.Name
-	return wire.Enrolled{ID: id, Token: t}, c.audit("agent.enrolled", in.Name, in.OS+" "+in.Arch)
+	return wire.Enrolled{ID: id, Token: t}, err
 }
 
 func checkCapabilities(l []string) error {

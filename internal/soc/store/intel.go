@@ -50,7 +50,7 @@ func (s *Store) Feed(ctx context.Context, id int64) (Feed, error) {
 }
 
 // SaveFeed creates or changes a feed. Without Secret the old one stays.
-func (s *Store) SaveFeed(ctx context.Context, f Feed) (int64, error) {
+func (s *Store) SaveFeed(ctx context.Context, f Feed, log ...Entry) (int64, error) {
 	const taken = "there is already a feed with this name"
 	if f.ID != 0 {
 		return f.ID, s.change(ctx, func(tx *sql.Tx) error {
@@ -64,18 +64,15 @@ func (s *Store) SaveFeed(ctx context.Context, f Feed) (int64, error) {
 			// Everything is read again: it may be another list now.
 			return unique(changed(tx.ExecContext(ctx, `UPDATE feeds SET name = ?, kind = ?, url = ?, secret = coalesce(?, secret), enabled = ?, every = ?, confidence = ?, lifetime = ?, etag = '', last_try = NULL, last_full = NULL, failures = 0, error = '' WHERE id = ?`,
 				f.Name, f.Kind, f.URL, blob(f.Secret), f.Enabled, f.Every, f.Confidence, f.Lifetime, f.ID)), taken)
-		})
+		}, log...)
 	}
-	r, err := s.w.ExecContext(ctx, `INSERT INTO feeds (id, name, kind, url, secret, enabled, every, confidence, lifetime) VALUES (`+next("feeds")+`, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Name, f.Kind, f.URL, blob(f.Secret), f.Enabled, f.Every, f.Confidence, f.Lifetime)
-	if err != nil {
-		return 0, unique(err, taken)
-	}
-	return r.LastInsertId()
+	id, err := s.insert(ctx, log, `INSERT INTO feeds (id, name, kind, url, secret, enabled, every, confidence, lifetime) VALUES (`+next("feeds")+`, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Name, f.Kind, f.URL, blob(f.Secret), f.Enabled, f.Every, f.Confidence, f.Lifetime)
+	return id, unique(err, taken)
 }
 
 // DropFeed removes a feed with its indicators.
-func (s *Store) DropFeed(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM feeds WHERE id = ?`, id))
+func (s *Store) DropFeed(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM feeds WHERE id = ?`, id)
 }
 
 // FeedFailed records that a feed could not be fetched, or not completely. The

@@ -325,8 +325,9 @@ func (c *Catalog) check(ctx context.Context, src string) (Report, error) {
 }
 
 // Save checks and stores rules. A rule whose own tests fail is not accepted. A
-// version says which one the author has changed; 0 overwrites any.
-func (c *Catalog) Save(ctx context.Context, src, author, note string, version int) (Report, error) {
+// version says which one the author has changed; 0 overwrites any. The entries
+// for the audit log get the identifiers of the rules as their object.
+func (c *Catalog) Save(ctx context.Context, src, author, note string, version int, log ...store.Entry) (Report, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	rep, err := c.check(ctx, src)
@@ -349,15 +350,24 @@ func (c *Catalog) Save(ctx context.Context, src, author, note string, version in
 	for _, r := range rep.rules {
 		sources[r.ID] = r.Source()
 	}
-	if err := c.st.SaveRules(ctx, sources, author, note); err != nil {
+	if err := c.st.SaveRules(ctx, sources, author, note, about(strings.Join(rep.IDs, ", "), log)...); err != nil {
 		return rep, err
 	}
 	return rep, c.reload(ctx, false)
 }
 
+// about names the object of entries whose author does not know it yet.
+func about(object string, log []store.Entry) []store.Entry {
+	log = slices.Clone(log)
+	for i := range log {
+		log[i].Object = object
+	}
+	return log
+}
+
 // Enable switches a rule on or off, unless others would stop working. What a
 // rule finds that is off still counts for the rules that use it.
-func (c *Catalog) Enable(ctx context.Context, id string, on bool) error {
+func (c *Catalog) Enable(ctx context.Context, id string, on bool, log ...store.Entry) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	ch := change{off: id}
@@ -367,20 +377,20 @@ func (c *Catalog) Enable(ctx context.Context, id string, on bool) error {
 	if _, _, err := c.draft(ctx, nil, ch, false); err != nil {
 		return &store.Conflict{Message: "not possible, because rules depend on each other: " + err.Error()}
 	}
-	if err := c.st.EnableRule(ctx, id, on); err != nil {
+	if err := c.st.EnableRule(ctx, id, on, log...); err != nil {
 		return err
 	}
 	return c.reload(ctx, false)
 }
 
 // Drop removes a custom rule.
-func (c *Catalog) Drop(ctx context.Context, id string) error {
+func (c *Catalog) Drop(ctx context.Context, id string, log ...store.Entry) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, _, err := c.draft(ctx, nil, change{gone: id}, false); err != nil {
 		return &store.Conflict{Message: "not possible, because rules depend on each other: " + err.Error()}
 	}
-	if err := c.st.DropRule(ctx, id); err != nil {
+	if err := c.st.DropRule(ctx, id, log...); err != nil {
 		return err
 	}
 	return c.reload(ctx, false)
@@ -520,25 +530,26 @@ func (c *Catalog) Decoders() *parse.Set {
 	return c.decoders
 }
 
-// SaveDecoder stores a decoder after checking it.
-func (c *Catalog) SaveDecoder(ctx context.Context, src, by string, enabled bool) (string, error) {
+// SaveDecoder stores a decoder after checking it. The entries for the audit log
+// get its name as their object.
+func (c *Catalog) SaveDecoder(ctx context.Context, src, by string, enabled bool, log ...store.Entry) (string, error) {
 	x, err := parse.LoadCustom([]byte(src))
 	if err != nil {
 		return "", &Invalid{err.Error()}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.st.SaveDecoder(ctx, store.DecoderRow{Name: x.Name, Source: src, Enabled: enabled, UpdatedBy: by}); err != nil {
+	if err := c.st.SaveDecoder(ctx, store.DecoderRow{Name: x.Name, Source: src, Enabled: enabled, UpdatedBy: by}, about(x.Name, log)...); err != nil {
 		return "", err
 	}
 	return x.Name, c.reloadDecoders(ctx)
 }
 
 // DropDecoder removes a decoder.
-func (c *Catalog) DropDecoder(ctx context.Context, name string) error {
+func (c *Catalog) DropDecoder(ctx context.Context, name string, log ...store.Entry) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.st.DropDecoder(ctx, name); err != nil {
+	if err := c.st.DropDecoder(ctx, name, log...); err != nil {
 		return err
 	}
 	return c.reloadDecoders(ctx)

@@ -224,10 +224,7 @@ func (c *call) setPassword() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.SetPassword(c.ctx, u.ID, h, false); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("password.changed", u.Name, "all sessions were ended")
+	return nil, c.a.Store.SetPassword(c.ctx, u.ID, h, false, c.entry("password.changed", u.Name, "all sessions were ended"))
 }
 
 // --- second factor, RFC 6238
@@ -329,10 +326,7 @@ func (c *call) setTOTP() (any, error) {
 		return nil, invalid("the password is wrong")
 	}
 	if c.r.Method == http.MethodDelete {
-		if err := c.a.Store.SetTOTP(c.ctx, u.ID, nil); err != nil {
-			return nil, err
-		}
-		return nil, c.audit("second_factor.removed", u.Name, "")
+		return nil, c.a.Store.SetTOTP(c.ctx, u.ID, nil, c.entry("second_factor.removed", u.Name, ""))
 	}
 	if len(in.Secret) < 32 || !c.a.codes.check(u.ID, in.Secret, in.Code, time.Now()) {
 		return nil, invalid("the code does not fit; check the clock of the phone")
@@ -341,10 +335,7 @@ func (c *call) setTOTP() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.a.Store.SetTOTP(c.ctx, u.ID, sealed); err != nil {
-		return nil, err
-	}
-	return nil, c.audit("second_factor.added", u.Name, "")
+	return nil, c.a.Store.SetTOTP(c.ctx, u.ID, sealed, c.entry("second_factor.added", u.Name, ""))
 }
 
 // --- limits

@@ -43,7 +43,7 @@ func (s *Store) Rule(ctx context.Context, id string) (RuleRow, error) {
 
 // SaveRules stores own rules and switches them on: all of them or none. A
 // changed text becomes a new version. sources has the text for each identifier.
-func (s *Store) SaveRules(ctx context.Context, sources map[string]string, author, note string) error {
+func (s *Store) SaveRules(ctx context.Context, sources map[string]string, author, note string, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		for _, id := range slices.Sorted(maps.Keys(sources)) {
 			if _, err := saveRule(ctx, tx, id, "custom", sources[id], author, note); err != nil {
@@ -54,7 +54,7 @@ func (s *Store) SaveRules(ctx context.Context, sources map[string]string, author
 			}
 		}
 		return nil
-	})
+	}, log...)
 }
 
 func saveRule(ctx context.Context, tx *sql.Tx, id, origin, source, author, note string) (int, error) {
@@ -112,12 +112,12 @@ func (s *Store) SyncBuiltin(ctx context.Context, sources map[string]string, rele
 }
 
 // EnableRule switches a rule on or off.
-func (s *Store) EnableRule(ctx context.Context, id string, on bool) error {
-	return changed(s.w.ExecContext(ctx, `UPDATE rules SET enabled = ? WHERE id = ?`, on, id))
+func (s *Store) EnableRule(ctx context.Context, id string, on bool, log ...Entry) error {
+	return s.touch(ctx, log, `UPDATE rules SET enabled = ? WHERE id = ?`, on, id)
 }
 
 // DropRule removes a custom rule with its versions.
-func (s *Store) DropRule(ctx context.Context, id string) error {
+func (s *Store) DropRule(ctx context.Context, id string, log ...Entry) error {
 	return s.change(ctx, func(tx *sql.Tx) error {
 		if err := changed(tx.ExecContext(ctx, `DELETE FROM rules WHERE id = ? AND origin = 'custom'`, id)); err != nil {
 			return err
@@ -125,7 +125,7 @@ func (s *Store) DropRule(ctx context.Context, id string) error {
 		// A new rule may get the same name, and has to begin without them.
 		_, err := tx.ExecContext(ctx, `DELETE FROM exceptions WHERE rule_id = ?`, id)
 		return err
-	})
+	}, log...)
 }
 
 // RuleVersion is an older or the current text of a rule.
@@ -198,15 +198,14 @@ func (s *Store) Decoders(ctx context.Context) ([]DecoderRow, error) {
 }
 
 // SaveDecoder creates or replaces a decoder.
-func (s *Store) SaveDecoder(ctx context.Context, d DecoderRow) error {
-	_, err := s.w.ExecContext(ctx, `INSERT INTO decoders VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET source = excluded.source, enabled = excluded.enabled, updated = excluded.updated, updated_by = excluded.updated_by`,
+func (s *Store) SaveDecoder(ctx context.Context, d DecoderRow, log ...Entry) error {
+	return s.touch(ctx, log, `INSERT INTO decoders VALUES (?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET source = excluded.source, enabled = excluded.enabled, updated = excluded.updated, updated_by = excluded.updated_by`,
 		d.Name, d.Source, d.Enabled, ms(time.Now()), d.UpdatedBy)
-	return err
 }
 
 // DropDecoder removes a decoder.
-func (s *Store) DropDecoder(ctx context.Context, name string) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM decoders WHERE name = ?`, name))
+func (s *Store) DropDecoder(ctx context.Context, name string, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM decoders WHERE name = ?`, name)
 }
 
 // --- exceptions
@@ -237,15 +236,11 @@ func (s *Store) Exceptions(ctx context.Context) ([]Exception, error) {
 }
 
 // AddException stores an exception.
-func (s *Store) AddException(ctx context.Context, x Exception) (int64, error) {
-	r, err := s.w.ExecContext(ctx, `INSERT INTO exceptions (id, rule_id, match, reason, created_by, created, until) VALUES (`+next("exceptions")+`, ?, ?, ?, ?, ?, ?)`, x.RuleID, js(x.Match), x.Reason, x.CreatedBy, ms(time.Now()), nms(x.Until))
-	if err != nil {
-		return 0, err
-	}
-	return r.LastInsertId()
+func (s *Store) AddException(ctx context.Context, x Exception, log ...Entry) (int64, error) {
+	return s.insert(ctx, log, `INSERT INTO exceptions (id, rule_id, match, reason, created_by, created, until) VALUES (`+next("exceptions")+`, ?, ?, ?, ?, ?, ?)`, x.RuleID, js(x.Match), x.Reason, x.CreatedBy, ms(time.Now()), nms(x.Until))
 }
 
 // DropException removes an exception.
-func (s *Store) DropException(ctx context.Context, id int64) error {
-	return changed(s.w.ExecContext(ctx, `DELETE FROM exceptions WHERE id = ?`, id))
+func (s *Store) DropException(ctx context.Context, id int64, log ...Entry) error {
+	return s.touch(ctx, log, `DELETE FROM exceptions WHERE id = ?`, id)
 }
