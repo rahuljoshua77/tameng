@@ -423,6 +423,9 @@ func (c *Case) PutAlert(a Alert, evidence []*event.Event) (incident int64, isNew
 	if a.Intel == nil {
 		a.Intel = []Match{}
 	}
+	if a.Entities == nil {
+		a.Entities = map[string]string{}
+	}
 	if _, err = c.tx.ExecContext(c.ctx, `INSERT INTO alerts (id, rule_id, rule_version, title, level, confidence, first, last, count, reason, entities, src, usr, host, tactics, techniques, intel)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET last = excluded.last, count = excluded.count, reason = excluded.reason, first = min(first, excluded.first),
 		confidence = max(confidence, excluded.confidence), intel = CASE WHEN excluded.intel <> '[]' THEN excluded.intel ELSE intel END WHERE excluded.count > count`,
