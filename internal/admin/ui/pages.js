@@ -348,7 +348,7 @@ export async function settings(ctx) {
     }
     document.activeElement?.blur();
     if (!Object.keys(patch).length) return ctx.say("Nothing was changed.");
-    ctx.act(() => api("/api/config", "PATCH", patch), "Saved. The new settings are in force.");
+    ctx.act(() => api("/api/config", "PATCH", patch), "Saved. The new settings are in force.", true);
   };
   return [heading("Settings", "Changes take effect at once and are written to the configuration file. Everything else is set in the file or the environment, see docs/configuration.md."),
     h("form", { class: "settings", submit: save }, inputs.map((f) => f.node), h("p", { class: "end" }, h("button", { class: "do" }, "Save changes"), soft(`Tameng ${s.version || ""}`)))];

@@ -33,7 +33,7 @@ let trial = { path: "/wp-login.php", method: "GET", user_agent: "", detected: ""
 export async function maze(ctx, id) {
   const [v, one] = await Promise.all([api("/api/maze"), id ? api("/api/maze/sessions/" + encodeURIComponent(id)).catch(() => null) : null]);
   const s = v.settings, totals = v.totals;
-  const save = (patch, done) => ctx.act(() => api("/api/maze", "PATCH", patch), (r) => saved(r, done));
+  const save = (patch, done, keep) => ctx.act(() => api("/api/maze", "PATCH", patch), (r) => saved(r, done), keep);
   const release = (client) => link("Let out", () => ctx.act(() => api(`/api/maze/sessions/${encodeURIComponent(client)}/release`, "POST"), "Let out, and kept out for a day."));
 
   const stat = (label, value, detail, cls = "") => h("div", { class: "stat " + cls }, h("p", { class: "soft" }, label), h("p", { class: "figure" }, value), h("p", { class: "soft" }, detail));
@@ -258,7 +258,7 @@ function settingsPanel(v, ctx, save) {
     if (!Object.keys(patch).length) return ctx.say("Nothing was changed.");
     form.removeAttribute("data-still");
     document.activeElement?.blur();
-    save(patch, "Saved. The new settings are in force.");
+    save(patch, "Saved. The new settings are in force.", true).then((ok) => ok || form.setAttribute("data-still", ""));
   } }, inputs.map((f) => f.node), h("p", { class: "end" }, h("button", { class: "do" }, "Save changes"), link("Discard", () => { form.removeAttribute("data-still"); document.activeElement?.blur(); ctx.refresh(); })));
   return panel("Settings", { note: "the page stops updating while you type", cls: "full" }, form);
 }

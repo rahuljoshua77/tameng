@@ -10,12 +10,15 @@ const ctx = {
   overview: null, refresh, say,
   method: (id) => methods[id] || { name: id || "Several small signs" },
   go: (to) => { location.hash = "#/" + to; },
-  // Runs one change, tells how it ended and shows the new state.
-  async act(fn, done) {
-    if (busy) return;
+  // Runs one change, tells how it ended and shows the new state. With keep, a
+  // refused change leaves the page as it is, so that nothing typed is lost.
+  async act(fn, done, keep) {
+    if (busy) return false;
     busy = true;
-    try { const r = await fn(); say(typeof done === "function" ? done(r) : done || ""); } catch (e) { say(e.message, true); } finally { busy = false; }
-    refresh();
+    let ok = true;
+    try { const r = await fn(); say(typeof done === "function" ? done(r) : done || ""); } catch (e) { ok = false; say(e.message, true); } finally { busy = false; }
+    if (ok || !keep) refresh();
+    return ok;
   },
 };
 // The last hour on every page: how much came in, and the most serious thing
@@ -29,7 +32,8 @@ function hourOf(s) {
   }));
 }
 function show(inside) { $("app").hidden = !inside; $("login").hidden = inside; if (!inside) $("token").focus(); }
-function say(text, bad) { $("notice").textContent = text; $("notice").className = bad ? "bad" : ""; }
+// The message stands at the top, and the button that was pressed may be far below.
+function say(text, bad) { $("notice").textContent = text; $("notice").className = bad ? "bad" : ""; if (text) $("notice").scrollIntoView({ block: "center" }); }
 
 function frame(o, page) {
   $("bar").className = o.enforce ? "" : "watching";
