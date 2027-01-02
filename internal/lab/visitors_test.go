@@ -294,6 +294,7 @@ func TestAnAllowedNetworkIsNotBlockedAsAWhole(t *testing.T) {
 	t.Parallel()
 	l := warm(t, "enforce", App(), nil)
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = "http://site.invalid", "enforce"
 	cfg.AllowNetworks = append(cfg.AllowNetworks, config.Allow{CIDR: "203.0.113.0/24", Reason: "Our office"})
 	if err := cfg.Validate(); err != nil {

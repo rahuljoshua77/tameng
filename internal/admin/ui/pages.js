@@ -4,6 +4,7 @@ import { h, api, num, count, pct, share, ms, compact, ago, clock, hour, outcome,
 import { chartPanel, timeChart, trail, bars, LIMITS } from "./charts.js";
 
 export { maze } from "./maze.js";
+export { protection } from "./protection.js";
 
 const STATUS = { open: "Open", confirmed: "Confirmed as an attack", false_positive: "False positive", auto_released: "Released by the AI panel", closed: "Closed, no activity for a day" };
 const VERDICT = { malicious: "Attack", benign: "Harmless", uncertain: "Not sure" };
@@ -249,8 +250,8 @@ export async function rules(ctx) {
       r.limited && link("Restore", () => ctx.act(() => api(`/api/rules/${encodeURIComponent(r.rule)}/restore`, "POST"), "Rule restored."))])) : empty("No feedback yet. Mark an incident as an attack or a false positive, and its rules appear here.")),
     known.files.length > 0 && panel("Files", { note: "read or written while Tameng runs", cls: "full" }, table(["File", "Contains", "#Entries", "Changed", "State"], known.files.map((f) => [mono(f.file), FEED[f.kind], num(f.entries), f.changed.startsWith("0001") ? "–" : ago(f.changed), state(f)]))),
     known.peers.length > 0 && panel("Other instances", { note: "blocks are shared with them", cls: "full" }, table(["Instance", "Last exchange", "#Blocks received", "State"], known.peers.map((p) => [mono(p.peer), p.last.startsWith("0001") ? "never" : ago(p.last), num(p.received), state(p)]))),
-    panel("Published vulnerabilities and your own rules", { note: `${count(known.built_in, "rule")} built in${own > 0 ? `, ${num(own)} of yours` : ""}`, cls: "full" },
-      h("div", { class: "long", tabindex: "0", role: "region", "aria-label": "Published vulnerabilities" }, table(["Rule", "What it stops", "A request that fits"], known.rules.map((r) => [mono(r.id), h("span", {}, r.title, h("br"), soft(ctx.method(r.method).name)), r.confidence >= .9 ? "is refused, the visitor is blocked" : r.confidence >= .75 ? "is refused" : "is recorded"]))))];
+    panel("Published vulnerabilities and your own rules", { note: `${count(known.built_in, "rule")} built in${own > 0 ? `, ${num(own)} of yours` : ""}`, cls: "full", tools: link("Switch rules on or off", () => ctx.go("protection/known"), "tool link") },
+      h("div", { class: "long", tabindex: "0", role: "region", "aria-label": "Published vulnerabilities" }, table(["Rule", "What it stops", "A request that fits"], known.rules.map((r) => [mono(r.id), h("span", {}, r.title, h("br"), soft(ctx.method(r.method).name)), !r.on ? h("b", {}, "is let through, the rule is off") : r.confidence >= .9 ? "is refused, the visitor is blocked" : r.confidence >= .75 ? "is refused" : "is recorded"]))))];
 }
 
 // --- attack map

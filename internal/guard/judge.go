@@ -16,6 +16,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
 	"github.com/rahuljoshua77/tameng/internal/notify"
+	"github.com/rahuljoshua77/tameng/internal/protect"
 )
 
 type judgement struct {
@@ -46,7 +47,7 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 	if st.set.capture.on {
 		st.req, st.prefix, st.partial = r, body, truncated
 	}
-	opt := st.set.app
+	opt, on := st.set.app, st.set.on
 	opt.TrustedPeer = st.peerTrusted
 	q := inspect.Read(r, body, truncated, opt)
 	defer q.Done()
@@ -57,10 +58,10 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 		client, address = "", ""
 	}
 	sigs := opt.Except(q.Path, slices.Concat(inspect.Signatures(q), inspect.Protocol(q, opt), g.known.Load().AttacksBy(q, g.rates, client, address)))
-	if s, decoy, ok := g.canaryUsed(q, r); ok {
+	if s, decoy, ok := g.canaryUsed(q, r); ok && on.On(s.Rule, s.Method) {
 		sigs, st.decoy = append(sigs, s), decoy
 	}
-	if st.set.traps[q.Path] && st.crawler <= 0 {
+	if st.set.trap(q.Path) && st.crawler <= 0 {
 		sigs = append(sigs, core.Signal{Rule: "decoy.path", Method: "canary-use", Family: core.FamDecoy, Confidence: .85, Where: "path:", Evidence: "an address that is only hidden in the site and leads nowhere"})
 	}
 	if st.disputed != "" {
@@ -79,6 +80,7 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 			}
 		}
 	}
+	sigs = on.Keep(sigs) // before the behaviour is asked, which counts what a visitor has tried
 
 	v = &behaviour.Visit{Client: st.who.Client, Address: st.who.Address, Session: st.who.Session, Token: st.token, Req: q, Staff: exempt, Account: g.subject(r, st.set.sessions), Print: st.print, Net: st.net}
 	if st.hearsay {
@@ -121,21 +123,24 @@ func (g *Guard) judge(r *http.Request, st *state, body []byte, truncated, exempt
 	if !exempt {
 		pre.Risk = max(pre.Risk, history)
 	}
+	sigs = on.Keep(sigs) // and what was added since
 	rules := g.brain.Trust.At(pre.Route, pre.Trusted)
 	base := decide.Fuse(sigs, pre.Risk, rules)
 	// A patch for the type of a field says the same as the profile it was made
 	// from. If that counted as a second opinion, no visitor could ever undo it.
 	others := slices.DeleteFunc(slices.Clone(sigs), func(s core.Signal) bool { return s.Rule == "profile.type-break" })
 	suspicious := decide.Fuse(others, pre.Risk, rules).Score >= decide.ObserveAt
-	patched, undone := g.brain.Patches.Evaluate(pre.Route, st.who.Client, st.who.Address, pre.Trusted, suspicious, q)
-	for _, p := range undone {
-		g.log.Add(journal.Entry{Event: "patch", Route: p.Route, Note: p.ID + " undone automatically: " + p.Note})
+	if on.Module(protect.Patches) {
+		patched, undone := g.brain.Patches.Evaluate(pre.Route, st.who.Client, st.who.Address, pre.Trusted, suspicious, q)
+		for _, p := range undone {
+			g.log.Add(journal.Entry{Event: "patch", Route: p.Route, Note: p.ID + " undone automatically: " + p.Note})
+		}
+		if len(patched) > 0 {
+			sigs = append(sigs, patched...)
+			base = decide.Fuse(sigs, pre.Risk, rules)
+		}
 	}
-	if len(patched) > 0 {
-		sigs = append(sigs, patched...)
-		base = decide.Fuse(sigs, pre.Risk, rules)
-	}
-	if pre.Slow && !exempt && (base.Action == decide.Allow || base.Action == decide.Observe) {
+	if pre.Slow && !exempt && on.On("rate.burst", "rate-burst") && (base.Action == decide.Allow || base.Action == decide.Observe) {
 		base.Action, base.Why = decide.Slow, "too many requests at once"
 	}
 	// The page of another site can make a browser send anything to this one. The

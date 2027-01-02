@@ -36,6 +36,7 @@ func door(t *testing.T, change func(*config.Config), app http.HandlerFunc) (*gua
 	t.Cleanup(up.Close)
 	clock := &Clock{t: time.Date(2026, 1, 5, 8, 0, 0, 0, time.UTC)}
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = up.URL, "enforce"
 	change(&cfg)
 	priv, _ := core.NewPrivacy([]byte("lab-only-secret-lab-only-secret-0000"))

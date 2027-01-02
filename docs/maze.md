@@ -2,13 +2,13 @@
 
 A refusal tells an automated attacker what to do next: change the request, change the tool, come back from another address. The maze tells it that it is getting somewhere. A visitor that gives itself away is no longer refused. It gets an invented company: a wiki, repositories, build jobs, secrets, databases and monitoring that lead from one to the next. It spends its time, and the tokens of the model that steers it, on things that do not exist, and you see what it was after.
 
-It is off by default. Switch it on at the top of the **Maze** page of the dashboard, or in the configuration:
+It is on by default, and leads visitors in as soon as Tameng blocks (`"mode": "enforce"`). Switch it off at the top of the **Maze** page of the dashboard, on the **Protection** page, or in the configuration:
 
 ```json
-{ "mode": "enforce", "maze": { "enabled": true } }
+{ "maze": { "enabled": false } }
 ```
 
-Neither needs a restart.
+None of them needs a restart. A configuration file that was written while the maze was off by default may say `"enabled": false`; then it stays off until you switch it on.
 
 ## Who enters
 
@@ -27,6 +27,8 @@ Some things stand in the code, and no rule can change them. Nobody is led in
 - from a log or from the port for web servers that ask (`auth_listen`): only the reverse proxy serves the maze
 - for a request that comes from another site. One that opens an address (a navigation of the browser) counts only when it was refused for guessing paths or parameters or probing with payloads, which take many requests. Others can make the browser of a customer send a request, with a page of their own or with a link
 - for a day after you let the visitor out
+
+The maze only sees what the protection finds. When a [module or a rule](dashboard.md#protection) is switched off, nobody is led in because of it: without the module `scanners` hardly anybody enters, and without `decoys` no decoy gives anybody away.
 
 A visitor leaves when it has been quiet for `maze.hold_minutes`, when you let it out on the Maze page, or at once when its incident is marked as not an attack, by you or by the AI panel. Nobody is blocked for being in the maze: the incident says what gave the visitor away and that it was kept.
 
@@ -202,7 +204,7 @@ The same is in the [operator API](integration.md#operator-api):
 
 | Setting | Default | Allowed |
 |---|---|---|
-| `maze.enabled` | `false` | `true` or `false` |
+| `maze.enabled` | `true` | `true` or `false` |
 | `maze.sensitivity` | `"balanced"` | `low`, `balanced`, `high` |
 | `maze.score_threshold` | 0 | 10 to 100, or 0 for the one of the sensitivity |
 | `maze.adaptive` | `true` | `true` or `false` |
@@ -245,7 +247,9 @@ About visitors, Tameng keeps pseudonyms, paths with personal data redacted (with
 - The environment is on the address of your site only. There are no invented hosts or network services beside it.
 - An attacker that checks a finding against a second source will see that the data is invented.
 
-## Before you turn it on
+## Before you start blocking
+
+The maze is on from the start, so it begins together with the blocking. Switch it off first if one of these is not settled.
 
 - **A mistake is visible to a person.** Whoever is taken for an attacker sees invented data. The rules for entering are strict on purpose, but have your Legal or Compliance team agree to the use of such a decoy on your site, and watch the incidents of the first days. Let a visitor out to undo a mistake, and lower `hold_minutes` while you watch.
 - **Say it to the people who test you.** An assessment that you ordered should identify itself and be listed in `maze.spare_agents`, or it will spend its time in the maze as well, and its report will say that everything is vulnerable. Anybody can send that User-Agent, so it only spares them from the maze: the rest of Tameng still judges them.

@@ -56,6 +56,9 @@ func NewIn(dir, mode string, upstream http.Handler) (*Lab, error) {
 func start(dir, mode string, upstream http.Handler, aiCfg *ai.Config) (*Lab, error) {
 	l := &Lab{Clock: &Clock{t: time.Date(2026, 1, 5, 8, 0, 0, 0, time.UTC)}, ips: map[string]string{}, dir: dir}
 	cfg := config.Default()
+	// What is measured here is who gets refused. In the maze nobody is, so the
+	// tests of the maze switch it on themselves.
+	cfg.Maze.Enabled = false
 	cfg.Upstream, cfg.Mode = "http://site.invalid", mode
 	cfg.App.OwnHosts = []string{"shop.example.com", "example.com", "*.example.com"}
 	if dir != "" {

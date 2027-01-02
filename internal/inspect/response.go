@@ -238,15 +238,16 @@ func Severe(sigs []core.Signal) bool {
 
 // Broken looks for an answer that nobody should get, whoever asks: the page of a
 // web shell, or a program that is sent as text instead of being run. head is
-// the beginning of the body. It returns "" for everything else.
-func Broken(head []byte) (rule string) {
+// the beginning of the body, and counts tells whether a rule is on. It returns ""
+// for everything else.
+func Broken(head []byte, counts func(rule string) bool) (rule string) {
 	leaks, leakWords := leaking()
 	s := leakWords.read(string(head[:min(len(head), 4096)]))
 	for i, l := range leaks {
 		if !s.may.has(i) {
 			continue
 		}
-		if l.id == "leak.web-shell" || l.id == "leak.source-code" {
+		if (l.id == "leak.web-shell" || l.id == "leak.source-code") && counts(l.id) {
 			for _, p := range l.res {
 				if p.find(&s) != "" {
 					return l.id

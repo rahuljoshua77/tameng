@@ -114,7 +114,7 @@ func (g *Guard) mazeEntry(st *state, j judgement, r *http.Request) string {
 	if d.Action != decide.Allow {
 		detected = d.Method
 	}
-	honeytoken, decoyPath := st.decoy != "", st.set.traps[st.path]
+	honeytoken, decoyPath := st.decoy != "", st.set.trap(st.path)
 	var signals, content []string
 	for _, s := range j.signals {
 		if s.Confidence < decide.ObserveAt {

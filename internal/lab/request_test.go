@@ -310,6 +310,7 @@ func TestAnExceptionLasts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = "http://site.invalid", "enforce"
 	cfg.App.Exceptions = []inspect.Exception{{Path: "/examples", Methods: []string{"info-leak"}, Reason: "We show source code"}}
 	if err := cfg.Validate(); err != nil {
@@ -349,6 +350,7 @@ func TestAForwardedAddressWithAPort(t *testing.T) {
 	for _, v := range []string{"198.51.100.9:52114", "[2001:db8::9]:52114", "[2001:db8::9]", "198.51.100.9"} {
 		_, addr := real(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, r.Header.Get("X-Forwarded-For")) }), func(g *guard.Guard) {
 			cfg := config.Default()
+			cfg.Maze.Enabled = false // this is about refusals
 			cfg.Mode, cfg.TrustedProxies = "enforce", []string{"127.0.0.1"}
 			if err := g.Apply(cfg); err != nil {
 				t.Fatal(err)
@@ -379,6 +381,7 @@ func TestHeadersOfAVisitorBehindAProxy(t *testing.T) {
 			got := make(chan http.Header, 1)
 			_, addr := real(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.Header }), func(g *guard.Guard) {
 				cfg := config.Default()
+				cfg.Maze.Enabled = false // this is about refusals
 				cfg.Mode, cfg.TrustedProxies = mode, []string{"127.0.0.1"}
 				if own != "" {
 					cfg.App.ProxyHeaders = []string{own}

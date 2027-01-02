@@ -29,6 +29,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/journal"
 	"github.com/rahuljoshua77/tameng/internal/logs"
+	"github.com/rahuljoshua77/tameng/internal/protect"
 	"github.com/rahuljoshua77/tameng/internal/remote"
 )
 
@@ -46,6 +47,7 @@ type settings struct {
 	decoys   bool
 	traps    map[string]bool // paths that only somebody who took the site apart knows
 	capture  capture
+	on       *protect.Switches // which parts of the protection count, nil for all
 	maze     config.Maze
 	plan     *mazePlan // the rules of the maze, ready to be asked
 	waiting  config.WaitingRoom
@@ -99,6 +101,7 @@ type Guard struct {
 	maze     mazeState
 	intel    mazeIntel // what is known about the visitors of the maze
 	conf     mazeConfig
+	parts    protectionConfig
 	waiting  waitingRoom
 	checking chan struct{}    // passwords that are compared right now
 	rates    *inspect.Limiter // counts for the rules that have a limit
@@ -322,6 +325,7 @@ func (g *Guard) Apply(cfg config.Config) error {
 	g.conf.mu.Lock()
 	defer g.conf.mu.Unlock()
 	s.maze, s.plan = g.mazeConfigured(cfg)
+	s.on = g.protectionConfigured(cfg).Compile()
 	g.set.Store(s)
 	g.unlisted.Store(nil)
 	g.brain.Enforce.Observing(!s.enforce)
@@ -575,7 +579,7 @@ func (g *Guard) watch(r *http.Request, st *state, j judgement, prefix []byte) {
 				tail = nil
 			}
 		}()
-		sigs := st.set.app.Except(j.visit.Req.Path, tail.Scan(piece, last))
+		sigs := st.set.on.Keep(st.set.app.Except(j.visit.Req.Path, tail.Scan(piece, last)))
 		if len(sigs) == 0 {
 			return nil
 		}

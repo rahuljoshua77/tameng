@@ -59,6 +59,36 @@ After an attack on a field whose normal content is known, Tameng proposes a patc
 
 Shows how your decisions changed the weight of each rule, and which rules were [limited](architecture.md#avoiding-wrong-blocks) somewhere because they suddenly hit many established users. **Restore** takes a limit away. Below are the state of [your own rule file, address lists](rules.md) and [logs](logs.md), the connection to [other instances](deployment.md#more-than-one-instance), and all rules for published vulnerabilities.
 
+## Protection
+
+A switch for the [maze](maze.md), for each module of the protection and for each rule in it. **All of them are on until you switch them off**, also those that a later version adds. Choose a module to see its rules. A switch applies to the next request, without a restart, and a module asks before it goes off, because nobody notices what is no longer stopped. The menu shows how many modules are off.
+
+| Module | Name | While it is on | While it is off |
+|---|---|---|---|
+| `sql-injection` | SQL and NoSQL injection | Stops input that is meant to change a query of the database. | Input that changes a query of your database reaches the application. |
+| `xss` | Cross-site scripting | Stops scripts that are meant to run in the browser of somebody else. | Scripts that are meant for the browsers of your users reach the application. |
+| `code-injection` | Code and command injection | Stops commands, templates, serialized objects and XML that the server would run or resolve. | Commands and code that are meant to run on your server reach the application. |
+| `files` | Files and uploads | Stops paths out of the directory and uploads that are programs. | Requests for system files and uploads of web shells reach the application. |
+| `server-requests` | Server-side requests and redirects | Stops addresses that make the server fetch something internal, and redirects to other sites. | Addresses of your internal network and redirects to foreign sites reach the application. |
+| `manipulated-requests` | Manipulated requests | Stops headers, encodings and spellings that are meant to get around a check. | Forged headers and disguised requests are no longer evidence, which weakens the other modules too. |
+| `logins` | Logins and sessions | Stops password guessing and forged tokens, and notes stolen sessions. | Passwords can be guessed without a limit, and forged tokens reach the application. |
+| `access` | Records and rights of others | Stops visitors who open the records of others, call functions of administrators or set fields that are not theirs. | Whoever opens the records of others is no longer noticed. |
+| `transactions` | Amounts and races | Stops negative and tiny amounts, and the same order many times at once. | Changed amounts and identical orders at the same moment reach the application. |
+| `scanners` | Scanners and probing | Stops programs that guess paths and parameters, look for secret files or try one payload after the other. | Programs can search your site for holes undisturbed, and hardly anybody is led into the maze. |
+| `scraping` | Scraping and bursts | Slows down visitors who ask too fast, and stops oversized pages of a list. | Nobody is slowed down, and lists can be copied in one piece. |
+| `graphql` | GraphQL | Stops questions for the schema, and queries that are too deep or too many at once. | The schema can be read, and expensive queries reach the application. |
+| `prompts` | Prompts for language models | Stops a refused prompt that comes back in other words, and notes texts that give orders to a model. | A refused prompt can be tried in as many variations as somebody likes. |
+| `leaks` | Leaks in answers | Withholds answers with keys, error details or a web shell, and reports personal data in bulk. | Keys, error details and personal data leave the application unnoticed. |
+| `decoys` | Decoys | Stops whoever uses an invented credential or opens an address that exists only to be found. | Decoys give nobody away any more, neither to the blocks nor to the maze. |
+| `known` | Published vulnerabilities and your own rules | Stops requests that fit a published vulnerability, a rule of your own or the rate limit of an endpoint. | Exploits of published vulnerabilities reach the application, and your own rules and limits rest. |
+| `patches` | Virtual patches | Applies the patches that were made after an attack on a field. | No virtual patch is applied, whatever state it is in. |
+
+What is off finds nothing: it refuses nobody, makes no incident and does not count toward a block. Blocks that exist already stay until they end or you lift them. While Tameng only observes, a module that is on records and refuses nothing.
+
+For one page that gets what looks like an attack, such as an editor that saves HTML, an [exception](configuration.md#exceptions) is the smaller step: it keeps the rest of the site protected.
+
+What you switch is written to the configuration file as [`protection`](configuration.md). Where that file cannot be written, as in a container without one, it is kept in `data_dir` as `protection.json` and applies until the `protection` settings of the configuration change.
+
 ## Maze
 
 Switches [the maze](maze.md) on and off and shows who is in it: the threat score of every visitor with what it is made of, how sure Tameng is and what the visitor probably is, the path it took and the invented credentials it saw and used. The rules that lead in have a switch each and can be added, changed and tried against a request that you describe. Parts of the invented company can be left out, and the profile, depth, sensitivity and adaptive mode are set here. The rule log names every time that a rule fitted and what came of it.
@@ -83,7 +113,7 @@ The steps to put Tameng in front of an application, with configuration for commo
 
 ![Settings that can be changed while Tameng runs](images/settings.png)
 
-Changes are checked, written to `tameng.json` and applied at once. Every setting that can change while Tameng runs is on this page, except the mode, which has its button at the top right, and those of the maze, which are on its own page. This page has your own domains, trusted proxies, the headers that your proxy really sets (for Kong, a load balancer of AWS or Google Cloud, or a login proxy in front of Keycloak, see [step 2 of connecting an application](integration.md#2-tell-visitors-apart)), session cookies, the domains that visitors may register as webhooks, the algorithms of your login tokens, networks exempt from behaviour checks, addresses that answer without a login, parts of the site with strict checks, the puzzle for browsers, the limit for personal data in one answer, the largest request and how much of it is inspected, the answer with an invented file, decoy addresses and the limits for GraphQL. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, or a setting comes from an environment variable, the dashboard says so instead.
+Changes are checked, written to `tameng.json` and applied at once. Every setting that can change while Tameng runs is on this page, except the mode, which has its button at the top right, and the switches of the protection and the settings of the maze, which have pages of their own. This page has your own domains, trusted proxies, the headers that your proxy really sets (for Kong, a load balancer of AWS or Google Cloud, or a login proxy in front of Keycloak, see [step 2 of connecting an application](integration.md#2-tell-visitors-apart)), session cookies, the domains that visitors may register as webhooks, the algorithms of your login tokens, networks exempt from behaviour checks, addresses that answer without a login, parts of the site with strict checks, the puzzle for browsers, the limit for personal data in one answer, the largest request and how much of it is inspected, the answer with an invented file, decoy addresses and the limits for GraphQL. **Exceptions** keep one method quiet in one field, for example for an editor that saves HTML; the [configuration](configuration.md#exceptions) explains them. When the file is managed elsewhere, for example by Kubernetes, or a setting comes from an environment variable, the dashboard says so instead.
 
 ## Observe mode
 

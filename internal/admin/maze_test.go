@@ -96,16 +96,16 @@ func (a *mazeAPI) patch(t *testing.T, body, want string) {
 
 func TestMazeSettingsInTheConfigurationFile(t *testing.T) {
 	a := newMazeAPI(t, true)
-	if v := a.shown(t); v.Settings.Enabled || !v.BuiltinRules || len(v.Settings.Rules) == 0 || v.Beside || v.Threshold != 50 {
+	if v := a.shown(t); !v.Settings.Enabled || !v.BuiltinRules || len(v.Settings.Rules) == 0 || v.Beside || v.Threshold != 50 {
 		t.Fatalf("at the start: %+v", v)
 	}
-	a.patch(t, `{"enabled":true,"sensitivity":"high","depth":3}`, "configuration")
+	a.patch(t, `{"enabled":false,"sensitivity":"high","depth":3}`, "configuration")
 	// What is in the file is what is there after a restart.
 	c, err := config.Load(a.file)
-	if err != nil || !c.Maze.Enabled || c.Maze.Depth != 3 || c.Maze.Sensitivity != "high" {
+	if err != nil || c.Maze.Enabled || c.Maze.Depth != 3 || c.Maze.Sensitivity != "high" {
 		t.Fatalf("the file: %+v %v", c.Maze, err)
 	}
-	if v := a.shown(t); !v.Settings.Enabled || v.Beside || v.Threshold != 35 {
+	if v := a.shown(t); v.Settings.Enabled || v.Beside || v.Threshold != 35 {
 		t.Errorf("after the change: %+v", v)
 	}
 	// An empty list of rules is not the same as the built-in rules.
@@ -128,8 +128,8 @@ func TestMazeSettingsInTheConfigurationFile(t *testing.T) {
 
 func TestMazeSettingsWithoutAConfigurationFile(t *testing.T) {
 	a := newMazeAPI(t, false)
-	a.patch(t, `{"enabled":true,"disabled_services":["vault"]}`, "data")
-	if v := a.shown(t); !v.Settings.Enabled || !v.Beside {
+	a.patch(t, `{"enabled":false,"disabled_services":["vault"]}`, "data")
+	if v := a.shown(t); v.Settings.Enabled || !v.Beside {
 		t.Fatalf("%+v", v)
 	}
 	// A restart reads what was saved.
@@ -140,7 +140,7 @@ func TestMazeSettingsWithoutAConfigurationFile(t *testing.T) {
 	if err := again.Guard.Apply(a.config); err != nil {
 		t.Fatal(err)
 	}
-	if m, beside := again.Guard.MazeSettings(); !m.Enabled || !beside || len(m.DisabledServices) != 1 {
+	if m, beside := again.Guard.MazeSettings(); m.Enabled || !beside || len(m.DisabledServices) != 1 {
 		t.Errorf("after a restart: %+v %v", m, beside)
 	}
 	// When the configuration says something new, it wins again.
@@ -149,14 +149,14 @@ func TestMazeSettingsWithoutAConfigurationFile(t *testing.T) {
 	if err := again.Guard.Apply(changed); err != nil {
 		t.Fatal(err)
 	}
-	if m, beside := again.Guard.MazeSettings(); m.Enabled || beside || m.Depth != 2 {
+	if m, beside := again.Guard.MazeSettings(); !m.Enabled || beside || m.Depth != 2 {
 		t.Errorf("after a change of the configuration: %+v %v", m, beside)
 	}
-	a.patch(t, `{"enabled":true}`, "data")
+	a.patch(t, `{"enabled":false}`, "data")
 	if w := a.do("DELETE", "/api/maze/override", ""); w.Code != 200 {
 		t.Fatal(w.Code, w.Body)
 	}
-	if v := a.shown(t); v.Settings.Enabled || v.Beside {
+	if v := a.shown(t); !v.Settings.Enabled || v.Beside {
 		t.Errorf("back to the configuration: %+v", v)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/rahuljoshua77/tameng/internal/config"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
+	"github.com/rahuljoshua77/tameng/internal/protect"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -55,6 +56,8 @@ func TestEverySettingThatCanChangeIsOnTheSettingsPage(t *testing.T) {
 		case "mode":
 		case "maze": // has a page of its own
 			mazePageHasEverySetting(t)
+		case "protection": // the same, with a switch for every module and rule
+			protectionPageHasEverySwitch(t)
 		case "app":
 			typ := reflect.TypeOf(inspect.Options{})
 			for i := 0; i < typ.NumField(); i++ {
@@ -95,6 +98,41 @@ func mazePageHasEverySetting(t *testing.T) {
 		}
 		if !strings.Contains(page, want) {
 			t.Errorf("the Maze page has no control for maze.%s", name)
+		}
+	}
+}
+
+// The switches of the modules and rules, and that of the maze, are on the
+// Protection page, and the page is in the menu.
+func protectionPageHasEverySwitch(t *testing.T) {
+	t.Helper()
+	for file, wants := range map[string][]string{
+		"ui/protection.js": {"save({ modules:", "save({ rules:", "mazeSwitch(ctx,"},
+		"ui/pages.js":      {`export { protection } from "./protection.js";`},
+		"ui/app.js":        {`["protection", "Protection"]`},
+	} {
+		raw, err := files.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(raw), want) {
+				t.Errorf("%s does not contain %s", file, want)
+			}
+		}
+	}
+}
+
+// The guide to the dashboard names every module, so that an operator can read
+// what a switch does.
+func TestDashboardGuideNamesEveryModule(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/dashboard.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range protect.Modules() {
+		if !strings.Contains(string(guide), "| `"+m.ID+"` |") {
+			t.Errorf("docs/dashboard.md does not name the module %s", m.ID)
 		}
 	}
 }

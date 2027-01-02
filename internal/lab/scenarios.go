@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -115,6 +116,9 @@ type Outcome struct {
 	Incident *brain.Incident
 }
 
+// led stands for the status of a page from the maze, which can be any status.
+const led = -1
+
 func firstRefused(codes []int) int {
 	for i, c := range codes {
 		if c == http.StatusForbidden {
@@ -176,6 +180,9 @@ func Live(base string, stop <-chan struct{}, say func(string)) {
 		}
 		defer resp.Body.Close()
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+		if strings.Contains(resp.Header.Get("Content-Security-Policy"), "sandbox") { // only pages of the maze have this
+			return led, string(raw)
+		}
 		return resp.StatusCode, string(raw)
 	}
 	pause := func(d time.Duration) bool {
@@ -217,8 +224,12 @@ func Live(base string, stop <-chan struct{}, say func(string)) {
 		if s.ID == "neighbour" {
 			codes = codes[6:]
 		}
-		if n := firstRefused(codes); n > 0 {
-			return fmt.Sprintf("refused at request %d of %d", n, len(codes))
+		refused, inside := firstRefused(codes), slices.Index(codes, led)+1
+		switch {
+		case inside > 0 && (refused == 0 || inside < refused):
+			return fmt.Sprintf("led into the maze at request %d of %d", inside, len(codes))
+		case refused > 0:
+			return fmt.Sprintf("refused at request %d of %d", refused, len(codes))
 		}
 		return "nothing was refused"
 	}
