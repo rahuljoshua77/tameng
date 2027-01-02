@@ -47,8 +47,10 @@ type link struct {
 
 	shift atomic.Int64 // milliseconds that the clock of the server is ahead of ours
 
-	mu   sync.Mutex
-	last map[string]netip.AddrPort // what was dialled -> where it was reached, to find the server without DNS
+	mu      sync.Mutex
+	dialled string                    // the last one, also if it was not reached
+	last    map[string]netip.AddrPort // what was dialled -> where it was reached, to find the server without DNS
+	saved   string                    // the same as it is on the disk
 }
 
 func newLink(c *Config) *link {
@@ -66,6 +68,7 @@ func (l *link) dial(ctx context.Context, network, addr string) (net.Conn, error)
 	c, err := d.DialContext(ctx, network, addr)
 	// Never held while dialling: the firewall asks server() with its own lock held.
 	l.mu.Lock()
+	l.dialled = addr
 	last, known := l.last[addr]
 	if err == nil {
 		if a, ok := c.RemoteAddr().(*net.TCPAddr); ok {
@@ -92,6 +95,40 @@ func (l *link) server() (at []netip.AddrPort) {
 	}
 	slices.SortFunc(at, netip.AddrPort.Compare)
 	return at
+}
+
+// remember saves where the server was reached, and recall reads it again.
+func (l *link) remember(path string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, err := json.Marshal(l.last)
+	if err != nil || string(b) == l.saved {
+		return err
+	}
+	if err := writeFile(path, b); err != nil {
+		return err
+	}
+	l.saved = string(b)
+	return nil
+}
+
+func (l *link) recall(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var saved map[string]netip.AddrPort
+	if err := json.Unmarshal(b, &saved); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	at := saved[l.dialled] // never that of an old server or proxy
+	if !at.IsValid() {
+		return errors.New("the last address of the server is not known")
+	}
+	l.last[l.dialled] = at
+	return nil
 }
 
 // proxied tells whether the way to the server leads through a proxy.

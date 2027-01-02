@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/rahuljoshua77/tameng/internal/soc/wire"
 )
@@ -125,5 +126,94 @@ func TestIsolationThatCutsOffTheServerIsTakenBack(t *testing.T) {
 	gone.Store(false)
 	if res := a.act.do(context.Background(), wire.Order{Kind: "isolate_host", Status: "running"}); !res.OK {
 		t.Errorf("%+v", res)
+	}
+}
+
+// An isolated machine starts again while the server is down.
+func TestIsolationAfterAStartWithoutTheServer(t *testing.T) {
+	dir := t.TempDir()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{}`) }))
+	defer srv.Close()
+	rules, nft := filepath.Join(dir, "rules"), filepath.Join(dir, "nft")
+	if err := os.WriteFile(nft, []byte("#!/bin/sh\ncat > "+rules+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	c := DefaultConfig()
+	c.Malware.On = false
+	c.Server, c.Allow = srv.URL, []string{"isolate_host"}
+	a := testAgent(t, c, map[string]string{"nft": nft})
+	start := func() func() {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- a.Run(ctx) }()
+		return func() { cancel(); <-done }
+	}
+	stop := start()
+	until(t, "the first contact", func() bool { return exists(filepath.Join(a.conf.DataDir, "server.json")) })
+	_, err := a.act.isolate(context.Background(), true)
+	stop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Close()
+	if err := os.Remove(rules); err != nil { // the kernel after a start
+		t.Fatal(err)
+	}
+	a.link = newLink(&a.conf)
+	a.act = newActor(a)
+	stop = start()
+	way := "daddr 127.0.0.1 tcp dport " + srv.URL[strings.LastIndexByte(srv.URL, ':')+1:] + " accept"
+	until(t, "the isolation", func() bool {
+		b, _ := os.ReadFile(rules)
+		return strings.Contains(string(b), "chain output") && strings.Contains(string(b), way)
+	})
+	stop()
+	// Freed by hand while the server is away or answers with an error, it stays free.
+	if err := os.Remove(rules); err != nil {
+		t.Fatal(err)
+	}
+	for _, contact := range []error{io.EOF, &refused{Status: 502}} {
+		a.act.at = time.Now().Add(-2 * rewriteAfter)
+		if err := a.act.keep(context.Background(), contact); err != nil || exists(rules) {
+			t.Errorf("isolated again after %v: %v", contact, err)
+		}
+	}
+}
+
+func TestSavedAddress(t *testing.T) {
+	srv := httptest.NewServer(nil)
+	defer srv.Close()
+	at := srv.Listener.Addr().String()
+	for _, x := range []struct {
+		saved   string
+		contact error
+		want    string
+	}{
+		{`{"` + at + `":"192.0.2.1:1"}`, io.EOF, "192.0.2.1:1"},
+		{`{"` + at + `":"192.0.2.1:1"}`, &refused{Status: 502}, at}, // it has moved, and it answers
+		{`{"old:1":"192.0.2.1:1"}`, io.EOF, ""},
+		{`{"` + at + `":""}`, io.EOF, ""},
+		{"null", io.EOF, ""},
+		{"", io.EOF, ""},
+	} {
+		a := testAgent(t, DefaultConfig(), nil)
+		a.act.can, a.act.Isolated = []string{"isolate_host"}, true
+		rules := ""
+		a.act.run = func(_ context.Context, in, _ string, _ ...string) error { rules = in; return nil }
+		if err := os.WriteFile(filepath.Join(a.conf.DataDir, "server.json"), []byte(x.saved), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 { // the second one finds what the first one left
+			c, err := a.link.dial(context.Background(), "tcp", at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Close()
+			_ = a.act.keep(context.Background(), x.contact)
+		}
+		host, port, _ := strings.Cut(x.want, ":")
+		if x.want == "" && rules != "" || x.want != "" && !strings.Contains(rules, "daddr "+host+" tcp dport "+port+" accept") {
+			t.Errorf("%s after %v: %s", x.saved, x.contact, rules)
+		}
 	}
 }

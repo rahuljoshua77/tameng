@@ -92,7 +92,7 @@ These work on Linux. On Windows and macOS an agent only watches.
 
 Before a machine is isolated for good, the agent tries to reach the server through the isolation. If that fails three times, it takes the isolation back and reports the measure as failed, so that no machine is cut off without a way back. An agent that reaches the server through a proxy leaves only the proxy open: an attacker can still use it for whatever it allows, and the result of the measure says so.
 
-If the server is gone later, a machine is freed by hand: `nft delete table inet tameng_agent`, and remove `isolated.json` from the data directory of the agent. When the agent stops, its table with blocks stays until the next start of the agent or the machine.
+After a restart without the server, the agent uses the last address at which it reached the server. If the server has moved meanwhile, restart the machine once the server is up. If the server is gone, a machine is freed by hand: stop the agent, run `nft delete table inet tameng_agent`, remove `isolated.json` from the data directory of the agent, and start the agent again. When the agent stops, its table with blocks stays until the next start of the agent or the machine.
 
 ## Tell others
 
