@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/rahuljoshua77/tameng/internal/core"
 )
@@ -20,12 +21,19 @@ func (g *Guard) Remember(path string) error {
 	if err := g.brain.Track.Save(&b); err != nil {
 		return err
 	}
-	return core.WriteFile(path, g.priv.Encrypt(memoryUse, b.Bytes()))
+	if err := core.WriteFile(path, g.priv.Encrypt(memoryUse, b.Bytes())); err != nil {
+		return err
+	}
+	return g.rememberMaze(filepath.Join(filepath.Dir(path), mazeMemoryFile))
 }
 
 // Recall reads it at the start. A file that cannot be read is set aside: Tameng
 // then learns again, as it did on its first day.
 func (g *Guard) Recall(path string) error {
+	return errors.Join(g.recallMaze(filepath.Join(filepath.Dir(path), mazeMemoryFile)), g.recallLearned(path))
+}
+
+func (g *Guard) recallLearned(path string) error {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil

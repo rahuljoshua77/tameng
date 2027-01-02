@@ -53,6 +53,8 @@ func TestEverySettingThatCanChangeIsOnTheSettingsPage(t *testing.T) {
 	for _, key := range config.Live {
 		switch key {
 		case "mode":
+		case "maze": // has a page of its own
+			mazePageHasEverySetting(t)
 		case "app":
 			typ := reflect.TypeOf(inspect.Options{})
 			for i := 0; i < typ.NumField(); i++ {
@@ -70,6 +72,29 @@ func TestEverySettingThatCanChangeIsOnTheSettingsPage(t *testing.T) {
 	for _, p := range paths {
 		if !strings.Contains(page, `["`+p+`",`) {
 			t.Errorf("the Settings page has no field for %s", p)
+		}
+	}
+}
+
+// Every setting of the maze has a control on the Maze page.
+func mazePageHasEverySetting(t *testing.T) {
+	t.Helper()
+	raw, err := files.ReadFile("ui/maze.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	// These have a control of their own instead of a field in the form.
+	own := map[string]string{"enabled": "save({ enabled:", "disabled_services": "save({ disabled_services:", "rules": "save({ rules:"}
+	typ := reflect.TypeOf(config.Maze{})
+	for i := range typ.NumField() {
+		name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		want := own[name]
+		if want == "" {
+			want = `["` + name + `",`
+		}
+		if !strings.Contains(page, want) {
+			t.Errorf("the Maze page has no control for maze.%s", name)
 		}
 	}
 }

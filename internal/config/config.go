@@ -24,6 +24,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/core"
 	"github.com/rahuljoshua77/tameng/internal/inspect"
 	"github.com/rahuljoshua77/tameng/internal/logs"
+	"github.com/rahuljoshua77/tameng/internal/maze"
 	"github.com/rahuljoshua77/tameng/internal/notify"
 	"github.com/rahuljoshua77/tameng/internal/peers"
 	"github.com/rahuljoshua77/tameng/internal/platform"
@@ -59,6 +60,66 @@ type Maze struct {
 	DelayMS     int      `json:"delay_ms"`          // pause before every answer, 0 for none
 	MaxDelaySec int      `json:"max_delay_seconds"` // the longest that a "time-based hole" keeps a request
 	SpareAgents []string `json:"spare_agents"`      // User-Agent prefixes of assessments that you ordered
+
+	Sensitivity      string         `json:"sensitivity"`         // low, balanced or high: from which threat score a visitor qualifies
+	Threshold        int            `json:"score_threshold"`     // a score of your own, 0 for the one of the sensitivity
+	Adaptive         bool           `json:"adaptive"`            // lean toward what a visitor is after
+	Profile          string         `json:"profile"`             // what the invented company looks like
+	Profiles         []maze.Profile `json:"profiles"`            // profiles of your own
+	Depth            int            `json:"depth"`               // systems that one leads to the next
+	DisabledServices []string       `json:"disabled_services"`   // parts of the environment that are left out
+	PerSecond        int            `json:"requests_per_second"` // of one visitor in the maze
+	Rules            []maze.Rule    `json:"rules"`               // who enters; null for the built-in rules
+}
+
+// EffectiveRules are the rules that apply: those of the file, or the built-in ones.
+func (m Maze) EffectiveRules() []maze.Rule {
+	if m.Rules == nil {
+		return maze.DefaultRules()
+	}
+	return m.Rules
+}
+
+// Validate checks the settings of the maze.
+func (m Maze) Validate() error {
+	var errs []error
+	bad := func(f string, a ...any) { errs = append(errs, fmt.Errorf(f, a...)) }
+	if m.HoldMinutes < 1 || m.HoldMinutes > 1440 || m.DelayMS < 0 || m.DelayMS > 5000 || m.MaxDelaySec < 0 || m.MaxDelaySec > 30 {
+		bad("maze: hold_minutes is 1 to 1440, delay_ms 0 to 5000, max_delay_seconds 0 to 30")
+	}
+	for _, a := range m.SpareAgents {
+		if len(a) < 4 {
+			bad("maze.spare_agents %q: use at least four characters, or every visitor would be spared", a)
+		}
+	}
+	if m.Sensitivity != "low" && m.Sensitivity != "balanced" && m.Sensitivity != "high" {
+		bad("maze.sensitivity is low, balanced or high, not %q", m.Sensitivity)
+	}
+	if m.Threshold != 0 && (m.Threshold < 10 || m.Threshold > 100) {
+		bad("maze.score_threshold is 10 to 100, or 0 for the one of the sensitivity")
+	}
+	if m.Depth < 1 || m.Depth > maze.MaxDepth {
+		bad("maze.depth is 1 to %d", maze.MaxDepth)
+	}
+	if m.PerSecond < 1 || m.PerSecond > 1000 {
+		bad("maze.requests_per_second is 1 to 1000")
+	}
+	for _, d := range m.DisabledServices {
+		if !slices.ContainsFunc(maze.Services(), func(s maze.Service) bool { return s.ID == d }) {
+			bad("maze.disabled_services: there is no service %q", d)
+		}
+	}
+	if err := maze.ValidateProfiles(m.Profiles); err != nil {
+		errs = append(errs, err)
+	}
+	names := maze.Names(m.Profiles)
+	if !slices.Contains(names, m.Profile) {
+		bad("maze.profile: there is no profile %q", m.Profile)
+	}
+	if err := maze.Validate(m.EffectiveRules(), names); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // Config is the whole file. Secrets come from the environment, never from here.
@@ -118,8 +179,9 @@ func Default() Config {
 		Brain:          brain.Config{Assets: []brain.Asset{}},
 		SuspectLists:   []string{}, RuleChannels: []RuleChannel{}, Connectors: []Connector{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
 		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true,
-		Capture:     Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
-		Maze:        Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}},
+		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
+		Maze: Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}, Sensitivity: "balanced", Adaptive: true,
+			Profile: "generic", Profiles: []maze.Profile{}, Depth: maze.DefaultDepth, DisabledServices: []string{}, PerSecond: 30},
 		WaitingRoom: WaitingRoom{Minutes: 10, Paths: []string{"/"}}, SignIn: SignIn{Paths: []string{}, Users: []SignInUser{}, Hours: 12}}
 	c.AI.Defaults()
 	return c
@@ -223,7 +285,7 @@ func overrides(c *Config) []override {
 }
 
 // Live names the settings that can change while Tameng runs.
-var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge"}
+var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge", "maze"}
 
 // ErrReadOnly means that a change cannot be stored in the configuration file.
 var ErrReadOnly = errors.New("the configuration file cannot be written, change it where it is managed")
@@ -277,11 +339,21 @@ func Update(path string, patch []byte) (Config, error) {
 	// the new entry leaves out would keep the value of the old one.
 	networks, exceptions := c.AllowNetworks, c.App.Exceptions
 	c.AllowNetworks, c.App.Exceptions = nil, nil
+	rules, profiles := c.Maze.Rules, c.Maze.Profiles
+	c.Maze.Rules, c.Maze.Profiles = nil, nil
 	if err := strict(patch, &c); err != nil {
 		return none, err
 	}
 	var app struct{ Exceptions json.RawMessage }
 	_ = json.Unmarshal(keys["app"], &app)
+	var lists struct{ Rules, Profiles json.RawMessage }
+	_ = json.Unmarshal(keys["maze"], &lists)
+	if lists.Rules == nil {
+		c.Maze.Rules = rules
+	}
+	if lists.Profiles == nil {
+		c.Maze.Profiles = profiles
+	}
 	if keys["allow_networks"] == nil {
 		c.AllowNetworks = networks
 	}
@@ -374,13 +446,8 @@ func (c *Config) Validate() error {
 	if c.Capture.BodyBytes < 0 || c.Capture.BodyBytes > MaxCaptureBody {
 		bad("capture.body_bytes %d: use 0 to %d", c.Capture.BodyBytes, MaxCaptureBody)
 	}
-	if m := c.Maze; m.HoldMinutes < 1 || m.HoldMinutes > 1440 || m.DelayMS < 0 || m.DelayMS > 5000 || m.MaxDelaySec < 0 || m.MaxDelaySec > 30 {
-		bad("maze: hold_minutes is 1 to 1440, delay_ms 0 to 5000, max_delay_seconds 0 to 30")
-	}
-	for _, a := range c.Maze.SpareAgents {
-		if len(a) < 4 {
-			bad("maze.spare_agents %q: use at least four characters, or every visitor would be spared", a)
-		}
+	if err := c.Maze.Validate(); err != nil {
+		errs = append(errs, err)
 	}
 	if h := c.ClientIPHeader; h != "" && (len(c.TrustedProxies) == 0 || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) })) {
 		bad("client_ip_header %q: name a header, and name the proxies that set it in trusted_proxies", h)

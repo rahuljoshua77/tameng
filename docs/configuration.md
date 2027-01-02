@@ -6,7 +6,7 @@ There are three ways to configure Tameng, and they can be combined:
 2. **Environment variables.** With `TAMENG_UPSTREAM` set, no file is needed. A variable wins over the file.
 3. **The dashboard or the [API](integration.md#operator-api).** Changes are checked, written to the file and applied at once.
 
-`mode`, `trusted_proxies`, `allow_networks`, `session_cookies`, `inspect_bytes`, `max_body_bytes`, `pii_limit`, `decoys`, `decoy_paths`, `challenge` and `app` can change while Tameng runs, and every one of them can be changed on the dashboard: the mode with the button at the top right, the others on the Settings page. A change of the file is also read, without a restart, for `capture`, `maze`, `waiting_room`, `sign_in` and `client_ip_header`, but these have no field on the Settings page. The settings that the table below marks with a restart are read at the start only. If the new file is invalid, the running settings stay in force.
+`mode`, `trusted_proxies`, `allow_networks`, `session_cookies`, `inspect_bytes`, `max_body_bytes`, `pii_limit`, `decoys`, `decoy_paths`, `challenge`, `app` and `maze` can change while Tameng runs, and every one of them can be changed on the dashboard: the mode with the button at the top right, `maze` on the Maze page, the others on the Settings page. A change of the file is also read, without a restart, for `capture`, `waiting_room`, `sign_in` and `client_ip_header`, but these have no field on the dashboard. The settings that the table below marks with a restart are read at the start only. If the new file is invalid, the running settings stay in force.
 
 Tameng looks at the file every two seconds. An invalid file is reported in the log. If an environment variable sets `trusted_proxies`, `challenge`, or `app` (with `TAMENG_OWN_HOSTS`), the dashboard cannot change that setting and says so, because the variable would win again at the next start. The mode button then works until the next restart only.
 
@@ -37,7 +37,16 @@ Tameng looks at the file every two seconds. An invalid file is reported in the l
 | `capture.device_headers` | `["X-Device-Id"]` | Headers in which your application sends a device id |
 | `capture.body_bytes` | `2048` | How much of the body is kept; `0` for none, at most `65536` |
 | `capture.plaintext` | `false` | Keeps the capture readable in the log file instead of encrypted, for example to search it or to send it to a SIEM |
-| `maze.enabled` | `false` | Answers an automated attacker with an endless site of invented pages instead of a refusal, see [the maze](maze.md). |
+| `maze.enabled` | `false` | Answers an automated attacker with an invented company instead of a refusal, see [the maze](maze.md). |
+| `maze.rules` | `null` | Who enters the maze. `null` means the built-in rules, `[]` none; see [rules](maze.md#rules) |
+| `maze.sensitivity` | `"balanced"` | From which threat score a visitor qualifies: `low` (70), `balanced` (50) or `high` (35) |
+| `maze.score_threshold` | `0` | A threshold of your own, `10` to `100`; `0` uses the one of the sensitivity |
+| `maze.adaptive` | `true` | Leans the environment toward what a visitor is after |
+| `maze.profile` | `"generic"` | What the invented company looks like: `generic`, `commerce`, `fintech`, `saas` or one of yours |
+| `maze.profiles` | `[]` | Profiles of your own, see [profiles](maze.md#profiles); at most 8 |
+| `maze.depth` | `5` | How many invented systems lead one to the next; `1` to `12` |
+| `maze.disabled_services` | `[]` | Parts of the environment that are left out |
+| `maze.requests_per_second` | `30` | Of one visitor in the maze; above it, it is told to wait. `1` to `1000` |
 | `maze.hold_minutes` | `60` | A visitor in the maze that is quiet for this long is let out; `1` to `1440` |
 | `maze.delay_ms` | `200` | Pause before each page of the maze, `0` for none; at most `5000` |
 | `maze.max_delay_seconds` | `5` | The longest that a "time-based" hole of the maze keeps a request; at most `30` |

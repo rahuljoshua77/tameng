@@ -218,6 +218,10 @@ func (s *Server) Handler() http.Handler {
 		if err := s.Update(patch); err != nil {
 			return nil, err
 		}
+		var keys map[string]json.RawMessage
+		if _ = json.Unmarshal(patch, &keys); keys["maze"] != nil {
+			s.Guard.ForgetMaze() // what the Maze page had saved beside the configuration no longer counts
+		}
 		s.Log.Add(journal.Entry{Event: "operator", Note: "settings changed: " + keysOf(patch)})
 		return s.Config().LiveSettings(), nil
 	})
@@ -237,6 +241,7 @@ func (s *Server) Handler() http.Handler {
 		s.Log.Add(journal.Entry{Event: "operator", Note: "mode " + mode})
 		return map[string]bool{"enforce": *in.Enforce, "saved": saved}, nil
 	})
+	s.mazeRoutes(api)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	return s.outer(mux)
 }
@@ -412,7 +417,7 @@ func (s *Server) overview(*http.Request) (any, error) {
 		"denied": c.Denied.Load(), "blocked": c.Blocked.Load(), "withheld": c.Withheld.Load(), "decoys": c.Decoys.Load(), "trapped": c.Trapped.Load(), "mazed": c.Mazed.Load(), "failures": c.Failures.Load(),
 		"campaigns": campaigns, "exposures": len(s.Brain.Exposures()), "open": status[brain.Open], "levels": levels,
 		"false_positives": status[brain.FalsePositive] + status[brain.AutoReleased], "confirmed": status[brain.Confirmed], "blocks": len(blocked),
-		"actors": actors, "routes": routes, "mature": mature, "upstream": up, "upstream_error": upErr,
+		"actors": actors, "routes": routes, "mature": mature, "upstream": up, "upstream_error": upErr, "maze": s.Guard.MazeInside(),
 		"ai": s.Brain.AI.Usage(), "journal_dropped": s.Log.Dropped.Load(),
 		"through": s.Config == nil || s.Config().Listen != config.Off, "witnessed": c.Witnessed.Load(), "challenged": c.Challenged.Load(),
 	}, nil
