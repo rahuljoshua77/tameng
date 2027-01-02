@@ -34,6 +34,7 @@ func TestGatewayAndServer(t *testing.T) {
 	defer app.Close()
 
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode, cfg.DataDir, cfg.TrustedProxies, cfg.Challenge, cfg.VerifyCrawlers = app.URL, "enforce", t.TempDir(), []string{"127.0.0.0/8"}, "off", false
 	cfg.AI.Enabled = false
 	cfg.Platform.URL, cfg.Platform.Key = x.url, key.token

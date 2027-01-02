@@ -28,6 +28,7 @@ import (
 	"github.com/rahuljoshua77/tameng/internal/notify"
 	"github.com/rahuljoshua77/tameng/internal/peers"
 	"github.com/rahuljoshua77/tameng/internal/platform"
+	"github.com/rahuljoshua77/tameng/internal/protect"
 )
 
 // Allow exempts a network from behaviour checks, e.g. the office where support
@@ -52,8 +53,9 @@ type Capture struct {
 const MaxCaptureBody = 64 << 10
 
 // Maze answers an automated attacker with an endless site of invented pages
-// instead of a refusal. It is off by default: whoever is wrongly taken for an
-// attacker sees invented data, so read docs/maze.md first.
+// instead of a refusal. It is on by default, and like every refusal it waits for
+// the mode "enforce". Whoever is wrongly taken for an attacker sees invented
+// data, so read docs/maze.md before that.
 type Maze struct {
 	Enabled     bool     `json:"enabled"`
 	HoldMinutes int      `json:"hold_minutes"`      // a visitor that stays quiet this long is let out
@@ -163,6 +165,7 @@ type Config struct {
 	Brain           brain.Config     `json:"brain"`
 	Capture         Capture          `json:"capture"`
 	Maze            Maze             `json:"maze"`
+	Protection      protect.Settings `json:"protection"`
 	WaitingRoom     WaitingRoom      `json:"waiting_room"`
 	SignIn          SignIn           `json:"sign_in"`
 }
@@ -180,8 +183,9 @@ func Default() Config {
 		SuspectLists:   []string{}, RuleChannels: []RuleChannel{}, Connectors: []Connector{}, Peers: peers.Config{URLs: []string{}}, Platform: platform.Config{Send: "findings", Block: true},
 		Logs: logs.Config{Files: []string{}}, Blocklists: []Export{}, Challenge: "suspicious", VerifyCrawlers: true,
 		Capture: Capture{DeviceHeaders: []string{"X-Device-Id"}, BodyBytes: 2048},
-		Maze: Maze{HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}, Sensitivity: "balanced", Adaptive: true,
+		Maze: Maze{Enabled: true, HoldMinutes: 60, DelayMS: 200, MaxDelaySec: 5, SpareAgents: []string{"ARTEX-Assessment/"}, Sensitivity: "balanced", Adaptive: true,
 			Profile: "generic", Profiles: []maze.Profile{}, Depth: maze.DefaultDepth, DisabledServices: []string{}, PerSecond: 30},
+		Protection:  protect.Settings{DisabledModules: []string{}, DisabledRules: []string{}},
 		WaitingRoom: WaitingRoom{Minutes: 10, Paths: []string{"/"}}, SignIn: SignIn{Paths: []string{}, Users: []SignInUser{}, Hours: 12}}
 	c.AI.Defaults()
 	return c
@@ -285,7 +289,7 @@ func overrides(c *Config) []override {
 }
 
 // Live names the settings that can change while Tameng runs.
-var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge", "maze"}
+var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge", "maze", "protection"}
 
 // ErrReadOnly means that a change cannot be stored in the configuration file.
 var ErrReadOnly = errors.New("the configuration file cannot be written, change it where it is managed")
@@ -447,6 +451,9 @@ func (c *Config) Validate() error {
 		bad("capture.body_bytes %d: use 0 to %d", c.Capture.BodyBytes, MaxCaptureBody)
 	}
 	if err := c.Maze.Validate(); err != nil {
+		errs = append(errs, err)
+	}
+	if err := c.Protection.Validate(); err != nil {
 		errs = append(errs, err)
 	}
 	if h := c.ClientIPHeader; h != "" && (len(c.TrustedProxies) == 0 || strings.ContainsFunc(h, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`()<>@,;:\"/[]?={}`, r) })) {

@@ -115,7 +115,7 @@ func (g *Guard) secretResponse(resp *http.Response, st *state) error {
 	}
 	st.baited = true
 	p := inspect.CanonicalPath(resp.Request.URL.Path)
-	if body := g.decoyBody(p, st.who.Client, resp.Request.Header.Get("X-Forwarded-Proto")+"://"+st.host); body != "" && st.set.decoys {
+	if body := g.decoyBody(p, st.who.Client, resp.Request.Header.Get("X-Forwarded-Proto")+"://"+st.host); body != "" && st.set.decoys && st.set.on.On("decoy.canary", "canary-use") {
 		g.Count.Decoys.Add(1)
 		g.brain.Hand(g.canary(st.who.Client)[:16], brain.Handed{Client: st.who.Client, Address: st.who.Address, At: g.now(), Path: p})
 		replace(resp, http.StatusOK, "text/plain; charset=utf-8", []byte(body))

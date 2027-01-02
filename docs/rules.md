@@ -55,6 +55,8 @@ Tameng reads the file again within five seconds of a change. If the new version 
 | `limit` | Turns the rule into a rate limit, see [below](#limit-the-rate-of-an-endpoint). The rule then speaks only when the visitor sends more matching requests than this allows |
 | `off` | `true` switches off the built-in rule with this `id`. Leave out everything else |
 
+Every rule, built in or yours, also has a switch on the [Protection page](dashboard.md#protection) of the dashboard. All of them are on until you switch them off.
+
 ## Conditions
 
 | Key | Meaning |

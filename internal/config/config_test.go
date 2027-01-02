@@ -46,6 +46,8 @@ func TestLoad(t *testing.T) {
 		"exception without a reason":   `{"app":{"exceptions":[{"path":"/cms","methods":["xss"]}]}}`,
 		"AI panel from one vendor":     `{"ai":{"triage":["a/x"],"skeptic":["a/y"]}}`,
 		"AI without https":             `{"ai":{"base_url":"http://ai.example"}}`,
+		"module that does not exist":   `{"protection":{"disabled_modules":["xs"]}}`,
+		"rule that does not exist":     `{"protection":{"disabled_rules":["sqli.onion"]}}`,
 	} {
 		if _, err := load(t, body); err == nil {
 			t.Errorf("%s was accepted", name)
@@ -211,5 +213,41 @@ func TestABudgetOfZeroSpendsNothing(t *testing.T) {
 	c, err := load(t, `{"ai":{"daily_budget_usd":0}}`)
 	if err != nil || c.AI.DailyBudgetUSD != 0 {
 		t.Errorf("a budget of 0 became %v USD, %v", c.AI.DailyBudgetUSD, err)
+	}
+}
+
+// Everything protects from the start, and a file of an older version, which does
+// not know the switches, keeps it that way.
+func TestTheWholeProtectionIsOnByDefault(t *testing.T) {
+	c, err := load(t, `{"upstream":"http://app:3000"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Maze.Enabled {
+		t.Error("the maze is off by default")
+	}
+	if p := c.Protection; p.DisabledModules == nil || p.DisabledRules == nil || len(p.DisabledModules)+len(p.DisabledRules) != 0 {
+		t.Errorf("something is off by default: %+v", p)
+	}
+	// What the operator has written stays.
+	if c, err := load(t, `{"upstream":"http://app:3000","maze":{"enabled":false}}`); err != nil || c.Maze.Enabled {
+		t.Errorf("a maze that the file switches off is on: %v", err)
+	}
+}
+
+func TestProtectionSwitchesInTheFile(t *testing.T) {
+	p := file(t, `{"upstream":"http://app:3000","protection":{"disabled_rules":["sqli.time"]}}`)
+	c, err := Update(p, []byte(`{"protection":{"disabled_modules":["xss","graphql"]}}`))
+	if err != nil || len(c.Protection.DisabledModules) != 2 || len(c.Protection.DisabledRules) != 1 {
+		t.Fatalf("%+v %v", c.Protection, err)
+	}
+	if c, err = Update(p, []byte(`{"protection":{"disabled_modules":["xss"],"disabled_rules":[]}}`)); err != nil || len(c.Protection.DisabledModules) != 1 || len(c.Protection.DisabledRules) != 0 {
+		t.Errorf("%+v %v", c.Protection, err)
+	}
+	if _, err := Update(p, []byte(`{"protection":{"disabled_modules":["everything"]}}`)); err == nil {
+		t.Error("a module that does not exist was stored")
+	}
+	if c, err := Load(p); err != nil || len(c.Protection.DisabledModules) != 1 || c.Protection.DisabledModules[0] != "xss" {
+		t.Errorf("the file: %+v %v", c.Protection, err)
 	}
 }

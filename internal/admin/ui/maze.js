@@ -14,7 +14,18 @@ const words = (t) => t.split(/[\s,]+/).filter(Boolean);
 const lines = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);
 const never = (t) => !t || t.startsWith("0001");
 
-const saved = (r, done) => done + (r.saved === "data" ? " Saved in the data directory, because the configuration cannot be written." : r.saved === "memory" ? " This lasts until the next restart: neither the configuration nor the data directory can be written." : "");
+export const saved = (r, done) => done + (r.saved === "data" ? " Saved in the data directory, because the configuration cannot be written." : r.saved === "memory" ? " This lasts until the next restart: neither the configuration nor the data directory can be written." : "");
+
+// The switch of the maze, also for the Protection page.
+export function mazeSwitch(ctx, on, small) {
+  const save = (patch, done) => ctx.act(() => api("/api/maze", "PATCH", patch), (r) => saved(r, done));
+  const flip = () => {
+    const run = () => save({ enabled: !on }, on ? "The maze is off." : "The maze is on.");
+    if (on) run();
+    else sure("Switch the maze on?", "Visitors that fit a rule get invented pages instead of a refusal. Who is taken for an attacker by mistake is a person who sees invented data, so watch the first days.", "Switch on", false, run);
+  };
+  return h("button", { type: "button", class: small ? "switch small" : "switch", role: "switch", "aria-checked": String(on), "aria-label": "Maze", click: flip }, small ? (on ? "ON" : "OFF") : on ? "Maze ON" : "Maze OFF");
+}
 
 // What was typed into the test of a rule, and what it answered.
 let trial = { path: "/wp-login.php", method: "GET", user_agent: "", detected: "", score: "0", confidence: "", requests: "0", honeytoken: false, decoy_path: false, refused: false }, answer = null;
@@ -25,16 +36,11 @@ export async function maze(ctx, id) {
   const save = (patch, done) => ctx.act(() => api("/api/maze", "PATCH", patch), (r) => saved(r, done));
   const release = (client) => link("Let out", () => ctx.act(() => api(`/api/maze/sessions/${encodeURIComponent(client)}/release`, "POST"), "Let out, and kept out for a day."));
 
-  const flip = () => {
-    const run = () => save({ enabled: !s.enabled }, s.enabled ? "The maze is off." : "The maze is on.");
-    if (s.enabled) run();
-    else sure("Switch the maze on?", "Visitors that fit a rule get invented pages instead of a refusal. Who is taken for an attacker by mistake is a person who sees invented data, so watch the first days.", "Switch on", false, run);
-  };
   const stat = (label, value, detail, cls = "") => h("div", { class: "stat " + cls }, h("p", { class: "soft" }, label), h("p", { class: "figure" }, value), h("p", { class: "soft" }, detail));
 
   return [
     h("div", { class: "heading" }, h("div", {}, h("h1", {}, "Maze"), h("p", { class: "soft" }, "A visitor that gives itself away gets an invented company instead of a refusal. Nothing in it comes from your application, and no request in it reaches your application.")),
-      h("div", { class: "right" }, h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(s.enabled), click: flip }, s.enabled ? "Maze ON" : "Maze OFF"))),
+      h("div", { class: "right" }, mazeSwitch(ctx, s.enabled))),
     !s.enabled && h("p", { class: "note" }, "The maze is off: nobody is led in, and it costs nothing."),
     s.enabled && !v.enforce && h("p", { class: "note warn" }, "Tameng only observes. The rules are tried and logged, but nobody is led in until you start blocking."),
     v.beside && h("p", { class: "note" }, "These settings were saved by the dashboard beside the configuration, and apply instead of it. ", link("Use the configuration again", () => sure("Use the configuration again?", "What was set on this page is dropped.", "Drop it", true, () => ctx.act(() => api("/api/maze/override", "DELETE"), "The settings of the configuration apply.")))),

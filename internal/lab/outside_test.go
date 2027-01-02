@@ -25,6 +25,7 @@ func exporting(t *testing.T, formats ...string) (l *Lab, read func(format string
 	t.Helper()
 	l = warm(t, "enforce", App(), nil)
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode, cfg.App.OwnHosts = "http://site.invalid", "enforce", []string{"example.com"}
 	cfg.TrustedProxies = []string{"192.0.2.250"}
 	dir := t.TempDir()

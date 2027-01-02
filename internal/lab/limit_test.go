@@ -29,6 +29,7 @@ func TestRateLimitOfOneEndpoint(t *testing.T) {
 	defer up.Close()
 	clock := &Clock{t: time.Date(2026, 1, 5, 8, 0, 0, 0, time.UTC)}
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode, cfg.RulesFile = up.URL, "enforce", rules
 	priv, _ := core.NewPrivacy([]byte("lab-only-secret-lab-only-secret-0000"))
 	track, _ := behaviour.New(cfg.Behaviour, clock.Now)

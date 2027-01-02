@@ -118,6 +118,7 @@ func replay(t test) (stopped, seen bool, why string) {
 		panic(err)
 	}
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode, cfg.App.OwnHosts = "http://site.invalid", "enforce", []string{"www.example.com", "localhost"}
 	if *hard {
 		cfg.App.StrictPaths = []string{"/"}

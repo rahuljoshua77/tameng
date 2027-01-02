@@ -36,6 +36,7 @@ func TestFilesAreFollowedWhileRunning(t *testing.T) {
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }))
 	defer up.Close()
 	cfg := config.Default()
+	cfg.Maze.Enabled = false
 	cfg.Upstream, cfg.Mode, cfg.RulesFile, cfg.SuspectLists = up.URL, "enforce", rules, []string{list} // the list does not exist yet
 	priv, _ := core.NewPrivacy([]byte("lab-only-secret-lab-only-secret-0000"))
 	track, _ := behaviour.New(cfg.Behaviour, time.Now)

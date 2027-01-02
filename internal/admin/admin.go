@@ -56,6 +56,8 @@ type Server struct {
 	mu       sync.Mutex
 	sessions map[string]time.Time
 	fails    []time.Time
+
+	switching sync.Mutex // orders the changes of the protection switches
 }
 
 const cookie = "tameng_admin"
@@ -190,10 +192,13 @@ func (s *Server) Handler() http.Handler {
 			Title      string  `json:"title"`
 			Method     string  `json:"method"`
 			Confidence float64 `json:"confidence"`
+			On         bool    `json:"on"`
 		}
 		out := []row{}
+		off, _ := s.Guard.Protection()
+		on := off.Compile()
 		for _, k := range s.Guard.Rules() {
-			out = append(out, row{k.ID, k.Title, k.Method, k.Confidence})
+			out = append(out, row{k.ID, k.Title, k.Method, k.Confidence, on.On("known."+k.ID, k.Method)})
 		}
 		n, files := s.Guard.Feeds()
 		return map[string]any{"rules": out, "built_in": n, "files": files, "peers": s.Peers.Status()}, nil
@@ -222,6 +227,9 @@ func (s *Server) Handler() http.Handler {
 		if _ = json.Unmarshal(patch, &keys); keys["maze"] != nil {
 			s.Guard.ForgetMaze() // what the Maze page had saved beside the configuration no longer counts
 		}
+		if keys["protection"] != nil {
+			s.Guard.ForgetProtection()
+		}
 		s.Log.Add(journal.Entry{Event: "operator", Note: "settings changed: " + keysOf(patch)})
 		return s.Config().LiveSettings(), nil
 	})
@@ -242,6 +250,7 @@ func (s *Server) Handler() http.Handler {
 		return map[string]bool{"enforce": *in.Enforce, "saved": saved}, nil
 	})
 	s.mazeRoutes(api)
+	s.protectionRoutes(api)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	return s.outer(mux)
 }
@@ -411,6 +420,7 @@ func (s *Server) overview(*http.Request) (any, error) {
 	}
 	actors, routes, mature := s.Brain.Track.Stats()
 	up, upErr, _ := s.Guard.Upstream.State()
+	off, _ := s.Guard.Protection()
 	return map[string]any{
 		"enforce": s.Guard.Enforcing(), "started": s.Guard.Started(),
 		"requests": c.Requests.Load(), "allowed": c.Allowed.Load(), "observed": c.Observed.Load(), "slowed": c.Slowed.Load(),
@@ -418,6 +428,7 @@ func (s *Server) overview(*http.Request) (any, error) {
 		"campaigns": campaigns, "exposures": len(s.Brain.Exposures()), "open": status[brain.Open], "levels": levels,
 		"false_positives": status[brain.FalsePositive] + status[brain.AutoReleased], "confirmed": status[brain.Confirmed], "blocks": len(blocked),
 		"actors": actors, "routes": routes, "mature": mature, "upstream": up, "upstream_error": upErr, "maze": s.Guard.MazeInside(),
+		"modules_off": len(off.DisabledModules), "rules_off": len(off.DisabledRules),
 		"ai": s.Brain.AI.Usage(), "journal_dropped": s.Log.Dropped.Load(),
 		"through": s.Config == nil || s.Config().Listen != config.Off, "witnessed": c.Witnessed.Load(), "challenged": c.Challenged.Load(),
 	}, nil

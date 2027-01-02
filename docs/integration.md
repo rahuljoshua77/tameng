@@ -737,6 +737,9 @@ api -X PATCH http://127.0.0.1:9797/api/config -d '{"trusted_proxies":["10.0.0.0/
 | `GET /api/patches`, `POST /api/patches/{id}/reject` | Virtual patches |
 | `GET /api/rules`, `POST /api/rules/{id}/restore` | Trust in rules |
 | `GET /api/known` | The built-in rules and your own, the files that are read or written, and the other instances |
+| `GET /api/protection` | Every [module and rule](dashboard.md#protection) of the protection, and whether it is on |
+| `PATCH /api/protection` | `{"modules": {"xss": false}, "rules": {"sqli.union": true}}` switches the ones that are named; the answer says where it was saved |
+| `DELETE /api/protection/override` | Drops `protection.json`, so that the configuration applies again |
 | `GET`, `PATCH /api/config` | Settings that can change while running, see [configuration](configuration.md). A setting that an environment variable sets is refused |
 | `POST /api/mode` | `{"enforce": true}` or `false`; the answer says whether it was saved to the file |
 | `GET /metrics` | Prometheus metrics, [listed here](configuration.md#commands) |

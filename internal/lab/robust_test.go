@@ -29,6 +29,7 @@ func real(t *testing.T, app http.Handler, change ...func(*guard.Guard)) (*guard.
 	up := httptest.NewServer(app)
 	t.Cleanup(up.Close)
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = up.URL, "enforce"
 	priv, _ := core.NewPrivacy([]byte("lab-only-secret-lab-only-secret-0000"))
 	track, err := behaviour.New(cfg.Behaviour, time.Now)
@@ -262,6 +263,7 @@ func TestApplicationLearnsTheVisitorsScheme(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			_, addr := real(t, app, func(g *guard.Guard) {
 				cfg := config.Default()
+				cfg.Maze.Enabled = false // this is about refusals
 				cfg.Mode, cfg.TrustedProxies = "enforce", c.trusted
 				if err := g.Apply(cfg); err != nil {
 					t.Fatal(err)
@@ -311,6 +313,7 @@ func TestAddressesArriveUnchanged(t *testing.T) {
 func TestExceptionsAreNarrow(t *testing.T) {
 	g, addr := real(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body) }))
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = "http://127.0.0.1:1", "enforce"
 	cfg.App.Exceptions = []inspect.Exception{{Path: "/cms", Field: "content", Methods: []string{"xss"}, Reason: "Editors write HTML"}}
 	if err := cfg.Validate(); err != nil {

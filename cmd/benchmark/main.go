@@ -207,6 +207,7 @@ func gateway(own []string) *lab.Lab {
 		panic(err)
 	}
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode, cfg.App.OwnHosts = "http://site.invalid", "enforce", own
 	if err := l.Guard.Apply(cfg); err != nil {
 		panic(err)

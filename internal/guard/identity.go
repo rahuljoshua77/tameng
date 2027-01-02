@@ -212,7 +212,7 @@ func (g *Guard) Keys() *core.Privacy { return g.priv }
 // identify works out the pseudonyms of a visitor.
 func (g *Guard) identify(r *http.Request, st *state, ip netip.Addr) {
 	st.host = r.Host
-	st.ip, st.listed = ip.String(), g.suspects.Load().has(ip)
+	st.ip, st.listed = ip.String(), g.suspects.Load().has(ip) && st.set.on.On("intel.listed", "scanner-tooling")
 	print := fingerprint(r.Header)
 	st.print, st.net = short(print), network(ip)
 	st.who = decide.Who{Client: g.priv.Pseudonym("c", subscriber(ip).String()+"|"+print), Address: AddressKey(g.priv, ip)}

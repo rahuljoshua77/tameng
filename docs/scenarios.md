@@ -1,6 +1,6 @@
 # Attack scenarios
 
-What Tameng does with twelve textbook attacks and three harmless visitors. `make docs` runs them against the sample site and writes the real outcome here; `tameng demo -play` shows them live on the dashboard. A test fails when an outcome changes for the worse.
+What Tameng does with twelve textbook attacks and three harmless visitors. `make docs` runs them against the sample site and writes the real outcome here; `tameng demo -play` shows them live on the dashboard, where the [maze](maze.md) takes in some of them instead of refusing them. A test fails when an outcome changes for the worse.
 
 These are basic examples. They show how each defence works, not what share of real attacks is caught.
 

@@ -129,7 +129,7 @@ It also runs [inside Caddy or a Go program](docs/integration.md#or-run-it-inside
 | [Logs and firewalls](docs/logs.md) | Protect a single machine without a server; lists for nftables, Apache, HAProxy and ipset |
 | [Blocks to a CDN or cloud](docs/logs.md#hand-the-blocks-to-a-cdn-or-cloud) | Cloudflare IP lists and AWS WAF IP sets. The blocked addresses leave your network and are stored by that provider |
 | [Waiting room and sign-in](docs/doors.md) | When too many come at once, and a second door for administrators |
-| [The maze](docs/maze.md) | An automated attacker that gives itself away gets an invented company instead of a refusal. Rules, threat scores and its path are on the dashboard. Off by default |
+| [The maze](docs/maze.md) | An automated attacker that gives itself away gets an invented company instead of a refusal. Rules, threat scores and its path are on the dashboard. On by default, and active once Tameng blocks |
 | [Rate limit of one endpoint](docs/rules.md#limit-the-rate-of-an-endpoint) | A login, a code by SMS or an export; also per value, such as one telephone number from any number of addresses |
 | [Signed rules between two versions](docs/rules.md#rules-between-two-versions) | Rules that others publish, checked against a key and fetched every hour |
 | [Inside Caddy or a Go program](docs/integration.md#or-run-it-inside-the-server) | Module for Caddy and package `embed`, with bodies and answers inspected |
@@ -233,6 +233,7 @@ The platform stores real addresses and user names, because nobody could repair a
 | [Attack map](docs/attack-map.md) | 51 methods, their status and permanent fixes |
 | [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, rate limits, suspicious addresses, signed rule channels |
 | [The maze](docs/maze.md) | Who enters and by which rules, what is in it, and who never does |
+| [Test on a server](docs/server-testing.md) | Build, test and look at the dashboard on a Linux server of your own |
 | [Benchmark](docs/benchmark.md) | Detection and false alarms on public data |
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)

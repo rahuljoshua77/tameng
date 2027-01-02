@@ -29,6 +29,7 @@ func TestInternalAddressAnswersWithoutCredential(t *testing.T) {
 	}))
 	defer up.Close()
 	cfg := config.Default()
+	cfg.Maze.Enabled = false // this is about refusals
 	cfg.Upstream, cfg.Mode = up.URL, "enforce"
 	cfg.AllowNetworks = []config.Allow{{CIDR: "192.0.2.0/24", Reason: "office"}}
 	cfg.App.AnonymousPaths = []string{"/internal/public-feed"}

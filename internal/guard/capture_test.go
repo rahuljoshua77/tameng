@@ -37,6 +37,7 @@ func TestCaptureOfASuspiciousRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := config.Default()
+		cfg.Maze.Enabled = false // this is about refusals
 		cfg.Upstream, cfg.Mode, cfg.Capture.Enabled, cfg.Capture.Plaintext = "http://site.invalid", "enforce", on, plain
 		track, _ := behaviour.New(cfg.Behaviour, c.now)
 		g, err := New(cfg, priv, brain.New(brain.Config{}, c.now, track, nil, nil, heal.Benign()), log, c.now)

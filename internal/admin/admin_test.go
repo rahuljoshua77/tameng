@@ -56,7 +56,7 @@ func bearer(r *http.Request) {
 
 func TestAccess(t *testing.T) {
 	_, do := setup(t)
-	for _, p := range []string{"/api/overview", "/api/incidents", "/api/blocks", "/api/staff", "/api/patches", "/api/rules", "/api/catalog", "/api/config", "/api/maze", "/metrics"} {
+	for _, p := range []string{"/api/overview", "/api/incidents", "/api/blocks", "/api/staff", "/api/patches", "/api/rules", "/api/catalog", "/api/config", "/api/maze", "/api/protection", "/metrics"} {
 		if w := do("GET", p, "", nil); w.Code != 401 {
 			t.Errorf("%s without a token: %d", p, w.Code)
 		}
@@ -251,7 +251,7 @@ func TestEveryRouteNeedsASession(t *testing.T) {
 	_, do := setup(t)
 	for _, p := range []string{"GET /api/overview", "GET /api/series", "GET /api/events", "GET /api/setup", "GET /api/incidents", "GET /api/campaigns", "GET /api/exposures", "POST /api/decoys", "POST /api/incidents/INC-00001/resolve", "GET /api/blocks", "POST /api/blocks",
 		"DELETE /api/blocks/x", "GET /api/staff", "POST /api/staff", "DELETE /api/staff/x", "GET /api/patches", "POST /api/patches/VP-0001/reject", "GET /api/rules", "GET /api/known", "POST /api/rules/x/restore",
-		"GET /api/catalog", "GET /api/config", "PATCH /api/config", "POST /api/mode", "GET /metrics"} {
+		"GET /api/catalog", "GET /api/config", "PATCH /api/config", "GET /api/protection", "PATCH /api/protection", "DELETE /api/protection/override", "POST /api/mode", "GET /metrics"} {
 		m, path, _ := strings.Cut(p, " ")
 		for name, edit := range map[string]func(*http.Request){"nothing": nil, "header only": func(r *http.Request) { r.Header.Set("X-Tameng", "1") },
 			"empty bearer": func(r *http.Request) { r.Header.Set("Authorization", "Bearer "); r.Header.Set("X-Tameng", "1") }, "invented cookie": func(r *http.Request) {

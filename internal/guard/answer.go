@@ -23,18 +23,19 @@ import (
 func (g *Guard) leaks(st *state, body []byte, encoding string) (severe bool) {
 	defer func(begin time.Time) { g.Answers.Observe(time.Since(begin)) }(time.Now())
 	page := gunzip(body, encoding)
-	st.respSignals = st.set.app.Except(st.path, inspect.Response(page, st.set.pii))
+	on := st.set.on
+	st.respSignals = on.Keep(st.set.app.Except(st.path, inspect.Response(page, st.set.pii)))
 	severe = inspect.Severe(st.respSignals)
 	if st.visit == nil || st.visit.Req == nil {
 		st.leaked = len(st.respSignals) > 0
 		return severe
 	}
 	if st.html {
-		if s, ok := reflected(st.visit.Req, st.found, page); ok {
+		if s, ok := reflected(st.visit.Req, st.found, page); ok && on.On(s.Rule, s.Method) {
 			st.respSignals, severe = append(st.respSignals, s), true
 		}
 	}
-	if s, ok := delayed(st.visit.Req, st.found, st.took); ok {
+	if s, ok := delayed(st.visit.Req, st.found, st.took); ok && on.On(s.Rule, s.Method) {
 		st.respSignals = append(st.respSignals, s)
 	}
 	st.leaked = len(st.respSignals) > 0
@@ -112,7 +113,7 @@ func (g *Guard) response(resp *http.Response) error {
 		resp.Header.Del(AccountHeader)
 		g.brain.Track.Link(st.who.Session, AccountKey(g.priv, a))
 		if st.visit != nil && !st.exempt && resp.StatusCode < 300 {
-			if n := g.brain.Track.Reveals(st.visit); n >= 2 {
+			if n := g.brain.Track.Reveals(st.visit); n >= 2 && st.set.on.On("bola.revealed", "bola") {
 				st.respSignals = []core.Signal{{Rule: "bola.revealed", Method: "bola", Family: core.FamBehaviour, Confidence: .78, Where: "response", Evidence: fmt.Sprintf("the application named the account: records of other accounts: %d", n)}}
 				if st.set.enforce {
 					g.withhold(resp, st, http.StatusForbidden)
@@ -143,7 +144,8 @@ func (g *Guard) response(resp *http.Response) error {
 		// Ordinary traffic streams through and is checked afterwards.
 		st.tee, st.encoding = &teeBody{ReadCloser: resp.Body, limit: st.set.inspectN}, enc
 		if st.set.enforce && len(st.set.app.Except(st.path, broken)) > 0 {
-			st.tee.refuse = func(head []byte) bool { return inspect.Broken(gunzip(head, enc)) != "" }
+			counts := func(rule string) bool { return st.set.on.On(rule, "info-leak") }
+			st.tee.refuse = func(head []byte) bool { return inspect.Broken(gunzip(head, enc), counts) != "" }
 			st.tee.refused = func() { st.withheld = true; g.Count.Withheld.Add(1) }
 		}
 		if n := resp.ContentLength; st.tee.refuse != nil && n > 0 && n <= smallAnswer {

@@ -2,7 +2,7 @@ import { $, h, api, SignedOut, sure, count, OUTCOME } from "./lib.js";
 import { tape } from "./tape.js";
 import * as pages from "./pages.js";
 
-const NAV = [["overview", "Overview"], ["incidents", "Incidents"], ["campaigns", "Campaigns"], ["blocks", "Blocks"], ["patches", "Virtual patches"], ["rules", "Rules"], ["maze", "Maze"], ["map", "Attack map"], null, ["site", "Your site"], ["connect", "Connect"], ["settings", "Settings"]];
+const NAV = [["overview", "Overview"], ["incidents", "Incidents"], ["campaigns", "Campaigns"], ["blocks", "Blocks"], ["patches", "Virtual patches"], ["rules", "Rules"], ["protection", "Protection"], ["maze", "Maze"], ["map", "Attack map"], null, ["site", "Your site"], ["connect", "Connect"], ["settings", "Settings"]];
 let methods = {}, busy = false, seq = 0, drawn = "";
 
 const here = () => { const [page, id] = location.hash.replace(/^#\/?/, "").split("/"); return pages[page] ? [page, id && decodeURIComponent(id)] : ["overview"]; };
@@ -40,8 +40,8 @@ function frame(o, page) {
     if (o.enforce) sure("Stop blocking attacks?", "Every request will be forwarded and only recorded, until you start blocking again.", "Observe only", true, run);
     else sure("Start blocking attacks?", "Dangerous requests will be refused, and visitors who repeat them are blocked for a while.", "Start blocking", false, run);
   };
-  const badge = { incidents: o.open, campaigns: o.campaigns, blocks: o.blocks, site: o.exposures, maze: o.maze };
-  $("rail").replaceChildren(...NAV.map((n) => (n ? h("a", { href: "#/" + n[0], "aria-current": n[0] === page && "page" }, n[1], badge[n[0]] > 0 && h("b", { class: n[0] === "incidents" && o.levels.P1 ? "hot" : n[0] === "site" ? "wait" : "" }, badge[n[0]])) : h("hr"))));
+  const badge = { incidents: o.open, campaigns: o.campaigns, blocks: o.blocks, site: o.exposures, maze: o.maze, protection: o.modules_off };
+  $("rail").replaceChildren(...NAV.map((n) => (n ? h("a", { href: "#/" + n[0], "aria-current": n[0] === page && "page" }, n[1], badge[n[0]] > 0 && h("b", { class: n[0] === "incidents" && o.levels.P1 ? "hot" : n[0] === "site" || n[0] === "protection" ? "wait" : "" }, badge[n[0]])) : h("hr"))));
 }
 
 async function refresh() {
