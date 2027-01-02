@@ -33,6 +33,15 @@ func (s *Server) mazeRoutes(api func(string, func(*http.Request) (any, error))) 
 		v := mazeView{Settings: m, BuiltinRules: m.Rules == nil, Beside: beside, Enforce: s.Guard.Enforcing(), Threshold: maze.Threshold(m.Sensitivity, m.Threshold),
 			Services: maze.Services(), Profiles: maze.Profiles(m.Profiles), MazeReport: s.Guard.MazeReport()}
 		v.Settings.Rules = m.EffectiveRules()
+		// Who changes the settings may send null for a list, and the page reads lists.
+		for _, l := range []*[]string{&v.Settings.SpareAgents, &v.Settings.DisabledServices} {
+			if *l == nil {
+				*l = []string{}
+			}
+		}
+		if v.Settings.Profiles == nil {
+			v.Settings.Profiles = []maze.Profile{}
+		}
 		return v, nil
 	})
 	api("PATCH /api/maze", s.setMaze)

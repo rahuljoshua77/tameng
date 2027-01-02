@@ -473,7 +473,8 @@ type MazeSession struct {
 func (d *dossier) session(inside, trail bool) MazeSession {
 	s := MazeSession{Client: d.Client, Inside: inside, First: d.First, Last: d.Last, Caught: d.Caught, Rule: d.Rule, Why: d.Why, Profile: d.Profile,
 		Program: d.Seen.Program, Requests: d.Requests, Depth: d.Depth, Services: maps.Clone(d.Services), Threat: maze.Assess(d.Seen),
-		Given: slices.Sorted(maps.Values(d.Given)), Used: slices.Sorted(maps.Values(d.Presented)), Linked: slices.Clone(d.Linked)}
+		Given: filled(slices.Sorted(maps.Values(d.Given))), Used: filled(slices.Sorted(maps.Values(d.Presented))), Linked: filled(slices.Clone(d.Linked))}
+	s.Services, s.Threat.Factors = counted(s.Services), filled(s.Threat.Factors)
 	if trail {
 		s.Trail = slices.Clone(d.Trail)
 	}
@@ -508,8 +509,25 @@ func (g *Guard) heldNow() map[string]bool {
 // MazeInside is how many visitors are in the maze.
 func (g *Guard) MazeInside() int { return len(g.heldNow()) }
 
+// filled and counted make [] and {} of nothing. The dashboard takes the length of
+// each list, and slices.Clone, slices.Sorted and maps.Clone keep or return nil,
+// which would be null in the answer.
+func filled[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
+}
+
+func counted[N any](m map[string]N) map[string]N {
+	if m == nil {
+		return map[string]N{}
+	}
+	return m
+}
+
 func newest[T any](list []T, n int) []T {
-	out := slices.Clone(list[max(0, len(list)-n):])
+	out := filled(slices.Clone(list[max(0, len(list)-n):]))
 	slices.Reverse(out)
 	return out
 }
@@ -530,7 +548,7 @@ func (g *Guard) MazeReport() MazeReport {
 	}
 	r.Events, r.Hits = newest(m.events, 100), newest(m.hits, 100)
 	r.Totals = m.totals
-	r.Totals.Rules, r.Totals.Services = maps.Clone(m.totals.Rules), maps.Clone(m.totals.Services)
+	r.Totals.Rules, r.Totals.Services = counted(maps.Clone(m.totals.Rules)), counted(maps.Clone(m.totals.Services))
 	return r
 }
 

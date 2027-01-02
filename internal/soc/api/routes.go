@@ -56,7 +56,7 @@ func (a *API) routes() []route {
 		// Alerts and incidents
 		{"GET", "/alerts", viewers, "List alerts", nil, List[store.Alert]{}, (*call).alerts, join([]string{"rule: identifiers with commas, * at the end as wildcard", "level: the lowest", "q", "src", "user", "host"}, times, paging)},
 		{"GET", "/alerts/{id}", viewers, "One alert with its events", nil, alertOut{}, (*call).alert, nil},
-		{"GET", "/incidents", viewers, "List incidents, the most urgent first", nil, List[store.Incident]{}, (*call).incidents, join([]string{"status: open, new, investigating, contained or closed", "assignee: a name, or nobody", "verdict", "level: the lowest", "q", "entity", "kind: of the entity", "order: risk or newest"}, paging)},
+		{"GET", "/incidents", viewers, "List incidents, the most urgent first", nil, List[store.Incident]{}, (*call).incidents, join([]string{"status: open, or one or more of new, investigating, contained and closed, with commas", "assignee: a name, or nobody", "verdict", "level: the lowest", "q", "entity", "kind: of the entity", "order: risk or newest"}, paging)},
 		{"GET", "/incidents/{id}", viewers, "Everything about one incident", nil, incidentOut{}, (*call).incident, nil},
 		{"PATCH", "/incidents/{id}", analysts, "Assign, judge, escalate or close", store.Change{}, store.Incident{}, (*call).changeIncident, nil},
 		{"POST", "/incidents/{id}/notes", analysts, "Add a note", noteIn{}, nil, (*call).addNote, nil},

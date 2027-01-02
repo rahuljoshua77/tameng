@@ -54,7 +54,7 @@ async function refresh() {
     show(true); frame(o, page); hourOf(last);
     const queue = document.querySelector(".rows")?.scrollTop;
     $("view").dataset.page = page;
-    $("view").replaceChildren(...nodes);
+    $("view").replaceChildren(...nodes.filter(Boolean)); // a part that does not apply is false, and would be printed
     if (queue && document.querySelector(".rows")) document.querySelector(".rows").scrollTop = queue;
     if (drawn && drawn !== place && page !== "map") scrollTo(0, 0);
     // On a narrow screen the sections are one row; the present one is in sight.

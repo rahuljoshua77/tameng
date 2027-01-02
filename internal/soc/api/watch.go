@@ -394,8 +394,10 @@ func (c *call) alert() (any, error) {
 	if out.Events, err = c.a.Store.Evidence(c.ctx, a.ID, 0, 100); err != nil {
 		return nil, err
 	}
-	if r := c.a.Catalog.Set().Rule(a.RuleID); r != nil {
+	set := c.a.Catalog.Set()
+	if r := set.Rule(a.RuleID); r != nil {
 		x := describe(r)
+		x.UsedBy = nonNil(set.Users()[r.ID])
 		out.Rule = &x
 	}
 	return out, nil

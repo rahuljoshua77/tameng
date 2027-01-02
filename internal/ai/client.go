@@ -167,7 +167,7 @@ type Usage struct {
 // Usage returns today's spending and health.
 func (c *Client) Usage() Usage {
 	if c == nil {
-		return Usage{State: "off"}
+		return Usage{State: "off", Models: []string{}}
 	}
 	st, last, until := c.Breaker.State()
 	if !c.Ready() {

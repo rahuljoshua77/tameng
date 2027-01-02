@@ -199,7 +199,7 @@ export async function site(ctx) {
       panel("What the site reveals", { note: l.length ? "repair these in the application" : "" }, l.length ? table(["What", "Where", "First seen", "Last seen"], l.map((x) => [x.text, mono(x.where), clock(x.first), ago(x.last)])) : empty("Nothing so far. Tameng reads each version of your scripts once, and notices functions that answer without a login.")),
       panel("Plant a decoy", { note: "a credential that nobody may ever use", cls: "half" },
         h("p", { class: "body" }, "Put it where a real key would be, for example in your app. Whoever sends it to your site has taken the app apart, and is refused from then on. The same name always gives the same credential."),
-        h("form", { class: "form", submit: make }, h("label", {}, "Where you will put it", h("input", { name: "place", required: true, minlength: "2", maxlength: "40", pattern: "[a-z0-9][a-z0-9-]*", title: "Small letters, digits and dashes", placeholder: "android-app", autocomplete: "off", spellcheck: "false" })), h("button", { class: "do quiet" }, "Make a decoy")),
+        h("form", { class: "form", submit: make }, h("label", {}, "Where you will put it", h("input", { name: "place", required: true, minlength: "2", maxlength: "40", pattern: "[a-z0-9][a-z0-9\\-]*", title: "Small letters, digits and dashes", placeholder: "android-app", autocomplete: "off", spellcheck: "false" })), h("button", { class: "do quiet" }, "Make a decoy")),
         planted && [h("p", { class: "soft" }, `For ${planted.place}:`), h("div", { class: "key" }, h("pre", { tabindex: "0" }, planted.credential), copy)]))];
 }
 

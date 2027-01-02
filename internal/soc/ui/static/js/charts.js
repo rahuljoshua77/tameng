@@ -177,8 +177,8 @@ export function lanes(rows, from, to, { note } = {}) {
         const n = g.marks.length, worst = g.marks.reduce((p, q) => (q.level > p.level ? q : p)), first = g.marks[0], last = g.marks[n - 1], size = n > 1 ? 9 : 6;
         const show = () => {
           tip.replaceChildren(h("p", { class: "soft" }, clock(first.time), n > 1 && clock(last.time) !== clock(first.time) && " to " + clock(last.time)),
-            n === 1 ? [h("p", {}, h("b", {}, first.title)), h("p", {}, severity(first.level)), first.detail && h("p", { class: "soft" }, first.detail)]
-              : [h("ul", {}, [...g.marks].sort((p, q) => q.level - p.level).slice(0, 6).map((m) => h("li", {}, swatch("s" + m.level), m.title))), n > 6 && h("p", { class: "soft" }, `and ${num(n - 6)} more`)]);
+            ...(n === 1 ? [h("p", {}, h("b", {}, first.title)), h("p", {}, severity(first.level)), first.detail && h("p", { class: "soft" }, first.detail)]
+              : [h("ul", {}, [...g.marks].sort((p, q) => q.level - p.level).slice(0, 6).map((m) => h("li", {}, swatch("s" + m.level), m.title))), n > 6 && h("p", { class: "soft" }, `and ${num(n - 6)} more`)]).filter(Boolean));
           tip.hidden = false;
           tip.style.top = Math.min(y + 14, Math.max(0, height - tip.offsetHeight)) + "px";
           tip.style.left = Math.max(0, g.x + 14 + tip.offsetWidth > w ? g.x - 14 - tip.offsetWidth : g.x + 14) + "px";

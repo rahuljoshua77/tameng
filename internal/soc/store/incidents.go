@@ -190,7 +190,7 @@ func scanIncident(r scanner) (i Incident, err error) {
 
 // IncidentFilter says which incidents are wanted.
 type IncidentFilter struct {
-	Status, Assignee, Text, Verdict string // Status "open" means everything that is not closed
+	Status, Assignee, Text, Verdict string // Status is one or more, with commas; "open" means everything that is not closed
 	EntityKind, Entity              string
 	MinLevel                        int
 	From                            time.Time
@@ -205,7 +205,7 @@ func (s *Store) Incidents(ctx context.Context, f IncidentFilter, p Page) ([]Inci
 	case "open":
 		w.add("i.status <> 'closed'")
 	default:
-		w.add("i.status = ?", f.Status)
+		w.add("i.status IN (SELECT value FROM json_each(?))", js(strings.Split(f.Status, ",")))
 	}
 	if f.Assignee != "" {
 		w.add("i.assignee = ?", strings.TrimPrefix(f.Assignee, "nobody"))
@@ -422,6 +422,9 @@ func (c *Case) PutAlert(a Alert, evidence []*event.Event) (incident int64, isNew
 	}
 	if a.Intel == nil {
 		a.Intel = []Match{}
+	}
+	if a.Entities == nil {
+		a.Entities = map[string]string{}
 	}
 	if _, err = c.tx.ExecContext(c.ctx, `INSERT INTO alerts (id, rule_id, rule_version, title, level, confidence, first, last, count, reason, entities, src, usr, host, tactics, techniques, intel)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (id) DO UPDATE SET last = excluded.last, count = excluded.count, reason = excluded.reason, first = min(first, excluded.first),
