@@ -46,13 +46,15 @@ type settings struct {
 	pii      int
 	decoys   bool
 	traps    map[string]bool // paths that only somebody who took the site apart knows
-	capture  capture
-	on       *protect.Switches // which parts of the protection count, nil for all
-	maze     config.Maze
-	plan     *mazePlan // the rules of the maze, ready to be asked
-	waiting  config.WaitingRoom
-	signIn   config.SignIn
-	clientIP string // header in which the proxy in front names the visitor, "" for X-Forwarded-For
+	// what is forwarded without protection, in lower case
+	skipHosts, skipPaths []string
+	capture              capture
+	on                   *protect.Switches // which parts of the protection count, nil for all
+	maze                 config.Maze
+	plan                 *mazePlan // the rules of the maze, ready to be asked
+	waiting              config.WaitingRoom
+	signIn               config.SignIn
+	clientIP             string // header in which the proxy in front names the visitor, "" for X-Forwarded-For
 }
 
 // Counters are shown on the dashboard and at /metrics.
@@ -295,6 +297,12 @@ func dropAliases(h http.Header) {
 // Apply swaps the runtime settings. An invalid configuration changes nothing.
 func (g *Guard) Apply(cfg config.Config) error {
 	s := &settings{enforce: cfg.Mode == "enforce", puzzle: cfg.Challenge, app: cfg.App, sessions: cfg.SessionCookies, inspectN: cfg.InspectBytes, maxBody: cfg.MaxBodyBytes, pii: cfg.PIILimit, decoys: cfg.Decoys, traps: map[string]bool{}, capture: newCapture(cfg.Capture), clientIP: cfg.ClientIPHeader, waiting: cfg.WaitingRoom, signIn: cfg.SignIn}
+	for _, h := range cfg.Exclude.Hosts {
+		s.skipHosts = append(s.skipHosts, strings.ToLower(h))
+	}
+	for _, p := range cfg.Exclude.Paths {
+		s.skipPaths = append(s.skipPaths, trimSlash(strings.ToLower(p)))
+	}
 	for _, p := range cfg.DecoyPaths {
 		s.traps[inspect.CanonicalPath(p)] = true
 	}
@@ -367,6 +375,7 @@ type state struct {
 	own         bool   // the gateway answered, and nobody knows what the application would have said
 	crawler     int8   // 1: really a search engine, -1: only pretends to be one
 	exempt      bool   // from a network that the operator allowed
+	excluded    bool   // a host or path that the operator left out of the protection
 	hearsay     bool   // the sender may be forged
 	token       bool   // the session stands in a header instead of a cookie
 	print, net  uint32
@@ -421,12 +430,14 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil && r.Body != http.NoBody {
 		_ = rc.SetReadDeadline(time.Now().Add(g.Idle))
 	}
+	st.excluded = s.unprotected(r.Host, r.URL)
 	// A visitor in the maze never sees a refusal, so it is asked before the blocks.
-	if h, n := g.mazeHolds(st, r); h != nil {
+	if h, n := g.mazeHolds(st, r); h != nil && !st.excluded {
 		g.mazeServe(&outbound{w, rc, g.Idle}, r, st, h, n)
 		return
 	}
-	if g.stopped(w, r, st) || g.waits(w, r, st) || g.signs(w, r, st) {
+	// Left out of the protection is not left open: who has to wait or sign in still has to.
+	if !st.excluded && g.stopped(w, r, st) || g.waits(w, r, st) || g.signs(w, r, st) {
 		return
 	}
 
@@ -439,6 +450,18 @@ func (g *Guard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w = &outbound{w, rc, g.Idle}
+	if st.excluded {
+		if g.asksToSignIn(w, r, st) {
+			return
+		}
+		if !g.Upstream.Allow() {
+			w.Header().Set("Retry-After", "5")
+			g.page(w, r, http.StatusServiceUnavailable, st.ref)
+			return
+		}
+		g.proxy.ServeHTTP(w, r)
+		return
+	}
 	if r.Body != nil && r.Body != http.NoBody {
 		st.body = &inbound{ReadCloser: http.MaxBytesReader(w, r.Body, s.maxBody), rc: rc, idle: g.Idle}
 		r.Body = st.body

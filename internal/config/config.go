@@ -165,6 +165,7 @@ type Config struct {
 	Brain           brain.Config     `json:"brain"`
 	Capture         Capture          `json:"capture"`
 	Maze            Maze             `json:"maze"`
+	Exclude         Exclude          `json:"exclude"` // hosts and paths that are forwarded unprotected
 	Protection      protect.Settings `json:"protection"`
 	WaitingRoom     WaitingRoom      `json:"waiting_room"`
 	SignIn          SignIn           `json:"sign_in"`
@@ -173,7 +174,7 @@ type Config struct {
 // Default is a safe start: it only observes.
 func Default() Config {
 	c := Config{Listen: "127.0.0.1:8080", Admin: "127.0.0.1:9797", Upstream: "http://127.0.0.1:3000", Mode: "observe", DataDir: "data",
-		RetentionDays: 30, Decoys: true, DecoyPaths: []string{}, InspectBytes: 256 << 10, MaxBodyBytes: 20 << 20, UpstreamTimeout: 60, PIILimit: 50,
+		RetentionDays: 30, Decoys: true, DecoyPaths: []string{}, Exclude: Exclude{Hosts: []string{}, Paths: []string{}}, InspectBytes: 256 << 10, MaxBodyBytes: 20 << 20, UpstreamTimeout: 60, PIILimit: 50,
 		TrustedProxies: []string{}, AllowNetworks: []Allow{},
 		SessionCookies: []string{"session", "sessionid", "sid", "connect.sid", "PHPSESSID", "laravel_session", "auth_token", "access_token"},
 		App:            inspect.Options{OwnHosts: []string{}, JWTAlgorithms: []string{}, WebhookHosts: []string{}, ProxyHeaders: []string{}, AnonymousPaths: []string{}, StrictPaths: []string{}, Exceptions: []inspect.Exception{}},
@@ -289,7 +290,7 @@ func overrides(c *Config) []override {
 }
 
 // Live names the settings that can change while Tameng runs.
-var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge", "maze", "protection"}
+var Live = []string{"mode", "trusted_proxies", "allow_networks", "session_cookies", "inspect_bytes", "max_body_bytes", "pii_limit", "decoys", "decoy_paths", "app", "challenge", "maze", "protection", "exclude"}
 
 // ErrReadOnly means that a change cannot be stored in the configuration file.
 var ErrReadOnly = errors.New("the configuration file cannot be written, change it where it is managed")
@@ -400,6 +401,7 @@ func (c *Config) Validate() error {
 	}
 	c.checkSources(bad)
 	c.checkDoors(bad)
+	c.checkExclude(bad)
 	if err := c.Logs.Validate(); err != nil {
 		errs = append(errs, err)
 	}
