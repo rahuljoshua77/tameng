@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/rahuljoshua77/tameng/compare/v0.5.2...v0.6.0) (2027-01-02)
+
+
+### Features
+
+* lead automated attackers into a maze instead of refusing them ([f57bc65](https://github.com/rahuljoshua77/tameng/commit/f57bc65b96b2fcd4d797db321c47d6decf18a8e0))
+* lead automated attackers into a maze instead of refusing them ([29b5bf2](https://github.com/rahuljoshua77/tameng/commit/29b5bf292bdfbc6c86163af001185d29a7c20a21))
+
+
+### Bug Fixes
+
+* give the puzzle test browser its own navigator ([44a50e1](https://github.com/rahuljoshua77/tameng/commit/44a50e1936350d5b186b192d18932daf353a8d5c))
+
 ## [0.5.2](https://github.com/rahuljoshua77/tameng/compare/v0.5.1...v0.5.2) (2027-01-01)
 
 
