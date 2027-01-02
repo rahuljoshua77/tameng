@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0](https://github.com/rahuljoshua77/tameng/compare/v0.7.0...v0.8.0) (2027-01-02)
+
+
+### Features
+
+* leave hosts and paths out of the protection ([776c9a5](https://github.com/rahuljoshua77/tameng/commit/776c9a5c82434f0b7cad1ced7a1eb29e7f7c55f4))
+* leave hosts and paths out of the protection ([e0b72cf](https://github.com/rahuljoshua77/tameng/commit/e0b72cfd18ba50d712fefbda0b56295cefd0b19e))
+
+
+### Bug Fixes
+
+* an alert about nobody has an empty list of who is involved ([30ff6bc](https://github.com/rahuljoshua77/tameng/commit/30ff6bcdfe64807d1a5e8e55f8de4f32dfd27874))
+* keep what was typed when a change is refused, and show why ([6f79a6b](https://github.com/rahuljoshua77/tameng/commit/6f79a6babc4f88924dffc022a443cebad9136ac4))
+* open the Maze page when nothing has happened yet ([e133a1c](https://github.com/rahuljoshua77/tameng/commit/e133a1cb42da06651996b6b748beb0d2dc9f2c3c))
+* open the Maze page when nothing has happened yet ([2629412](https://github.com/rahuljoshua77/tameng/commit/26294121f3ec15ea1fb8db8f376caeea036fab6f))
+
 ## [0.7.0](https://github.com/rahuljoshua77/tameng/compare/v0.6.0...v0.7.0) (2027-01-02)
 
 
