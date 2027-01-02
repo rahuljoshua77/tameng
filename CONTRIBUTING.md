@@ -19,6 +19,8 @@ make bench  # time per request
 
 `./scripts/check.sh quick` runs the format, build, vet, the JavaScript of the dashboards (it needs `node`) and the detection rules, and prints one line for each. Without `quick` it also runs all tests and the evaluation, and `race` adds the race detector.
 
+To run all of this on a server instead of your own computer, and to see the dashboard there in your browser, see [Test on a server of your own](docs/server-testing.md).
+
 The CI also checks that `gofmt` and `go mod tidy` find nothing to change, that `make docs` leaves `docs/` as it is, that the files in `deploy/` are valid (Kubernetes, Compose, systemd), that `scripts/install.sh` passes shellcheck, and the module for Caddy, which is a module of its own: `cd caddy && go test ./...`. The tests of the kernel sensor need root and run only in the CI, and the test of the malware rules needs `yara`: `go test -tags samples ./internal/soc/malware`.
 
 The gateway is in `internal/{inspect,behaviour,decide,brain,…}`, the server and the agent are in `internal/soc`. [Architecture of the platform](docs/platform/architecture.md) and [of the gateway](docs/architecture.md) say what is where.

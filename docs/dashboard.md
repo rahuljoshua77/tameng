@@ -61,6 +61,8 @@ Shows how your decisions changed the weight of each rule, and which rules were [
 
 ## Protection
 
+![Protection: a switch for the maze and for each module, all of them on](images/protection.png)
+
 A switch for the [maze](maze.md), for each module of the protection and for each rule in it. **All of them are on until you switch them off**, also those that a later version adds. Choose a module to see its rules. A switch applies to the next request, without a restart, and a module asks before it goes off, because nobody notices what is no longer stopped. The menu shows how many modules are off.
 
 | Module | Name | While it is on | While it is off |

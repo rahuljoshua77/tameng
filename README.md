@@ -233,6 +233,7 @@ The platform stores real addresses and user names, because nobody could repair a
 | [Attack map](docs/attack-map.md) | 51 methods, their status and permanent fixes |
 | [Own rules and lists](docs/rules.md) | Known vulnerabilities, old endpoints, rate limits, suspicious addresses, signed rule channels |
 | [The maze](docs/maze.md) | Who enters and by which rules, what is in it, and who never does |
+| [Test on a server](docs/server-testing.md) | Build, test and look at the dashboard on a Linux server of your own |
 | [Benchmark](docs/benchmark.md) | Detection and false alarms on public data |
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md)
