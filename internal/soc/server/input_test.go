@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -412,4 +413,58 @@ func TestReputationOfADomain(t *testing.T) {
 			t.Errorf("%s is not a list: %s", k, out)
 		}
 	}
+}
+
+// nulls names the places in an answer that hold null.
+func nulls(at string, v any) (out []string) {
+	switch v := v.(type) {
+	case nil:
+		return []string{at}
+	case map[string]any:
+		for k, x := range v {
+			out = append(out, nulls(at+"."+k, x)...)
+		}
+	case []any:
+		for _, x := range v {
+			out = append(out, nulls(at+"[]", x)...)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// TestNoListIsNull asks every route that shows something, on a server on which
+// nothing has happened yet: no agent, no event, no incident. That is when the most
+// lists are empty, and the pages take the length of each.
+func TestNoListIsNull(t *testing.T) {
+	t.Parallel()
+	x := start(t, nil)
+	admin := &caller{x: x, role: "admin"}
+	check := func(path string) {
+		t.Helper()
+		code, out := admin.call("GET", path, "")
+		var v any
+		if err := json.Unmarshal([]byte(out), &v); code != 200 || err != nil {
+			t.Errorf("GET %s: %d %v %s", path, code, err, short(out))
+			return
+		}
+		for _, n := range nulls("", v) {
+			t.Errorf("GET %s: %s is null", path, n)
+		}
+	}
+	needs := map[string]string{"/series": "?name=events", "/sums": "?name=events", "/events/top": "?field=host", "/reputation": "?value=192.0.2.1"}
+	for _, e := range api.Table() {
+		switch {
+		case e.Method != "GET" || strings.Contains(e.Path, "{"):
+		case e.Path == "/events/live" || e.Path == "/vulnerabilities/export" || e.Path == "/enforce/blocklist": // not JSON
+		default:
+			check(e.Path + needs[e.Path])
+		}
+	}
+	var rules listOf[struct{ ID string }]
+	_, out := admin.call("GET", "/rules", "")
+	if err := json.Unmarshal([]byte(out), &rules); err != nil || len(rules.Items) == 0 {
+		t.Fatalf("no rules: %v %s", err, short(out))
+	}
+	check("/rules/" + url.PathEscape(rules.Items[0].ID))
 }
