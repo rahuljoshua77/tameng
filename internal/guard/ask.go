@@ -47,6 +47,17 @@ func (g *Guard) Ask() http.Handler {
 		}
 		s := g.set.Load()
 		st := &state{ref: core.NewRef(), set: s, peerTrusted: true}
+		// nginx hands on the X-Forwarded-Host of the visitor; its own Host header is
+		// the one to believe. An address that is disputed is never left out.
+		named := host
+		if h.Get("X-Forwarded-Uri") == "" {
+			named = r.Host
+		}
+		if len(others)+len(methods) == 0 && s.unprotected(named, target) {
+			g.tally(&g.Count.Requests, All)
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		in := &http.Request{Method: strings.ToUpper(cmp.Or(method, http.MethodGet)),
 			URL: target, RequestURI: uri, Host: host, Header: h.Clone(), Body: http.NoBody, RemoteAddr: r.RemoteAddr, Proto: r.Proto}
 		ip := visitorOf(r, s.trusted)

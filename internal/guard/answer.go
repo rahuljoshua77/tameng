@@ -95,6 +95,11 @@ func (g *Guard) response(resp *http.Response) error {
 	g.Upstream.OK()
 	st := stateOf(resp.Request.Context())
 	st.status = resp.StatusCode
+	if st.excluded { // what the application says to Tameng still stays with Tameng
+		resp.Header.Del(RefusedHeader)
+		resp.Header.Del(AccountHeader)
+		return nil
+	}
 	if !st.sent.IsZero() {
 		st.took = time.Since(st.sent)
 	}

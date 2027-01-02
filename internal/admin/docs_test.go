@@ -58,6 +58,8 @@ func TestEverySettingThatCanChangeIsOnTheSettingsPage(t *testing.T) {
 			mazePageHasEverySetting(t)
 		case "protection": // the same, with a switch for every module and rule
 			protectionPageHasEverySwitch(t)
+		case "exclude":
+			paths = append(paths, "exclude.hosts", "exclude.paths")
 		case "app":
 			typ := reflect.TypeOf(inspect.Options{})
 			for i := 0; i < typ.NumField(); i++ {

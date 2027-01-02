@@ -309,6 +309,8 @@ const FIELDS = [
   ["app.jwt_algorithms", "Algorithms of your login tokens", "list", "For example RS256, which is what Keycloak uses by default. Empty means any except none."],
   ["allow_networks", "Networks exempt from behaviour checks", "networks", "For example your office: 203.0.113.0/24 support team. Attack patterns are still checked."],
   ["app.exceptions", "Exceptions", "exceptions", "Pages that are meant to receive what looks like an attack: path, field or *, methods, reason. For example: /cms content xss Editors write HTML"],
+  ["exclude.hosts", "Subdomains without protection", "list", "Tameng forwards them without checking, blocking or counting them. One per line, such as static.example.com or *.dev.example.com. A visitor chooses the name it asks for, so list only names that your application or web server keeps apart."],
+  ["exclude.paths", "Paths without protection", "list", "And everything below them, on every domain. One per line, such as /public. An address that is written in a roundabout way stays protected."],
   ["app.anonymous_paths", "Addresses that answer without a login on purpose", "list", "And everything below them. Tameng points out an address that calls itself internal, such as /admin/, when it answers a visitor without credentials. List here what is meant to be public."],
   ["app.strict_paths", "Parts of the site with strict checks", "list", "And everything below them. Even a fragment of an attack is refused there. For pages of administrators and APIs with fixed values, not for free text: more harmless texts are refused too."],
   ["challenge", "Puzzle for browsers", { off: "Never", suspicious: "Visitors who may be a program", always: "Everybody, for example during a flood" }, "The browser solves it by itself in about a second, once in 12 hours. Data requests, forms and verified search engines never get one."],
@@ -346,7 +348,7 @@ export async function settings(ctx) {
     }
     document.activeElement?.blur();
     if (!Object.keys(patch).length) return ctx.say("Nothing was changed.");
-    ctx.act(() => api("/api/config", "PATCH", patch), "Saved. The new settings are in force.");
+    ctx.act(() => api("/api/config", "PATCH", patch), "Saved. The new settings are in force.", true);
   };
   return [heading("Settings", "Changes take effect at once and are written to the configuration file. Everything else is set in the file or the environment, see docs/configuration.md."),
     h("form", { class: "settings", submit: save }, inputs.map((f) => f.node), h("p", { class: "end" }, h("button", { class: "do" }, "Save changes"), soft(`Tameng ${s.version || ""}`)))];
