@@ -108,12 +108,16 @@ func TestThePuzzleCanBeSolvedByABrowser(t *testing.T) {
 	if err != nil {
 		t.Skip("node is not installed")
 	}
-	// A browser in ten lines.
+	// A browser in ten lines. Node itself may or may not define a global
+	// "navigator" depending on its version, and the page must not depend on
+	// that accident, so the fake browser always gives it one, same as a real
+	// one would.
 	const browser = `
 let jar = "", said = {textContent: ""};
 globalThis.document = {getElementById: () => said, body: {dataset: {token: process.argv[1], bits: process.argv[2]}},
   get cookie() { return jar; }, set cookie(v) { jar = v.split(";")[0]; }};
 globalThis.location = {protocol: "https:", reload() { console.log(jar); process.exit(0); }};
+globalThis.navigator = {};
 `
 	out, err := exec.Command(node, "-e", browser+puzzleJS, token[1], "16").CombinedOutput()
 	if err != nil {
